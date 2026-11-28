@@ -172,10 +172,10 @@ Run `make help` for the list. `make ci` is exactly what the PR workflow runs: `l
 | `api-stop`, `api-start` | Stop and start the API in the local stack, to see the unavailable state |
 | `lint` | Spotless, ESLint, `tsc`, Prettier (API, web and `tests/e2e`), `k8s-lint`, checks that the generated API client and route tree are up to date, Playwright version lock, hadolint, actionlint, zizmor, `compose config` |
 | `test` | `mvn verify` (unit and Testcontainers tests) and `vitest run --coverage`; both fail below 100% coverage |
-| `build` | Images `shop/api:dev` and `shop/web:dev` |
+| `build` | Images `shop/api:dev`, `shop/web:dev` and `shop/keycloak:dev` |
 | `e2e` | Playwright tests in Chromium against the built images behind a test-only gateway; reports in `build/reports/e2e`. Pass Playwright arguments with `E2E_ARGS`, e.g. `make e2e E2E_ARGS=specs/catalog.spec.ts` |
 | `cluster-up`, `cluster-down` | Create the kind cluster `shop` with its add-ons (idempotent), and remove it with its kubeconfig |
-| `deploy` | Build, load `shop/api:dev` and `shop/web:dev` into the cluster and apply `deploy/k8s/overlays/local`; `OVERLAY=obs` also exports telemetry; `loadtest`, `loadtest-pinned` and `loadtest-nocache` are for the load targets (below) |
+| `deploy` | Build, load `shop/api:dev` and `shop/web:dev` into the cluster and apply `deploy/k8s/overlays/local` (it refuses `OVERLAY=gitops` and `cloud`); `OVERLAY=obs` also exports telemetry; `loadtest`, `loadtest-pinned` and `loadtest-nocache` are for the load targets (below) |
 | `cluster-e2e` | The Playwright suite against Envoy in the cluster, plus the NetworkPolicy test, the PDB eviction check, an HPA replica report and the limits test (`limits-test.js`: per-IP limits, spoofed `X-Forwarded-For`, Envoy's 413; then an access-log check); reports in `build/reports/cluster-e2e`. `E2E_ARGS` works as for `e2e` |
 | `cluster-smoke`, `cluster-diagnostics`, `cluster-traffic` | Check `127.0.0.1:8088`, collect pod state and logs, and send steady traffic (used to watch a rollout) |
 | `loadtest` | k6 flash sale, checkout and browse against kind with the HPA gate; `SCENARIO=browse\|checkout\|flash-sale` runs one, `RATE` and `DURATION` tune browse, `FLASH_HOLD_RATE` the flash-sale hold; reports in `build/reports/loadtest/<RUN_ID>` (needs `cluster-up`) |
@@ -191,7 +191,12 @@ Run `make help` for the list. `make ci` is exactly what the PR workflow runs: `l
 | `generate` | Regenerate everything derived from code, in order: `api-spec`, `web-api-client`, then the route tree. Run it after changing the API contract or routes, and commit the results |
 | `api-spec` | Rewrite `services/api/openapi/openapi.json` by running only `OpenApiContractIT` (needs the Docker socket like `make test`) |
 | `web-api-client` | Regenerate `apps/web/src/api/schema.d.ts` from the committed OpenAPI document |
-| `scan` | Trivy on the repo and both images; fails on fixable HIGH/CRITICAL findings |
+| `scan` | Trivy on the repo and the images; fails on fixable HIGH and CRITICAL findings (Keycloak too, since slice 6a) |
+| `publish-needed`, `publish`, `sbom`, `sign`, `verify-images` | Supply chain (slice 6a, `make/supply-chain.mk`, ADR 0014). `publish` pushes the three `shop/*:dev` images to `ghcr.io/alui07/shop/<n>:sha-<commit>` (`PUBLISH_TAG` required) and writes `build/publish/digests.env`; `sbom` makes SPDX 2.3 JSON with Syft; `sign` signs each digest keylessly (only works on GitHub, with OIDC); `verify-images` checks signature, provenance and SBOM attestations against the exact workflow identity (`OVERLAY_FILE=<repo-relative overlay file>` [`BASE_OVERLAY_FILE`] or `DIGESTS_ENV`). `publish-needed` says whether a push needs a new publish. Only the `publish` job on `main` pushes and signs; locally use the dry run and `verify-images` |
+| `gitops-bump` | Write digests from `DIGESTS_ENV` into `deploy/k8s/overlays/gitops/kustomization.yaml` (runs in the tools image; only the three `digest:` lines, `source-commit` and the bootstrap marker change; used by the `bump-digests` job). `OVERLAY_FILE` paths are relative to the repository root |
+| `publish-dry-run` | Local rehearsal of publish, sbom, sign, verify and bump with a throwaway registry and key pair under `build/publish-dry-run/` (part of the `ci` job; needs `make build` first) |
+| `supply-chain-test`, `gitops-guard-test` | Fixture tests of the bump and verify checks and of `k8s-gitops-guard` (both part of `lint`) |
+| `k8s-gitops-guard` | Static and render checks on `overlays/gitops`: no placeholders, every image by digest from `ghcr.io/alui07/shop/`, each image bound to its own workload, Valkey and Mailpit digests equal `versions.mk`, no remote bases, no Secrets (part of `k8s-lint`) |
 | `fmt` | Apply Spotless and Prettier (API, web, `tests/e2e`) |
 | `clean` | Remove stack volumes and build outputs (keeps `.cache`) |
 | `renovate-validate` | Validate `renovate.json` (large image, not part of `ci`) |
@@ -210,6 +215,11 @@ services/api/openapi/       committed OpenAPI document (generated, see make gene
 apps/web/                   React app
 deploy/k8s/                 Kustomize base and local overlay for the app
 deploy/k8s/overlays/local/  also Mailpit (`mailpit.yaml`) and its NetworkPolicies (`network-policies-mail.yaml`); never in `base`
+deploy/k8s/components/kind/ shared by the kind overlays: Mailpit and its policies, EnvoyProxy, mail listener, users ConfigMap (users JSON in `keycloak/shop-users-0.json`)
+deploy/k8s/overlays/gitops/ the same app with GHCR images by digest, bumped by the digest pull request (ADR 0014); not applied by `make deploy`
+make/supply-chain.mk        publish, sbom, sign, verify-images, gitops-bump, publish-dry-run, supply-chain-test
+make/gitops-guard.mk        k8s-gitops-guard and its fixture test (logic in `make/gitops-guard.sh` and two awk files; fixtures in `deploy/k8s/testdata/gitops-guard/`)
+.github/CODEOWNERS          code owner for every path (the owner's review is a repository ruleset setting)
 deploy/kind/                kind cluster config, Calico, Helm values (incl. metrics-server), GatewayClass
 deploy/observability/       Helm values for the obs stack, the Grafana route, the dashboards (`dashboards/shop-api.json` and `dashboards/shop-limits.json`, shared by both stacks) and `check-metrics.sh`
 deploy/k8s/components/otel/ OTLP export environment and its NetworkPolicy; `overlays/obs` applies it
@@ -218,7 +228,7 @@ make/loadtest.mk            load test targets and the guards that keep session m
 loadtest/                   k6 scenarios, helper scripts and SQL (`loadtest/README.md`)
 docs/performance.md         load test method, thresholds and results
 make/obs.mk                 observability targets
-deploy/k8s-tools/           Dockerfile for the kind, Helm and kubectl tools image
+deploy/k8s-tools/           Dockerfile for the kind, Helm, kubectl, git and jq tools image, `bump-gitops-digests.sh` and the supply-chain fixtures
 tests/e2e/                  Playwright project and its Compose stack
 tests/e2e/cluster/          NetworkPolicy test and its probe pods
 tests/manual/               checklist of checks that cannot be automated
@@ -233,8 +243,8 @@ build/                      gitignored reports
 
 - `docs/plans/`: the master plan, the brief for each slice and `STATUS.md`. Start with `docs/plans/README.md` to see where the work stands and how to resume it.
 - `tests/`: every kind of test, what it proves and how to run it, how the end-to-end stack works and how to debug it (`tests/README.md`). Unit and integration tests live next to the code in each app.
-- `docs/adr/`: why the tooling, testing, catalog API, web security headers, local Kubernetes cluster, authentication, admin writes, checkout with stock reservation, payment with the webhook, outbox and registration, observability, session minting for load tests, the catalog cache, and client IP, rate limits and request bounds are set up this way.
-- `docs/threat-model.md`: assets, trust boundaries, threats and residual risks of sign-in, sessions, admin writes, checkout, payment with the webhook, the observability stack, load-test session minting, the catalog cache channel, and the rate limits and request bounds.
+- `docs/adr/`: why the tooling, testing, catalog API, web security headers, local Kubernetes cluster, authentication, admin writes, checkout with stock reservation, payment with the webhook, outbox and registration, observability, session minting for load tests, the catalog cache, client IP, rate limits and request bounds, and the supply chain and GitOps loop (ADR 0014) are set up this way.
+- `docs/threat-model.md`: assets, trust boundaries, threats and residual risks of the supply chain and delivery (slice 6a), sign-in, sessions, admin writes, checkout, payment with the webhook, the observability stack, load-test session minting, the catalog cache channel, and the rate limits and request bounds.
 
 ## Manual steps
 
@@ -260,9 +270,11 @@ Some things cannot be automated: first-time Docker group setup, checking the fir
 - The client IP: in kind Envoy removes incoming `X-Forwarded-For` and related headers and Tomcat trusts only the pod CIDR `10.244.0.0/16` (R20, ADR 0013); a cloud gateway must do the same and set `server.tomcat.remoteip.internal-proxies` to its range. Envoy's own 429 and 413 carry no security headers and a constant `Retry-After: 60` (R74).
 - Observability (slice 5a): the `obs` namespace has no NetworkPolicies and Grafana allows anonymous Viewer on loopback (R55, R56); a client-supplied `traceparent` sets its request's trace id (R57); export failures only drop telemetry (R58). Slice 5c added Envoy's 64 KiB body cap, a 32 KiB cap on admin bodies, `statement_timeout=5s` (it bounds duration, not concurrency, R34; a migration that needs longer starts with `SET LOCAL statement_timeout`) and five alert rules in the kind Prometheus (`make prom-lint`; `make obs-alerts` prints the alerts, `no pending or firing alerts` when none, and fails if Prometheus cannot be read); Alertmanager is off, so an alert is only visible in Prometheus and Grafana (R50, R53). Load tests and the catalog cache are slice 5b (next bullet).
 - Load tests and the catalog cache (slice 5b): the numbers are one-host numbers (one kind node, the cluster, k6 and `obs` share 12 CPUs and 15.6 GiB; cgroup v1 locally, CI is cgroup v2 and runs no load tests) and were taken without rate limits (slice 5c re-runs with limits scaled, R70) and without Keycloak on the path (`docs/performance.md`). The `loadtest` profile's classes ship in the production image but are inert without the profile (R59). While a load run is deployed, anyone on the `kind` Docker network who holds the token can mint customer sessions through NodePort 30090 (R60). The mint limiter is per pod (R61). Catalog reads can be up to 30 s old on any pod after an admin write (R62, R63; ADR 0012), and the `productPage` cache key space is bounded only by `maximumSize` (R64). `make loadtest` and `loadtest-cache` leave test orders, carts and the `loadtest` category in the kind database until `make cluster-down`. `loadtest/README.md` lists the script limits.
-- Keycloak's image scan fails only on fixable CRITICAL findings; HIGH is reported (gated in slice 6).
+- Keycloak's image scan gates fixable HIGH and CRITICAL since slice 6a; exceptions need an expiry. One exists until 2027-02-20: CVE-2026-102554 (guava 33.6.0-jre bundled in Keycloak 26.8.2; no fixed Keycloak image yet; `deploy/keycloak/.trivyignore.yaml`, ADR 0014).
+- Supply chain (slice 6a, ADR 0014): the publish, attest, sign and digest-pull-request jobs have never run. Their first real run happens only on `main` after the merge, and expect one fix-forward pull request. `make publish-dry-run` covers the scripts but not OIDC, Sigstore, attestations, the GitHub App or GHCR permissions. Until the first digest pull request merges, `overlays/gitops` holds all-zero `# bootstrap` digests and `gitops-verify` verifies nothing. New GHCR packages start private: the owner makes them public after the first publish (`tests/manual/README.md`). The published images are rebuilt, scanned and verified but not run through `cluster-e2e` until slice 6b (A28); nothing applies `overlays/gitops` to a cluster until 6b installs Argo CD. Branch protection and the GitHub App are owner settings (`tests/manual/README.md`); without them signatures prove origin, not intent (`docs/threat-model.md`, R78 to R92).
 - Until 2026-12-02 `scan-web` ignores 6 HIGH nginx 1.30.6 CVEs (HTTP/2, HTTP/3, TLS, mail, proxy with SSI or mirror; none reachable with `apps/web/nginx.conf`) in `apps/web/.trivyignore.yaml`, pending the nginx-unprivileged 1.30.7 image.
-- Playwright traces from failed e2e runs record typed test passwords (`tests/README.md`).
+- `git` and `jq` in the tools image are pinned by `GIT_APK_VERSION` and `JQ_APK_VERSION` in `deploy/versions.mk` (hadolint needs apk pins); Renovate does not track them, so bump them by hand when the Alpine package index moves.
+- Playwright traces from failed e2e runs record typed test passwords (`tests/README.md`). On GitHub Actions (`GITHUB_ACTIONS=true`) `trace` and `video` are off and no `.zip`, `.webm` or HTML report is uploaded; local `make e2e` keeps traces.
 - Admin writes: the slug cannot change after create; a product is hidden by clearing `Active`, never deleted. Admins set `onHand`; `reserved` belongs to checkout (slice 4a). There is no audit filter or export; writes are limited to 60 a minute and 600 an hour per account (slice 5c). The audit log is append-only by database triggers, but the database owner role can disable them (`docs/threat-model.md`, R21).
 - A demoted admin can still write for up to 5 minutes while Keycloak is up. With Keycloak down, admin writes get 503 once the last success is older than 5 minutes, while reads continue to the 15-minute grace.
 - On dev and kind, changing the seed file re-activates a seed product an admin deactivated and overwrites an admin-created product with the same slug. Stock rows an admin edited are kept.

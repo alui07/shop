@@ -38,6 +38,18 @@ RENOVATE_IMAGE := ghcr.io/renovatebot/renovate:44.247.2@sha256:5b777fc44b9736e4b
 # renovate: datasource=docker depName=alpine
 ALPINE_IMAGE := alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
 
+# renovate: datasource=docker depName=ghcr.io/sigstore/cosign/cosign
+COSIGN_IMAGE := ghcr.io/sigstore/cosign/cosign:v3.1.4@sha256:0f06154836d2de34f887a5c273506d52ca43edaa1d9e53e6510fa78a48f69c2d
+# renovate: datasource=docker depName=anchore/syft
+SYFT_IMAGE := anchore/syft:v1.57.2@sha256:e97e20b6e6d1699c60296b66ab337941724f9bd06ac279d893eda89601fc4b2a
+# Throwaway registry for `make publish-dry-run` only.
+# renovate: datasource=docker depName=registry
+REGISTRY_IMAGE := registry:3.1.2@sha256:82f6ff4a7f982960c8aa51617fea3aabc485df6e55cce80d22deb1de36f1bc3c
+
+# Alpine packages of the k8s-tools image (alpine 3.24 main); hadolint requires apk pins and Renovate does not track them. Bump by hand when the build fails with "no such package": `docker run --rm $(ALPINE_IMAGE) sh -c "apk update && apk policy git jq"`.
+GIT_APK_VERSION := 2.54.1-r0
+JQ_APK_VERSION := 1.8.2-r0
+
 # renovate: datasource=go depName=sigs.k8s.io/kind
 KIND_VERSION := v0.33.0
 # The node image digest comes from the kind release notes; bump it by hand together with KIND_VERSION.

@@ -103,10 +103,12 @@ endef
 .PHONY: help secrets keycloak-build scan-keycloak dev down logs lint test build scan ci fmt clean renovate-validate cache-dirs \
 	api-lint api-test api-spec api-build api-stop api-start web-tools web-deps web-lint web-test web-build web-api-client generate \
 	e2e e2e-deps e2e-lint e2e-version-lock docker-lint workflow-lint compose-lint scan-fs scan-api scan-web \
-	k8s-tools k8s-lint cluster-up cluster-down cluster-smoke cluster-e2e cluster-diagnostics cluster-traffic deploy deploy-apply kubectl
+	k8s-tools k8s-lint cluster-up cluster-down cluster-smoke cluster-e2e cluster-diagnostics cluster-traffic deploy deploy-overlay-check deploy-apply kubectl
 
 include make/obs.mk
 include make/loadtest.mk
+include make/supply-chain.mk
+include make/gitops-guard.mk
 
 help: ## Show this help
 	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z0-9_-]+:.*## / {printf "  %-18s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -151,13 +153,13 @@ api-stop: secrets ## Stop the API in the dev stack (to see the unavailable state
 api-start: secrets ## Start the API in the dev stack again
 	$(COMPOSE) start api
 
-lint: api-lint web-lint e2e-lint e2e-version-lock docker-lint workflow-lint compose-lint k8s-lint loadtest-lint prom-lint ## Spotless, ESLint, tsc, Prettier, hadolint, actionlint, zizmor, compose config, kubeconform, k6 inspect
+lint: api-lint web-lint e2e-lint e2e-version-lock docker-lint workflow-lint compose-lint k8s-lint loadtest-lint prom-lint supply-chain-test gitops-guard-test ## Spotless, ESLint, tsc, Prettier, hadolint, actionlint, zizmor, compose config, kubeconform, k6 inspect
 
 test: api-test web-test ## Unit and integration tests for both apps; fails below 100% coverage
 
 build: api-build web-build keycloak-build ## Build the runtime images shop/api:dev, shop/web:dev and shop/keycloak:dev
 
-scan: scan-fs scan-api scan-web scan-keycloak ## Trivy scans (repo and the API, web and Keycloak images); fails on fixable HIGH/CRITICAL (Keycloak: CRITICAL only)
+scan: scan-fs scan-api scan-web scan-keycloak ## Trivy scans (repo and the API, web and Keycloak images); fails on fixable HIGH/CRITICAL
 
 e2e: secrets build e2e-deps ## Browser tests against the built images; one spec: make e2e E2E_ARGS=specs/catalog.spec.ts
 	trap '$(E2E_DOWN)' INT TERM; \
@@ -275,15 +277,16 @@ scan-web: cache-dirs web-build
 	docker save $(WEB_IMAGE) -o $(IMAGE_DIR)/web.tar
 	$(call trivy_report,image --ignorefile /src/apps/web/.trivyignore.yaml --input /build/images/web.tar,web,rm -f $(IMAGE_DIR)/web.tar)
 
-# Third-party image that we only re-optimise: fixable CRITICAL fails, HIGH is reported (gated in slice 6). Exceptions expire in deploy/keycloak/.trivyignore.yaml.
+# Third-party image that we only re-optimise: fixable HIGH and CRITICAL fail like the others. Exceptions expire in deploy/keycloak/.trivyignore.yaml.
 scan-keycloak: cache-dirs keycloak-build
 	docker save $(KEYCLOAK_DEV_IMAGE) -o $(IMAGE_DIR)/keycloak.tar
-	$(call trivy_report,image --ignorefile /src/deploy/keycloak/.trivyignore.yaml --input /build/images/keycloak.tar,keycloak,rm -f $(IMAGE_DIR)/keycloak.tar,CRITICAL)
+	$(call trivy_report,image --ignorefile /src/deploy/keycloak/.trivyignore.yaml --input /build/images/keycloak.tar,keycloak,rm -f $(IMAGE_DIR)/keycloak.tar)
 
 k8s-tools:
 	docker build --build-arg KUBECTL_IMAGE=$(KUBECTL_IMAGE) --build-arg DOCKER_CLI_IMAGE=$(DOCKER_CLI_IMAGE) \
 		--build-arg GOLANG_IMAGE=$(GOLANG_IMAGE) --build-arg ALPINE_IMAGE=$(ALPINE_IMAGE) \
 		--build-arg KIND_VERSION=$(KIND_VERSION) --build-arg HELM_VERSION=$(HELM_VERSION) \
+		--build-arg GIT_APK_VERSION=$(GIT_APK_VERSION) --build-arg JQ_APK_VERSION=$(JQ_APK_VERSION) \
 		-t $(K8S_TOOLS_IMAGE) deploy/k8s-tools
 
 cluster-up: cache-dirs k8s-tools ## Create the kind cluster with Calico, Envoy Gateway, CloudNativePG and metrics-server (idempotent)
@@ -312,7 +315,7 @@ cluster-down: ## Remove the kind cluster and its kubeconfig
 	@ids=$$(docker ps -aq --filter $(KIND_LABEL)); if [ -n "$$ids" ]; then docker rm -f -v $$ids; fi
 	rm -rf $(KIND_DIR)
 
-deploy: secrets build k8s-tools cache-dirs ## Load the :dev images into kind and apply the app (needs make cluster-up); OVERLAY=obs exports telemetry
+deploy: deploy-overlay-check secrets build k8s-tools cache-dirs ## Load the :dev images into kind and apply the app (needs make cluster-up); OVERLAY=obs exports telemetry
 	@if [ -z "$$(docker ps -q --filter $(KIND_LABEL))" ]; then echo "run make cluster-up first" >&2; exit 1; fi
 	@$(MAKE) --no-print-directory deploy-apply cluster-smoke || { $(MAKE) --no-print-directory cluster-diagnostics; exit 1; }
 	@$(loadtest_clear_restore_marker)
@@ -335,7 +338,11 @@ endef
 # (values in a fixed order, never printed), so a changed secret rolls exactly its consumers. VALKEY_IMAGE and MAILPIT_IMAGE (versions.mk) are the only pins for those images.
 # Mailpit exists in overlays/local; overlays/obs builds on it. OVERLAY picks the overlay deploy-apply renders.
 # The image ID goes into a pod template annotation so a rebuilt :dev image rolls the pods exactly once and an unchanged one is a no-op.
-deploy-apply:
+# First prerequisite of deploy and deploy-apply: refuses before anything is built or applied.
+deploy-overlay-check:
+	@case '$(OVERLAY)' in gitops|cloud) echo "make deploy loads :dev images; OVERLAY=$(OVERLAY) is for Argo CD or render-only use" >&2; exit 1;; esac
+
+deploy-apply: deploy-overlay-check
 	$(KIND) load docker-image --name $(CLUSTER_NAME) $(API_IMAGE) $(WEB_IMAGE) $(KEYCLOAK_DEV_IMAGE)
 	$(K8S_DOCKER) $(K8S_TOOLS_IMAGE) kubectl apply --server-side --field-manager=shop-deploy -f deploy/k8s/base/namespace.yaml
 	@$(call apply_secrets)
@@ -390,7 +397,7 @@ cluster-e2e: secrets e2e-deps k8s-tools cache-dirs ## Playwright, NetworkPolicy 
 	set -a; . $(SECRETS_FILE); set +a; \
 	docker rm -f shop-hpa-sampler >/dev/null 2>&1 || true; \
 	$(K8S_DOCKER) -d --name shop-hpa-sampler $(K8S_TOOLS_IMAGE) sh deploy/k8s-tools/hpa-report.sh sample /reports/hpa-samples.csv >/dev/null; \
-	docker run --rm --init --shm-size 1g --network kind --user $(HOST_UID):$(HOST_GID) -e HOME=/cache/home -e CI=true \
+	docker run --rm --init --shm-size 1g --network kind --user $(HOST_UID):$(HOST_GID) -e HOME=/cache/home -e CI=true -e GITHUB_ACTIONS \
 		-e E2E_UPSTREAM=shop-control-plane:30080 -e E2E_IDP_UPSTREAM=shop-control-plane:30089 -e E2E_MAILPIT_URL=http://shop-control-plane:30025 -e E2E_REPORT_DIR=/reports \
 		-e SHOP_TEST_CUSTOMER_PASSWORD -e SHOP_TEST_ADMIN_PASSWORD \
 		-v $(CURDIR)/tests/e2e:/e2e:ro -v $(CACHE_DIR)/home:/cache/home -v $(CURDIR)/$(CLUSTER_REPORT_DIR):/reports -w /e2e \
@@ -422,7 +429,7 @@ cluster-traffic: ## Request /api/status every 100 ms through the gateway and pri
 			sleep 0.1; \
 		done'
 
-k8s-lint: cache-dirs k8s-loadtest-guard k8s-rate-limit-guard
+k8s-lint: cache-dirs k8s-loadtest-guard k8s-rate-limit-guard k8s-gitops-guard
 	for overlay in $(K8S_OVERLAYS); do \
 		docker run --rm --user $(HOST_UID):$(HOST_GID) -v $(CURDIR)/deploy:/deploy:ro $(KUBECTL_IMAGE) kustomize /deploy/k8s/overlays/$$overlay \
 			| docker run --rm -i --user $(HOST_UID):$(HOST_GID) -v $(CACHE_DIR)/kubeconform:/cache $(KUBECONFORM_IMAGE) $(KUBECONFORM_ARGS) - || exit 1; \

@@ -1,16 +1,12 @@
+# The kind stack with images built on the host (make build) and loaded into the node. The pod template annotations are
+# placeholders that make deploy-apply replaces (image IDs, secret hashes), and imagePullPolicy is Never.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: shop
 resources:
   - ../../base
-  - envoy-proxy.yaml
-  - mailpit.yaml
-  - network-policies-mail.yaml
-configMapGenerator:
-  # The hash suffix changes with the content, so an edited users file rolls the Keycloak pod.
-  - name: keycloak-users
-    files:
-      - shop-users-0.json=keycloak/shop-users-0.json
+components:
+  - ../../components/kind
 images:
   - name: shop-keycloak
     newName: shop/keycloak
@@ -22,33 +18,6 @@ images:
     newName: shop/web
     newTag: dev
 patches:
-  - target:
-      kind: Gateway
-      name: shop
-    patch: |-
-      - op: add
-        path: /spec/listeners/-
-        value:
-          name: mail
-          protocol: HTTP
-          port: 8025
-          allowedRoutes:
-            namespaces:
-              from: Same
-  - target:
-      kind: Gateway
-      name: shop
-    patch: |-
-      apiVersion: gateway.networking.k8s.io/v1
-      kind: Gateway
-      metadata:
-        name: shop
-      spec:
-        infrastructure:
-          parametersRef:
-            group: gateway.envoyproxy.io
-            kind: EnvoyProxy
-            name: shop-proxy
   - target:
       kind: Deployment
       name: api
@@ -69,21 +38,6 @@ patches:
             containers:
               - name: api
                 imagePullPolicy: Never
-                env:
-                  - name: SHOP_PAYMENT_PROVIDER
-                    value: fake
-                  - name: SPRING_MAIL_HOST
-                    value: mailpit
-                  - name: SPRING_MAIL_PORT
-                    value: '1025'
-                  - name: SPRING_PROFILES_ACTIVE
-                    value: seed
-                  - name: SHOP_PUBLIC_ORIGIN
-                    value: http://localhost:8088
-                  - name: SHOP_AUTH_ISSUER
-                    value: http://localhost:8089/realms/shop
-                  - name: SHOP_AUTH_INTERNAL_REALM_URL
-                    value: http://keycloak:8080/realms/shop
   - target:
       kind: Deployment
       name: valkey
@@ -133,35 +87,6 @@ patches:
             initContainers:
               - name: import
                 imagePullPolicy: Never
-                command:
-                  - bash
-                  - -c
-                  - ': "${SHOP_AUTH_CLIENT_SECRET:?}" "${SHOP_PUBLIC_ORIGIN:?}" "${SHOP_TEST_CUSTOMER_PASSWORD:?}" "${SHOP_TEST_ADMIN_PASSWORD:?}"; exec /opt/keycloak/bin/kc.sh import --dir /opt/keycloak/data/import --override true --optimized'
-                env:
-                  - name: SHOP_PUBLIC_ORIGIN
-                    value: http://localhost:8088
-                  - name: SHOP_TEST_CUSTOMER_PASSWORD
-                    valueFrom:
-                      secretKeyRef:
-                        name: keycloak-test-users
-                        key: SHOP_TEST_CUSTOMER_PASSWORD
-                  - name: SHOP_TEST_ADMIN_PASSWORD
-                    valueFrom:
-                      secretKeyRef:
-                        name: keycloak-test-users
-                        key: SHOP_TEST_ADMIN_PASSWORD
-                volumeMounts:
-                  - name: users
-                    mountPath: /opt/keycloak/data/import/shop-users-0.json
-                    subPath: shop-users-0.json
-                    readOnly: true
             containers:
               - name: keycloak
                 imagePullPolicy: Never
-                env:
-                  - name: KC_HOSTNAME
-                    value: http://localhost:8089
-            volumes:
-              - name: users
-                configMap:
-                  name: keycloak-users

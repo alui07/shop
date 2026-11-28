@@ -1,2 +1,7 @@
 # Accepted findings for scan-keycloak. Every entry needs an expired_at date (at most 90 days out) and a statement.
-vulnerabilities: []
+# Each entry is scoped to the affected package version, so it stops matching once the base image moves on.
+vulnerabilities:
+  - id: CVE-2026-102554
+    purls: ['pkg:maven/com.google.guava/guava@33.6.0-jre']
+    statement: Not reachable (exposure check 2026-11-27, threat model R15). Keycloak 26.8.2 never natively deserializes the affected Guava classes from untrusted input; caches use ProtoStream, we run KC_CACHE=local (no JGroups) behind default-deny NetworkPolicies, and the remaining ObjectInputStream sinks read only server-written or database data. Upstream marks it not-vulnerable (keycloak#54855). Revisit if KC_CACHE=ispn, an external cache store or a third-party provider is added; remove when KEYCLOAK_IMAGE ships guava >= 33.7.2.
+    expired_at: 2027-02-20

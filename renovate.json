@@ -60,6 +60,11 @@
       "allowedVersions": "<19"
     },
     {
+      "description": "The digests of the shop images in deploy/k8s/overlays/gitops are written only by the bump-digests and open-digest-pr jobs after cosign and attestation verification; the bot must never touch them",
+      "matchPackageNames": ["ghcr.io/alui07/shop/**"],
+      "enabled": false
+    },
+    {
       "description": "Cluster-breaking updates stay out of the general non-major PR; the cluster-e2e job gates them.",
       "matchPackageNames": ["sigs.k8s.io/kind", "helm.sh/helm/v4", "docker.io/envoyproxy/gateway-helm", "cloudnative-pg", "metrics-server", "registry.k8s.io/metrics-server/metrics-server", "ghcr.io/cloudnative-pg/postgresql", "projectcalico/calico", "registry.k8s.io/kubectl", "ghcr.io/yannh/kubeconform", "quay.io/keycloak/keycloak"],
       "groupName": "cluster platform"

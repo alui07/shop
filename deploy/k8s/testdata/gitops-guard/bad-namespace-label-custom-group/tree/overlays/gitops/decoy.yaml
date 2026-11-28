@@ -1,0 +1,6 @@
+apiVersion: decoy.example.com/v1
+kind: Namespace
+metadata:
+  name: decoy
+  labels:
+    policy.sigstore.dev/include: "true"

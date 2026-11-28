@@ -52,6 +52,8 @@ jobs:
 
       - run: make ci
 
+      - run: make publish-dry-run
+
       - name: Upload Trivy repo scan
         if: always() && env.UPLOAD_SARIF == 'true' && hashFiles('build/reports/trivy/fs.sarif') != ''
         uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
@@ -92,14 +94,24 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-      - name: Upload end-to-end reports
+      - name: Fail if end-to-end reports hold traces or videos
+        id: e2e-media-check
         if: failure()
+        run: |
+          if find build/reports/e2e \( -name '*.zip' -o -name '*.webm' \) 2>/dev/null | grep -q .; then echo '::error::Traces or videos in build/reports/e2e'; exit 1; fi
+
+      - name: Upload end-to-end reports
+        if: (failure()) && steps.e2e-media-check.outcome == 'success'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-reports
-          path: build/reports/e2e
+          path: |
+            build/reports/e2e
+            !build/reports/e2e/**/*.zip
+            !build/reports/e2e/**/*.webm
+            !build/reports/e2e/html/**
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: 3
 
   cluster-e2e:
     runs-on: ubuntu-24.04
@@ -129,11 +141,106 @@ jobs:
         if: failure() || cancelled()
         run: make cluster-diagnostics
 
-      - name: Upload cluster end-to-end reports
+      - name: Fail if cluster end-to-end reports hold traces or videos
+        id: cluster-e2e-media-check
         if: failure() || cancelled()
+        run: |
+          if find build/reports/cluster-e2e \( -name '*.zip' -o -name '*.webm' \) 2>/dev/null | grep -q .; then echo '::error::Traces or videos in build/reports/cluster-e2e'; exit 1; fi
+
+      - name: Upload cluster end-to-end reports
+        if: (failure() || cancelled()) && steps.cluster-e2e-media-check.outcome == 'success'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: cluster-e2e-reports
-          path: build/reports/cluster-e2e
+          path: |
+            build/reports/cluster-e2e
+            !build/reports/cluster-e2e/**/*.zip
+            !build/reports/cluster-e2e/**/*.webm
+            !build/reports/cluster-e2e/html/**
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: 3
+
+  supply-chain:
+    # Load-bearing: the repository condition below keeps forks out; the called workflow repeats it on every job (its SAN is the same for any caller at @main).
+    # Pushes to main of this repository only. Images are pushed, attested and signed in the called workflow, and never again.
+    # The signing identity is that workflow's job_workflow_ref, so keep the permissions here to what its jobs need.
+    needs: [ci, cluster-e2e]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'alui07/shop'
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    uses: ./.github/workflows/supply-chain.yaml # zizmor: ignore[self-repository] actionlint rejects the $/ form
+    secrets:
+      GITOPS_APP_PRIVATE_KEY: ${{ secrets.GITOPS_APP_PRIVATE_KEY }}
+
+  gitops-verify:
+    # Runs main's tooling (the base commit), never the pull request's. Only deploy/k8s and deploy/versions.mk are taken from the pull request, extracted as data and never executed.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: read
+    env:
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Fetch the pull request head and extract its manifests and the base overlay file as data
+        id: extract
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$PR_NUMBER" =~ ^[0-9]+$ ]]
+          overlay=deploy/k8s/overlays/gitops/kustomization.yaml
+          # Bootstrap: until the PR that adds the supply-chain tooling merges, main has nothing to verify with. Remove with the bootstrap marker.
+          if [ ! -f make/supply-chain.mk ] || ! git cat-file -e "$BASE_SHA:$overlay" 2>/dev/null; then
+            echo "::notice::The base commit has no supply-chain tooling or gitops overlay yet; nothing to verify (bootstrap of slice 6a)"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w 0)
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" fetch --no-tags origin "refs/pull/$PR_NUMBER/head"
+          [ "$(git rev-parse FETCH_HEAD)" = "$HEAD_SHA" ]
+          # A symlink in the head could point the render at files outside the head tree (A35).
+          if git ls-tree -r "$HEAD_SHA" -- deploy/k8s deploy/versions.mk | grep -q '^120000 '; then
+            echo "::error::the pull request head has a symbolic link under deploy/k8s or deploy/versions.mk"
+            exit 1
+          fi
+          mkdir -p build/gitops-verify/head
+          git archive "$HEAD_SHA" deploy/k8s deploy/versions.mk | tar -x -C build/gitops-verify/head
+          if [ -n "$(find build/gitops-verify/head -type l)" ]; then
+            echo "::error::the extracted head tree has a symbolic link"
+            exit 1
+          fi
+          git show "$BASE_SHA:$overlay" > build/gitops-verify/base.yaml
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+
+      - name: Log in to ghcr.io
+        if: steps.extract.outputs.ready == 'true'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Verify the proposed digests and check the overlay with the gitops guard
+        if: steps.extract.outputs.ready == 'true'
+        run: |
+          head_overlay=build/gitops-verify/head/deploy/k8s/overlays/gitops/kustomization.yaml
+          make verify-images OVERLAY_FILE="$head_overlay" BASE_OVERLAY_FILE=build/gitops-verify/base.yaml
+          make k8s-gitops-guard GITOPS_K8S_DIR=build/gitops-verify/head/deploy/k8s GITOPS_VERSIONS_FILE=build/gitops-verify/head/deploy/versions.mk
+
+      - name: Log out of ghcr.io
+        if: always() && steps.extract.outputs.ready == 'true'
+        run: docker logout ghcr.io

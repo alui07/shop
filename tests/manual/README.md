@@ -255,10 +255,50 @@ Run these on `make dev` (http://localhost:5173, Mailpit on http://localhost:8025
   - Steps: open the Dependency Dashboard issue and look under "Pending Status Checks" a week or more after an image release.
   - Expected: no image stays pending for longer than 7 days. If one does, decide between a scoped `minimumReleaseAgeBehaviour: "timestamp-optional"` rule in `renovate.json` (as already done for the Playwright image) and bumping that image by hand.
 
-- [ ] **Branch protection requires the `ci` check**
-  - Why manual: it is a repository setting.
-  - Steps: Settings, Branches, add a rule for `main`: require a pull request and the status check `ci`.
-  - Expected: a pull request with a failing `ci` job cannot be merged. The check name only appears in the list after the workflow has run once.
+- [ ] **Branch protection: ruleset on `main` (replaces the old "require `ci`" rule; slice 6a, A14)**
+  - Why manual: it is a repository setting, and it is what turns "signed by the `main` workflow" into "reviewed by the owner" (threat model R78).
+  - Steps: Repository Settings, Rulesets (under "Code, planning, and automation"), Rulesets again, New ruleset, New branch ruleset. Enforcement status: Active. Target branches: Add a target, include the default branch (`main`). Rules: "Require a pull request before merging" with 1 required approval, "Require review from Code Owners" (`.github/CODEOWNERS` has `* @alui07`), "Dismiss stale pull request approvals when new commits are pushed", "Require approval of the most recent reviewable push"; "Require status checks to pass" with `ci`, `cluster-e2e` and `gitops-verify`, each with its source set to GitHub Actions rather than "any source" (a check name can be added only after it has run once); "Block force pushes"; "Restrict deletions". Bypass list: Add bypass, Repository admin, then the menu next to "Always allow", "For pull requests only". The GitHub App is never in the bypass list. (Labels checked against docs.github.com on 2026-11-27; the page does not spell out the exact wording of the approvals count, Code Owners and source options.)
+  - How to check: open the ruleset and read each setting; the ruleset's Insights shows evaluations. A pull request with a failing `gitops-verify` or no code owner approval shows "Merging is blocked".
+  - Expected: no push to `main` except through a reviewed pull request with the three checks green.
+
+- [ ] **Second ruleset: only the owner updates branches other than `main` and `gitops/bump-images` (A14)**
+  - Why manual: repository setting.
+  - Steps: Settings, Rulesets, New ruleset, New branch ruleset, Enforcement status Active. Target branches: Add a target, include all branches, and exclude `main` (it has its own ruleset) and `gitops/bump-images`. Enable "Restrict creations", "Restrict updates" and "Restrict deletions" (without "Restrict creations" the App could create arbitrary branches); bypass list: Repository admin. Do not add the App. Also check the App's permissions page: it must not have the Workflows permission (it could then push workflow changes).
+  - How to check: the ruleset page lists the include and exclude patterns. Check the App's permissions page for the absence of Workflows; the ruleset's Insights shows evaluations. Only `gitops/bump-images` may be created, updated or deleted by the App.
+  - Expected: the App can write only its own branch.
+
+- [ ] **Third ruleset: tags (A44)**
+  - Why manual: repository setting.
+  - Steps: Settings, Rulesets, New ruleset, New tag ruleset, Enforcement status Active. Target tags: Add a target, include all tags. Enable "Restrict creations", "Restrict updates" and "Restrict deletions"; bypass list: Repository admin only. Do not add the App. (Wording of the tag ruleset options not checked against docs.github.com.)
+  - How to check: the ruleset page lists the target; the ruleset's Insights shows evaluations. The App's token cannot create, move or delete a tag.
+  - Expected: the App can write only its own branch and no tag.
+
+- [ ] **GitHub App `gitops-bot` and its settings (slice 6a, brief owner steps 1 and 2)**
+  - Why manual: creating an App and setting secrets are account and repository settings. Do this before or right after merging 6a; the `open-digest-pr` job needs it on the first run.
+  - Steps:
+    1. Settings (account), Developer settings, GitHub Apps, New GitHub App. No webhook (untick Active). Repository permissions: Contents read and write, Pull requests read and write, nothing else. Install it on the account, "Only select repositories", `alui07/shop` only. Generate a private key (a `.pem` downloads; keep it out of the repo, the terminal and chat).
+    2. Settings, Environments, New environment `gitops-bot`, Configure environment. Deployment branches: choose "Selected branches and tags", Add deployment branch or tag rule, Ref type Branch, name pattern `main`, Add rule. Under Environment secrets, Add Secret `GITOPS_APP_PRIVATE_KEY` (the whole `.pem`). Store the key only here: never as a repository or organisation secret (A50). Delete the downloaded file afterwards.
+    3. Settings, Secrets and variables, Actions, Variables: add `GITOPS_APP_CLIENT_ID` (the App's Client ID, shown on its settings page, not the numeric App ID).
+    4. Settings, Actions, General. Workflow permissions: the restricted option (read access to contents and packages; the default); "Allow GitHub Actions to create and approve pull requests" stays unticked. Under "Approval for running fork pull request workflows from contributors" choose at least "Require approval for first-time contributors" (threat model R89). (Labels checked against docs.github.com on 2026-11-27.)
+  - How to check: the App's "Install App" page lists only `alui07/shop`; the App's permissions page shows Contents and Pull requests as the only write permissions; the environment page shows branch limit `main` and one secret, and Settings, Secrets and variables, Actions lists no repository secret named `GITOPS_APP_PRIVATE_KEY`; the variable is listed; the Actions general page shows the two settings above. After the first `main` run the `open-digest-pr` job's log shows the token step succeeded (the token is masked).
+  - Expected: all settings as listed.
+
+- [ ] **First real publish run (slice 6a): watch it, make the packages public, re-run `gitops-verify`**
+  - Why manual: keyless signing, attestations, the App token and GHCR permissions run only on GitHub, on `main`; the dry run does not cover them. Expect to fix something forward on a new branch.
+  - Steps:
+    1. Merge 6a (the overlay holds all-zero `# bootstrap` digests; `gitops-verify` verifies nothing yet). Watch the `CI` run on `main`: jobs `ci`, `cluster-e2e`, then the `supply-chain` job, which calls `supply-chain.yaml` with `publish`, `bump-digests` and `open-digest-pr`. If one fails, fix forward on a new branch (do not edit `main` directly); a failed `publish` leaves unsigned digests in GHCR, which nothing references.
+    2. After `publish` succeeds: Your profile, Packages. For each of `shop/api`, `shop/web`, `shop/keycloak`: open the package, Package settings (right-hand side), check it is connected to `alui07/shop` (connect it there if not), then at the bottom under Danger Zone, Change visibility, Public, type the package name and confirm. This cannot be undone. New packages start private even in a public repository, and kind pulls anonymously.
+    3. Open the digest pull request from branch `gitops/bump-images` (title "Deploy <source commit>", label `gitops`). Its `gitops-verify` check may have failed or been skipped while packages were private: re-run it (Actions, the failed run, Re-run failed jobs) now that they are public. It must be green.
+    4. Locally, on the pull request's branch with `origin/main` fetched, run `make verify-images OVERLAY_FILE=deploy/k8s/overlays/gitops/kustomization.yaml` (a repo-relative path; needs network; prints no secrets). It must pass: signature, provenance and SBOM for all three images, one commit.
+    4b. Confirm the signing identity claims: `cosign verify` on one pushed digest (with `--certificate-identity https://github.com/alui07/shop/.github/workflows/supply-chain.yaml@refs/heads/main --certificate-oidc-issuer https://token.actions.githubusercontent.com --certificate-github-workflow-repository alui07/shop --certificate-github-workflow-ref refs/heads/main --certificate-github-workflow-trigger push`, using the pinned cosign image through `make`). `make verify-images` does this; if it fails on the ref or trigger, the reusable workflow's certificate carries different caller claims than assumed: record the actual values in ADR 0014 and fix the flags. Keep the repository flag: the certificate SAN is the same for any repository that calls the public workflow, so only the repository claim ties a signature to `alui07/shop` (A33).
+    5. Check the diff: only the three `digest:` lines, `# source-commit:` and the removal of `# bootstrap`. Open the commit link and compare link in the description. Approve and merge as the owner. (The App cannot approve its own pull request.)
+    6. Confirm the merge's `CI` run: `publish` is skipped or a no-op (only the gitops overlay changed), so no new pull request appears.
+  - Expected: `cosign verify` and both attestation checks pass on the pushed digests; the digest pull request merges; no second pull request follows. If `cosign verify-attestation` cannot find the `actions/attest` bundles (brief spike S1), the fix is verification with `gh attestation verify`; record it in the brief's amendments.
+
+- [ ] **Rotate the App key on suspicion (slice 6a)**
+  - Why manual: it is an account setting.
+  - Steps: open the App's settings, Private keys, generate a new key, replace secret `GITOPS_APP_PRIVATE_KEY` in environment `gitops-bot`, then delete the old key on the App page. Review the App page's key usage and the repository's recent branches and pull requests for anything the App opened that you did not expect. Close such pull requests.
+  - Expected: only the new key is listed and `open-digest-pr` still works on the next `main` run.
 
 ## Recurring
 

@@ -77,7 +77,7 @@ services:
     ports:
       - "127.0.0.1:8180:8080"
     volumes:
-      - ../k8s/overlays/local/keycloak/shop-users-0.json:/opt/keycloak/data/import/shop-users-0.json:ro
+      - ../k8s/components/kind/keycloak/shop-users-0.json:/opt/keycloak/data/import/shop-users-0.json:ro
     healthcheck:
       # The image has no curl or wget: bash /dev/tcp against the management port. Check the status line: a DOWN body still contains an "UP" check.
       test:
