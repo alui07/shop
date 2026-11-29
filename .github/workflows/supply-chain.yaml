@@ -1,0 +1,322 @@
+name: Supply chain
+
+# Called only from ci.yaml on pushes to main. The signing identity (certificate SAN) is this file's job_workflow_ref:
+# https://github.com/alui07/shop/.github/workflows/supply-chain.yaml@refs/heads/main
+
+on:
+  workflow_call:
+    secrets:
+      GITOPS_APP_PRIVATE_KEY:
+        description: Private key of the GitOps GitHub App; an environment secret of gitops-bot, passed by name by the caller
+        required: false
+
+permissions: {}
+
+jobs:
+  publish:
+    # Load-bearing: the github.repository condition stops other repositories calling this public workflow at @main and getting the same signing SAN.
+    # Runs only on pushes to main of this repository. Images are pushed, attested and signed here, and never again.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'alui07/shop'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    outputs:
+      needed: ${{ steps.needed.outputs.needed }}
+      api_digest: ${{ steps.digests.outputs.api }}
+      web_digest: ${{ steps.digests.outputs.web }}
+      keycloak_digest: ${{ steps.digests.outputs.keycloak }}
+      source_commit: ${{ steps.digests.outputs.source_commit }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Decide whether the images changed
+        id: needed
+        run: |
+          make publish-needed
+          value=$(cat build/publish/needed)
+          case "$value" in
+            true | false) echo "needed=$value" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::build/publish/needed holds an unexpected value"; exit 1 ;;
+          esac
+
+      - name: Build and scan the images that will be pushed
+        if: steps.needed.outputs.needed == 'true'
+        run: make build scan
+
+      - name: Log in to ghcr.io
+        if: steps.needed.outputs.needed == 'true'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push the images and create SBOMs
+        if: steps.needed.outputs.needed == 'true'
+        run: |
+          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
+          make publish "PUBLISH_TAG=sha-$GITHUB_SHA"
+          make sbom
+
+      - name: Read the pushed digests
+        id: digests
+        if: steps.needed.outputs.needed == 'true'
+        run: |
+          file=build/publish/digests.env
+          for pair in api:API web:WEB keycloak:KEYCLOAK; do
+            name=${pair%%:*}
+            key=${pair##*:}
+            line=$(grep -E "^${key}_DIGEST=sha256:[0-9a-f]{64}\$" "$file")
+            [ "$(printf '%s\n' "$line" | wc -l)" -eq 1 ]
+            echo "$name=${line#*=}" >> "$GITHUB_OUTPUT"
+          done
+          commit=$(grep -E '^SOURCE_COMMIT=[0-9a-f]{40}$' "$file")
+          [ "${commit#*=}" = "$GITHUB_SHA" ]
+          echo "source_commit=${commit#*=}" >> "$GITHUB_OUTPUT"
+
+      - name: Attest provenance of the API image
+        if: steps.needed.outputs.needed == 'true'
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ghcr.io/alui07/shop/api
+          subject-digest: ${{ steps.digests.outputs.api }}
+          push-to-registry: true
+          create-storage-record: false
+
+      - name: Attest provenance of the web image
+        if: steps.needed.outputs.needed == 'true'
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ghcr.io/alui07/shop/web
+          subject-digest: ${{ steps.digests.outputs.web }}
+          push-to-registry: true
+          create-storage-record: false
+
+      - name: Attest provenance of the Keycloak image
+        if: steps.needed.outputs.needed == 'true'
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ghcr.io/alui07/shop/keycloak
+          subject-digest: ${{ steps.digests.outputs.keycloak }}
+          push-to-registry: true
+          create-storage-record: false
+
+      - name: Attest the SBOM of the API image
+        if: steps.needed.outputs.needed == 'true'
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ghcr.io/alui07/shop/api
+          subject-digest: ${{ steps.digests.outputs.api }}
+          sbom-path: build/publish/api.spdx.json
+          push-to-registry: true
+          create-storage-record: false
+
+      - name: Attest the SBOM of the web image
+        if: steps.needed.outputs.needed == 'true'
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ghcr.io/alui07/shop/web
+          subject-digest: ${{ steps.digests.outputs.web }}
+          sbom-path: build/publish/web.spdx.json
+          push-to-registry: true
+          create-storage-record: false
+
+      - name: Attest the SBOM of the Keycloak image
+        if: steps.needed.outputs.needed == 'true'
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ghcr.io/alui07/shop/keycloak
+          subject-digest: ${{ steps.digests.outputs.keycloak }}
+          sbom-path: build/publish/keycloak.spdx.json
+          push-to-registry: true
+          create-storage-record: false
+
+      - name: Sign the images and verify what was just published
+        if: steps.needed.outputs.needed == 'true'
+        run: |
+          make sign
+          make verify-images
+
+      - name: Log out of ghcr.io
+        if: always()
+        run: docker logout ghcr.io
+
+  bump-digests:
+    # Load-bearing: the github.repository condition stops other repositories calling this public workflow at @main and getting the same signing SAN.
+    # No environment and no secrets: this job only verifies and patches main's overlay file (read from origin/main), which open-digest-pr then carries into a pull request.
+    needs: publish
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'alui07/shop' && needs.publish.outputs.needed == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: read
+    outputs:
+      overlay_sha256: ${{ steps.hash.outputs.sha256 }}
+      base_overlay_sha256: ${{ steps.patch.outputs.base_sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Write the digests from the publish job
+        env:
+          API_DIGEST: ${{ needs.publish.outputs.api_digest }}
+          WEB_DIGEST: ${{ needs.publish.outputs.web_digest }}
+          KEYCLOAK_DIGEST: ${{ needs.publish.outputs.keycloak_digest }}
+          SOURCE_COMMIT: ${{ needs.publish.outputs.source_commit }}
+        run: |
+          for digest in "$API_DIGEST" "$WEB_DIGEST" "$KEYCLOAK_DIGEST"; do
+            [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          done
+          [[ "$SOURCE_COMMIT" =~ ^[0-9a-f]{40}$ ]]
+          [ "$SOURCE_COMMIT" = "$GITHUB_SHA" ]
+          mkdir -p build/publish
+          {
+            echo "API_DIGEST=$API_DIGEST"
+            echo "WEB_DIGEST=$WEB_DIGEST"
+            echo "KEYCLOAK_DIGEST=$KEYCLOAK_DIGEST"
+            echo "SOURCE_COMMIT=$SOURCE_COMMIT"
+          } > build/publish/digests.env
+
+      - name: Log in to ghcr.io
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Verify the signatures and attestations, then patch the overlay file
+        id: patch
+        run: |
+          make verify-images
+          git show origin/main:deploy/k8s/overlays/gitops/kustomization.yaml > build/publish/main-overlay.yaml
+          base_hash=$(sha256sum build/publish/main-overlay.yaml | cut -d ' ' -f 1)
+          [[ "$base_hash" =~ ^[0-9a-f]{64}$ ]]
+          echo "base_sha256=$base_hash" >> "$GITHUB_OUTPUT"
+          make gitops-bump GITOPS_KUSTOMIZATION=build/publish/main-overlay.yaml
+
+      - name: Log out of ghcr.io
+        if: always()
+        run: docker logout ghcr.io
+
+      - name: Hash the patched overlay file
+        id: hash
+        run: |
+          hash=$(sha256sum build/publish/main-overlay.yaml | cut -d ' ' -f 1)
+          [[ "$hash" =~ ^[0-9a-f]{64}$ ]]
+          echo "sha256=$hash" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the patched overlay file
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gitops-overlay
+          path: build/publish/main-overlay.yaml
+          if-no-files-found: error
+          retention-days: 1
+
+  open-digest-pr:
+    # Load-bearing: the github.repository condition stops other repositories calling this public workflow at @main and getting the same signing SAN.
+    # Holds the only secret of the pipeline (the App key, behind the gitops-bot environment; an environment secret needs the environment on this job, which is why it lives in the called workflow). No docker, no make, only pinned actions and a hash-checked cp.
+    needs: [publish, bump-digests]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'alui07/shop' && needs.publish.outputs.needed == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: gitops-bot
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Download the patched overlay file
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: gitops-overlay
+          path: build/gitops-overlay
+
+      - name: Check the hash and install the overlay file
+        env:
+          EXPECTED_SHA256: ${{ needs.bump-digests.outputs.overlay_sha256 }}
+          BASE_SHA256: ${{ needs.bump-digests.outputs.base_overlay_sha256 }}
+        run: |
+          [[ "$EXPECTED_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          [[ "$BASE_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          overlay=deploy/k8s/overlays/gitops/kustomization.yaml
+          if [ "$(sha256sum "$overlay" | cut -d ' ' -f 1)" != "$BASE_SHA256" ]; then
+            echo "::error::main's overlay changed after the digests were patched; installing the patched file would revert that change. The next push to main redoes the bump."
+            exit 1
+          fi
+          grep -E '^# source-commit: [0-9a-f]{40}$' "$overlay" | cut -d ' ' -f 3 > build/previous-source-commit
+          [ "$(sha256sum build/gitops-overlay/main-overlay.yaml | cut -d ' ' -f 1)" = "$EXPECTED_SHA256" ]
+          cp build/gitops-overlay/main-overlay.yaml "$overlay"
+
+      - name: Write the pull request body
+        env:
+          API_DIGEST: ${{ needs.publish.outputs.api_digest }}
+          WEB_DIGEST: ${{ needs.publish.outputs.web_digest }}
+          KEYCLOAK_DIGEST: ${{ needs.publish.outputs.keycloak_digest }}
+          SOURCE_COMMIT: ${{ needs.publish.outputs.source_commit }}
+        run: |
+          previous=$(cat build/previous-source-commit)
+          for digest in "$API_DIGEST" "$WEB_DIGEST" "$KEYCLOAK_DIGEST"; do
+            [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          done
+          [[ "$SOURCE_COMMIT" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$previous" =~ ^[0-9a-f]{40}$ ]]
+          {
+            echo "Deploys the images built from commit \`$SOURCE_COMMIT\`."
+            echo
+            echo "| Image | Digest |"
+            echo "|---|---|"
+            echo "| api | \`$API_DIGEST\` |"
+            echo "| web | \`$WEB_DIGEST\` |"
+            echo "| keycloak | \`$KEYCLOAK_DIGEST\` |"
+            echo
+            if [ "$previous" != "0000000000000000000000000000000000000000" ]; then
+              echo "Changes since the deployed commit: https://github.com/$GITHUB_REPOSITORY/compare/$previous...$SOURCE_COMMIT"
+              echo
+            fi
+            echo "The \`gitops-verify\` check re-verifies these digests with main's tooling; the local command is in tests/manual/README.md."
+          } > build/pr-body.md
+
+      - name: Require the App key
+        env:
+          APP_KEY: ${{ secrets.GITOPS_APP_PRIVATE_KEY }}
+        run: |
+          if [ -z "$APP_KEY" ]; then
+            echo "::error::GITOPS_APP_PRIVATE_KEY is empty: store it as a secret of the gitops-bot environment (see the owner checklist)"
+            exit 1
+          fi
+
+      - name: Create a token for the GitOps App
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.GITOPS_APP_CLIENT_ID }}
+          private-key: ${{ secrets.GITOPS_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Open or update the digest pull request
+        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          base: main
+          branch: gitops/bump-images
+          add-paths: deploy/k8s/overlays/gitops/kustomization.yaml
+          commit-message: "Deploy ${{ needs.publish.outputs.source_commit }}"
+          title: "Deploy ${{ needs.publish.outputs.source_commit }}"
+          body-path: build/pr-body.md
+          labels: gitops
+          delete-branch: true

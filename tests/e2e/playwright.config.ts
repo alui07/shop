@@ -10,6 +10,9 @@ if (!upstream || !idpUpstream) {
   );
 }
 
+// Traces can hold session cookies and tokens, so GitHub Actions runs record none and video stays off everywhere.
+const recordTraces = process.env.GITHUB_ACTIONS !== 'true';
+
 const hostMappings = [
   `MAP ${new URL(frontDoorOrigin).host} ${upstream}`,
   `MAP ${new URL(idpOrigin).host} ${idpUpstream}`,
@@ -26,7 +29,8 @@ export default defineConfig({
     launchOptions: {
       args: [`--host-resolver-rules=${hostMappings.join(', ')}`],
     },
-    trace: 'retain-on-failure',
+    trace: recordTraces ? 'retain-on-failure' : 'off',
+    video: 'off',
     screenshot: 'only-on-failure',
   },
   // The checkout spec buys as customer and admin and the payment spec (customer, a new registered user) runs after it. The write spec makes a product active for a moment, which would break the count-asserting public

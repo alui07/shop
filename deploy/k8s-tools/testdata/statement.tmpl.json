@@ -1,0 +1,6 @@
+{
+  "_type": "https://in-toto.io/Statement/v1",
+  "subject": [{"name": "ghcr.io/alui07/shop/api", "digest": {"sha256": "@HEX@"}}],
+  "predicateType": "@PREDICATE@",
+  "predicate": {"buildDefinition": {"resolvedDependencies": [{"uri": "@URI@", "digest": {"gitCommit": "@COMMIT@"}}]}}
+}

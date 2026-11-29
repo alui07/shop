@@ -16,6 +16,8 @@ The host has only `make` and Docker. Local runs and CI should behave the same, a
 
 **Trivy runs from its pinned image, not the GitHub Action.** The `aquasecurity/trivy-action` tags were force-pushed during the March 2026 compromise (GHSA-69fq-xp46-6x23). Running the digest-pinned image removes that dependency and keeps local and CI results identical. Images are scanned from `docker save` tarballs, so Trivy needs no socket.
 
+**cosign, Syft and the local registry run from pinned images too (slice 6a, ADR 0014).** `COSIGN_IMAGE`, `SYFT_IMAGE` and `REGISTRY_IMAGE` (the throwaway registry of `make publish-dry-run`) are in `deploy/versions.mk` with tag and digest, so the signing and verification commands are the same locally and in CI and no `cosign-installer` or `sbom-action` runs on the runner. cosign gets the host UID, a cache `HOME` for its TUF data, the runner's Docker config mounted read-only and the OIDC request variables by name. Syft reads a `docker-archive:` tarball with `--network none` and never sees registry credentials. `shop/k8s-tools` gains `git` and `jq` for the verification checks.
+
 **`FROM ${ARG}` without defaults.** Dockerfiles take image references only from build args that the Makefile fills from `deploy/versions.mk`, so there is one source of truth. Building a Dockerfile without the args fails on purpose.
 
 **pnpm is installed with `npm install -g`.** Node 26 no longer ships corepack. This bootstrap step is outside pnpm's own `minimumReleaseAge` control; the pnpm version is pinned and Renovate-managed instead.

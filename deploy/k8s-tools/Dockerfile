@@ -16,6 +16,10 @@ RUN --mount=type=cache,target=/go/pkg/mod \
     go install "helm.sh/helm/v4/cmd/helm@${HELM_VERSION}"
 
 FROM ${ALPINE_IMAGE}
+ARG GIT_APK_VERSION
+ARG JQ_APK_VERSION
+# git and jq: supply-chain scripts read the overlay's commit history and decode attestations.
+RUN apk add --no-cache "git=${GIT_APK_VERSION}" "jq=${JQ_APK_VERSION}"
 COPY --from=kubectl /bin/kubectl /usr/local/bin/kubectl
 COPY --from=docker-cli /usr/local/bin/docker /usr/local/bin/docker
 COPY --from=build /out/ /usr/local/bin/
