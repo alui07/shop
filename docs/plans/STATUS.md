@@ -475,5 +475,35 @@ Started 2026-11-28. `ci` job checkout gets `fetch-depth: 0` so `publish-dry-run`
 | Fix in the working tree | done: `.github/workflows/ci.yaml` (one checkout option plus a comment); `make workflow-lint` clean; `make gitops-bump` on a copy of PR #16's overlay in the full local clone passes the descent check (`build/fix-ci-history/`) |
 | `make ci` | green 2026-11-28 (`build/fix-ci-history/ci.log`: API 703, web 488, compose e2e 105 passed) |
 | Review | round 1 APPROVED (`build/fix-ci-history/review-r1.md`): root cause confirmed from the job log (`--depth=1` on `pull/16/merge`); fix covers PR and `main` runs; nothing else in `ci` or `cluster-e2e` needs history; no security or cost concern; no doc claims a shallow checkout; A29 `migration-lint` (6b) needs `fetch-depth: 0` anyway. Nits: comment wording (applied: "the commit being built"), commit only the fix files on the fix branch, stacked PRs with an old base would fail the dry run (unlikely under the `other-branches` ruleset) |
-| Owner commits, PR, merge; then PR #16 is re-bumped by the `main` run (bootstrap overlay on `main` means publish runs) | pending |
+| Owner commits, PR, merge; then PR #16 is re-bumped by the `main` run (bootstrap overlay on `main` means publish runs) | done 2026-11-29: PR #17 merged (`d000ec4`); `main` run 46244181867 green; PR #16 re-bumped to `d000ec4` (commit `a7c26ed`, parent `d000ec4`), all checks green |
+
+### First real run, continued (PR #16)
+
+- 2026-11-29 checklist steps 3 to 5: PR #16 `ci`, `cluster-e2e`, `gitops-verify` green; diff only the three digests, `# source-commit: d000ec4…`, removed `# bootstrap`. Local `make verify-images OVERLAY_FILE=build/first-run/kustomization.yaml` (PR head overlay) green: signature, provenance, SBOM for all three images, one commit, identity flags repository `alui07/shop`, ref `refs/heads/main`, trigger `push`, workflow sha (step 4b confirmed). Local snag: the host Docker config uses `credsStore: desktop.exe`, which the cosign container cannot run; ran with `DOCKER_CONFIG` pointing at an empty config under `build/first-run/` (packages are public). Document in the manual checklist (6b DOCS).
+- Follow-up for 6b: `peter-evans/create-pull-request` defaults the commit author to `github.actor` (the owner, who merged), committer `github-actions[bot]`, unsigned. Set `author`/`committer` to the App's bot identity, or `sign-commits: true`, so digest commits are not attributed to the owner.
+- 2026-11-29: owner merged PR #16 (`6cb08ac`). Checked: `slice-6b-gitops`, `main` and `origin/main` all at `6cb08ac`; `main`'s overlay holds the three digests with `# source-commit: d000ec4…` and no `# bootstrap`. Step 6 done: `main` run 46252505773 green; `publish` ran only "Decide whether the images changed" (every build, push, attest and sign step skipped), `bump-digests` and `open-digest-pr` skipped, no new digest PR open. First real run checklist complete.
+
+## Slice 6b: Argo CD, admission, rollback, migration-lint (brief: `slice-6b-brief.md` over `slice-6-brief.md`, branch `slice-6b-gitops`)
+
+Started 2026-11-29 on `slice-6b-gitops` at `6cb08ac`. Design from `slice-6-brief.md` (D62 to D64, D72, A20 to A30, A38, A39, A43, A44, A46, A48, A51); `slice-6b-brief.md` reconciles it with the merged 6a code and the first-run follow-ups. High-risk slice: two challengers, two reviewers.
+
+| Step | State |
+|---|---|
+| Brief written | done 2026-11-29, `slice-6b-brief.md` (157 lines; scratch in `build/reports/slice-6b/`): reconciliation R1 to R19 (blocker R2/R18: `main`'s guard needs the labelled Namespace in the render, so A24's `$patch: delete` moves into the Application's `kustomize.patches`; R16 `gitops-up` over a `make deploy` stack keeps `imagePullPolicy: Never`); owner decisions D73 to D83 proposed; spikes S2 (admission, CUE policy for A39) and S3 (Argo patch, server-side diff, render parity) |
+| Owner decisions D73 to D83 | pending (asked 2026-11-29). Revised recommendations after the challenges: D73 v3.6.3 bump is a hard gate before integration, route 404s webhook and repository/manifest APIs; D74 bump the Argo CD image by hand with the chart (not `timestamp-optional`); D78 keep admission behind S2 with stricter criteria (SF4, SF5, S4); D82 extended per SF6 and S7. Others as recommended in the brief |
+| Design challenge (general, security) | done 2026-11-29: `build/reports/slice-6b-challenge.md`, `build/reports/slice-6b-security-challenge.md`. Security challenger done: 1 blocker (B1 Argo CD reads `.argocd-source*.yaml` in the app path, which can override images and patches; guard must fail any file in `overlays/gitops/` but `kustomization.yaml`), 9 should-fix (S1 only `Prune=false,Delete=false` Argo annotations allowed; S2 CVE-2026-15416 repo-server RCE makes `argocd` policies load-bearing, add denied probes; S3 v3.6.3 as a hard gate, route 404s webhook and repository/manifest APIs; S4 CUE on the signer-authored predicate cannot bind the repository (A39), only `gitops-verify` does; S5 pin the CNPG operator image, pass list from pins; S6 guard Service `externalIPs`/types/`externalName` and CNPG `backup`/`externalClusters`/`managed`; S7 migration-lint bypasses: `db/seed` `V*`, Java migrations, comment stripping, `ALTER c TYPE`, multi-line; S8 `gitops-down` cascade timeout and deploy refusal on the Argo field manager; S9 `timestamp-optional` lets digest-only Argo image bumps skip the age gate), 7 nits, 7 residuals. General challenger done (`slice-6b-challenge.md`, evidence `build/reports/slice-6b/challenge/`): no blockers; R2 proven (Argo v3.6.2's kustomize with the two Application `$patch: delete` patches renders 12 kinds, without them identical to `KUBECTL_IMAGE`'s); chart 10.18.2 keys proven by `helm template`. 10 should-fix (SF1 pre-merge UI checks via port-forward; SF2 `gitops-status` from Argo `status.summary.images` and synced revision, "a minute" is `Synced` not rollout; SF3 = S5 CNPG init container by tag; SF4 S2 denial must match the policy message; SF5 S2 criterion for admission with server-side diff and CNPG pods; SF6 migration-lint: `SET DATA TYPE`, `ADD COLUMN … NOT NULL` without default, not `DROP NOT NULL`, recurse, numeric versions; SF7 kubeconform skips the values file; SF8 guard exempts any Namespace/EnvoyProxy, forbid `*`, empty `clusterResourceWhitelist`; SF9 `resolve-digests.sh:63-64` zero-base descent skip joins bootstrap removal; SF10 = S9 D74), 9 nits, 5 interface gaps for `contract.md` |
+| Amendments folded into the brief | pending |
+| Implementation | pending |
+| Integration (`make ci`, `make cluster-down cluster-up deploy cluster-e2e`, gitops demo) | pending |
+| Review (general, security) | pending |
+| Owner commits and opens the PR | pending |
+
+### To resume 6b in a new session
+
+1. Get the owner's answers on D73 to D83 (the row above).
+2. Fold the accepted findings of `build/reports/slice-6b-challenge.md` and `build/reports/slice-6b-security-challenge.md` into `slice-6b-brief.md` as amendments (security B1 `.argocd-source*.yaml` guard is mandatory), and the five interface gaps into `build/reports/slice-6b/contract.md`.
+3. Check Argo CD v3.6.3 / chart 10.19.1 passes the 7-day gate (from 2026-12-01) before integration.
+4. Start the Sonnet implementers per the brief's work split.
+
+### Changes to the brief
 
