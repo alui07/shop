@@ -24,6 +24,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # publish-dry-run bumps a copy of the GitOps overlay, which checks that the overlay's source-commit is an ancestor of the commit being built.
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Cache Maven and pnpm downloads
