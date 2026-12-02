@@ -33,7 +33,7 @@ load_digests() {
   local key value
   while IFS='=' read -r key value; do
     case "$key" in
-      API_DIGEST | WEB_DIGEST | KEYCLOAK_DIGEST | SOURCE_COMMIT | SKIP_BOOTSTRAP) printf -v "$key" '%s' "$value" ;;
+      API_DIGEST | WEB_DIGEST | KEYCLOAK_DIGEST | SOURCE_COMMIT) printf -v "$key" '%s' "$value" ;;
       *) die "unexpected output from resolve-digests.sh: $key" ;;
     esac
   done

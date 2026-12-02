@@ -67,20 +67,17 @@ bump() { run sh /tools/bump-gitops-digests.sh /work/target.yaml /work/new.env; }
 resolve() { run sh /tools/resolve-digests.sh overlay "/work/$1" ${2:+"/work/$2"}; }
 
 echo "== bump-gitops-digests.sh"
-overlay target.yaml $Z $Z $Z "# bootstrap" "# source-commit: $ZC"
-cp "$repo/target.yaml" "$repo/bootstrap.yaml"
-envfile new.env $D1 $D2 $D3 "$C1"
-expect_ok "bootstrap bump" bump
-expect_ok "bump result has the digests, commit and no marker" bash -c "
-  ! grep -q '^# bootstrap' '$repo/target.yaml' && grep -qx '# source-commit: $C1' '$repo/target.yaml' &&
-  grep -qx '    digest: $D1' '$repo/target.yaml' && grep -qx '    digest: $D3' '$repo/target.yaml'"
+overlay target.yaml $D1 $D2 $D3 "# source-commit: $C1"
+cp "$repo/target.yaml" "$repo/before.yaml"
+envfile new.env $N1 $N2 $N3 "$C2"
+expect_ok "bump to a descendant commit" bump
+expect_ok "bump result has the digests and commit" bash -c "
+  grep -qx '# source-commit: $C2' '$repo/target.yaml' && grep -qx '    digest: $N1' '$repo/target.yaml' && grep -qx '    digest: $N3' '$repo/target.yaml'"
 expect_ok "bump changed only owned lines" bash -c "
-  ! diff '$repo/bootstrap.yaml' '$repo/target.yaml' | grep '^[<>]' | grep -Evq '^[<>] (# bootstrap|# source-commit: |    digest: sha256:)'"
+  ! diff '$repo/before.yaml' '$repo/target.yaml' | grep '^[<>]' | grep -Evq '^[<>] (# source-commit: |    digest: sha256:)'"
 cp "$repo/target.yaml" "$repo/after-first.yaml"
 expect_ok "second identical bump is a no-op" bump
 cmp "$repo/target.yaml" "$repo/after-first.yaml"
-envfile new.env $N1 $N2 $N3 "$C2"
-expect_ok "bump to a descendant commit" bump
 overlay target.yaml $D1 $D2 $D3 "# source-commit: $C2" "# rollback-to: $C2"
 envfile new.env $N1 $N2 $N3 "$C2"
 expect_ok "bump drops a stale rollback-to" bump
@@ -126,10 +123,12 @@ overlay target.yaml $D1 $D2 $D3
 expect_fail "missing source-commit" "'# source-commit:' is missing" bump
 overlay target.yaml $D1 $D2 $D3 "# source-commit: $C1" "# source-commit: $C1"
 expect_fail "duplicate source-commit" "appears more than once" bump
-overlay target.yaml $D1 $D2 $D3 "# bootstrap" "# source-commit: $ZC"
-expect_fail "marker with a real digest" "marker with a real digest" bump
+overlay target.yaml $D1 $D2 $D3 "# bootstrap" "# source-commit: $C1"
+expect_fail "bootstrap marker now rejected" "bootstrap marker no longer allowed" bump
 overlay target.yaml $Z $Z $Z "# source-commit: $C1"
-expect_fail "placeholder digests without the marker" "without the '# bootstrap' marker" bump
+expect_fail "zero digest now rejected" "zero digest no longer allowed" bump
+overlay target.yaml $D1 $D2 $D3 "# source-commit: $ZC"
+expect_fail "zero source-commit in the target now rejected" "zero source-commit no longer allowed" bump
 
 echo "== publish-needed.sh"
 repo_main=$repo
@@ -149,19 +148,50 @@ echo "ok   overlay-only change: publish not needed"; passed=$((passed + 1))
 git_in_repo "mv src/a.txt deploy/k8s/overlays/gitops/a.txt && git -c user.name=t -c user.email=t@example.test commit -q -am rename"
 [ "$(needed)" = true ] || { echo "FAIL publish-needed: a file renamed into the overlay folder must need a publish" >&2; exit 1; }
 echo "ok   file renamed into the overlay folder: publish needed"; passed=$((passed + 1))
+overlay deploy/k8s/overlays/gitops/kustomization.yaml $D1 $D2 $D3 "# source-commit: $ZC"
+[ "$(needed)" = true ] || { echo "FAIL publish-needed: a zero source-commit must fail closed to a publish" >&2; exit 1; }
+echo "ok   zero source-commit: publish needed (fails closed)"; passed=$((passed + 1))
+repo=$repo_main
+
+echo "== cluster-e2e-mode.sh"
+repo=$PWD/$TEST_DIR/repo-mode
+rm -rf "$repo"
+mkdir -p "$repo/deploy/k8s/overlays/gitops" "$repo/src"
+run sh -c 'git init -q -b main .'
+printf 'code\n' > "$repo/src/a.txt"
+printf 'one\n' > "$repo/deploy/k8s/overlays/gitops/kustomization.yaml"
+git_in_repo "add . && git -c user.name=t -c user.email=t@example.test commit -q -m base && git rev-parse HEAD > base"
+printf 'two\n' > "$repo/deploy/k8s/overlays/gitops/kustomization.yaml"
+git_in_repo "commit -q -am overlay && git rev-parse HEAD > overlay-head"
+printf 'two\n' > "$repo/src/a.txt"
+git_in_repo "commit -q -am code && git rev-parse HEAD > mixed-head"
+printf 'odd\n' > "$repo/deploy/k8s/overlays/gitops/caf$(printf '\303\251').yaml"
+git_in_repo "add . && git -c user.name=t -c user.email=t@example.test commit -q -m quoted && git rev-parse HEAD > quoted-head"
+MB=$(cat "$repo/base"); MO=$(cat "$repo/overlay-head"); MM=$(cat "$repo/mixed-head"); MQ=$(cat "$repo/quoted-head")
+mode() { run env EVENT_NAME="$1" BASE_SHA="$2" HEAD_SHA="$3" sh /tools/cluster-e2e-mode.sh; }
+expect_mode() { # expect_mode LABEL WANT EVENT BASE HEAD
+  local got
+  got=$(mode "$3" "$4" "$5" 2>&1) || { echo "FAIL $1: the script failed: $got" >&2; exit 1; }
+  [ "$got" = "$2" ] || { echo "FAIL $1: wanted $2, got $got" >&2; exit 1; }
+  echo "ok   $1: $2"; passed=$((passed + 1))
+}
+expect_mode "overlay-only pull request" gitops pull_request "$MB" "$MO"
+expect_mode "mixed pull request" local pull_request "$MB" "$MM"
+expect_mode "empty diff" local pull_request "$MO" "$MO"
+expect_mode "quoted path in the diff" local pull_request "$MO" "$MQ"
+expect_mode "push to main" local push "$MB" "$MO"
+expect_fail "bad base SHA" "is not a 40 character commit SHA" mode pull_request "${MB:0:12}" "$MO"
+expect_fail "bad head SHA" "is not a 40 character commit SHA" mode pull_request "$MB" "main"
 repo=$repo_main
 
 echo "== resolve-digests.sh overlay"
-overlay base-boot.yaml $Z $Z $Z "# bootstrap" "# source-commit: $ZC"
-overlay head-boot.yaml $Z $Z $Z "# bootstrap" "# source-commit: $ZC"
-out=$(resolve head-boot.yaml base-boot.yaml); [ "$out" = SKIP_BOOTSTRAP=1 ] || { echo "FAIL skip output: $out" >&2; exit 1; }
-expect_fail "bootstrap head without base" "marker that the base overlay lacks" resolve head-boot.yaml
+overlay head-boot.yaml $D1 $D2 $D3 "# bootstrap" "# source-commit: $C1"
+expect_fail "bootstrap marker now rejected (head)" "bootstrap marker no longer allowed" resolve head-boot.yaml
 overlay base-real.yaml $D1 $D2 $D3 "# source-commit: $C1"
-expect_fail "bootstrap head, real base" "marker that the base overlay lacks" resolve head-boot.yaml base-real.yaml
-overlay head.yaml $D1 $D2 $D3 "# bootstrap" "# source-commit: $ZC"
-expect_fail "marker with a real digest (head)" "marker with a real digest" resolve head.yaml base-boot.yaml
-overlay head.yaml $Z $Z $Z "# source-commit: $ZC"
-expect_fail "zero digests without marker" "all-zero digests without the '# bootstrap' marker" resolve head.yaml base-boot.yaml
+overlay head.yaml $Z $Z $Z "# source-commit: $C1"
+expect_fail "zero digests now rejected (head)" "zero digest no longer allowed" resolve head.yaml base-real.yaml
+overlay head.yaml $D1 $D2 $D3 "# source-commit: $ZC"
+expect_fail "zero source-commit now rejected (head)" "zero source-commit no longer allowed" resolve head.yaml base-real.yaml
 overlay head.yaml $D1 $D2 $D3
 expect_fail "missing source-commit (head)" "'# source-commit:' is missing" resolve head.yaml base-real.yaml
 overlay head.yaml $D1 $D2 $D3 "# source-commit: ${C2:0:12}"
@@ -181,7 +211,9 @@ overlay head.yaml $D1 $D2 $D3 "# source-commit: $C2"
 expect_ok "descendant of the base" resolve head.yaml base-real.yaml
 out=$(resolve head.yaml base-real.yaml)
 printf '%s\n' "$out" | grep -qx "API_DIGEST=$D1" && printf '%s\n' "$out" | grep -qx "SOURCE_COMMIT=$C2" || { echo "FAIL resolve output: $out" >&2; exit 1; }
-expect_ok "first real PR after a bootstrapped base" resolve head.yaml base-boot.yaml
+overlay base-zero.yaml $D1 $D2 $D3 "# source-commit: $ZC"
+overlay head.yaml $D1 $D2 $D3 "# source-commit: $C2"
+expect_fail "zero base source-commit no longer skips the descent check" "zero source-commit no longer allowed" resolve head.yaml base-zero.yaml
 overlay head.yaml $D1 $D2 $D3 "# source-commit: $C2"
 sed -i 's#ghcr.io/alui07/shop/api#docker.io/shop/api#' "$repo/head.yaml"
 expect_fail "wrong registry (head)" "newName must be" resolve head.yaml base-real.yaml
@@ -251,13 +283,41 @@ for target in verify-images sign; do
     "VERIFY_KEY=/x SIGN_KEY=/x make -n $target OVERLAY_FILE=$rel/real/target.yaml DIGESTS_ENV=$rel/real/target.yaml | grep -q 'env -u VERIFY_KEY -u SIGN_KEY'"
 done
 
-mkdir -p "$TEST_DIR/env-skip"
-printf 'API_DIGEST=%s\nWEB_DIGEST=%s\nKEYCLOAK_DIGEST=%s\nSOURCE_COMMIT=%s\n' "$D1" "$D2" "$D3" "$C1" > "$TEST_DIR/env-skip/digests.env"
-# A skipped verification would exit 0 before the missing key is noticed.
-expect_fail "SKIP_BOOTSTRAP in the environment does not skip verification" "VERIFY_KEY $TEST_DIR/env-skip/missing.pub does not exist" \
-  env SKIP_BOOTSTRAP=1 DIGESTS_ENV="$TEST_DIR/env-skip/digests.env" VERIFY_KEY="$TEST_DIR/env-skip/missing.pub" PUBLISH_DIR="$TEST_DIR/env-skip/out" \
-  bash deploy/k8s-tools/verify-images.sh
-expect_ok "make verify-images drops SKIP_BOOTSTRAP from the environment" bash -c \
-  "SKIP_BOOTSTRAP=1 make -n verify-images OVERLAY_FILE=$rel/real/target.yaml | grep -q -- '-u SKIP_BOOTSTRAP'"
+expect_ok "make verify-images no longer mentions SKIP_BOOTSTRAP" bash -c \
+  "! SKIP_BOOTSTRAP=1 make -n verify-images OVERLAY_FILE=$rel/real/target.yaml | grep -q SKIP_BOOTSTRAP"
+
+echo "== head-argocd-pins.sh"
+pins_dir=$TEST_DIR/pins
+mkdir -p "$pins_dir"
+H64=$(printf '1%.0s' $(seq 64))
+pins_file() { # pins_file FILE CHART SHA ARGOCD_IMAGE REDIS_IMAGE
+  printf 'ARGOCD_CHART_VERSION := %s\nARGOCD_CHART_SHA256 := %s\nARGOCD_IMAGE := %s\nARGOCD_REDIS_IMAGE := %s\n' "$2" "$3" "$4" "$5" > "$pins_dir/$1"
+}
+argocd_repo=quay.io/argoproj/argocd
+redis_image=redis:8.6.4-alpine@sha256:$H64
+pins_file base.mk 10.19.1 "$H64" "$argocd_repo:v3.6.3@sha256:$H64" "$redis_image"
+pins_file ok.mk 10.20.0 "$H64" "$argocd_repo:v3.7.0@sha256:$H64" "$redis_image"
+pins_file comma.mk 10.20.0 "$H64" "$argocd_repo:v3.7.0,server.x=1@sha256:$H64" "$redis_image"
+pins_file repo.mk 10.20.0 "$H64" "quay.io/evil/argocd:v3.7.0@sha256:$H64" "$redis_image"
+pins_file shell.mk 10.20.0 "$H64" "$argocd_repo:v3.7.0@sha256:\$(shell id)" "$redis_image"
+pins_file chart-down.mk 10.18.0 "$H64" "$argocd_repo:v3.6.3@sha256:$H64" "$redis_image"
+pins_file image-down.mk 10.19.1 "$H64" "$argocd_repo:v3.6.2@sha256:$H64" "$redis_image"
+pins_file tag-nonsemver.mk 10.19.1 "$H64" "$argocd_repo:latest@sha256:$H64" "$redis_image"
+{ cat "$pins_dir/ok.mk"; echo "ARGOCD_IMAGE := $argocd_repo:v3.8.0@sha256:$H64"; } > "$pins_dir/dup.mk"
+{ cat "$pins_dir/ok.mk"; echo "override ARGOCD_IMAGE = $argocd_repo:v3.8.0@sha256:$H64"; } > "$pins_dir/override.mk"
+grep -v '^ARGOCD_REDIS_IMAGE' "$pins_dir/ok.mk" > "$pins_dir/missing.mk"
+head_pins() { PINS_TABLE_FILE="$pins_dir/table.md" bash "$here/head-argocd-pins.sh" "$pins_dir/$1" "$pins_dir/base.mk"; }
+expect_ok "pins: valid bump" head_pins ok.mk
+expect_ok "pins: table lists the head value" grep -qF "v3.7.0" "$pins_dir/table.md"
+expect_ok "pins: unchanged pins" head_pins base.mk
+expect_fail "pins: duplicate line" "more than one 'ARGOCD_IMAGE := value' line" head_pins dup.mk
+expect_fail "pins: override assignment" "in a form other than" head_pins override.mk
+expect_fail "pins: make expansion in the value" "is not quay.io/argoproj/argocd:<tag>@sha256" head_pins shell.mk
+expect_fail "pins: comma in the tag" "is not quay.io/argoproj/argocd:<tag>@sha256" head_pins comma.mk
+expect_fail "pins: wrong repository" "is not quay.io/argoproj/argocd:<tag>@sha256" head_pins repo.mk
+expect_fail "pins: chart downgrade" "ARGOCD_CHART_VERSION 10.18.0 is lower" head_pins chart-down.mk
+expect_fail "pins: image downgrade" "ARGOCD_IMAGE version 3.6.2 is lower" head_pins image-down.mk
+expect_fail "pins: non-semver image tag" "is not a vX.Y.Z version" head_pins tag-nonsemver.mk
+expect_fail "pins: missing pin" "has no 'ARGOCD_REDIS_IMAGE := value' line" head_pins missing.mk
 
 echo "supply-chain-test: $passed cases passed"

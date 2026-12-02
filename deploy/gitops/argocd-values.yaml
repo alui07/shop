@@ -1,0 +1,70 @@
+# Argo CD for `make gitops-up` (chart pinned in deploy/versions.mk). Images (global.image.tag, redis.image.*) come from versions.mk through --set, as tag@digest.
+# Helm, config-management plugins, Dex, notifications and ApplicationSet are off: the one Application renders plain kustomize from this repository (A18, A21, A38).
+global:
+  networkPolicy:
+    # deploy/gitops/network-policies.yaml carries the policies (default deny plus one rule per flow).
+    create: false
+
+dex:
+  enabled: false
+
+notifications:
+  enabled: false
+
+applicationSet:
+  replicas: 0
+
+configs:
+  params:
+    # TLS ends at the gateway; the server speaks plain HTTP on 8080.
+    server.insecure: true
+    # A submodule could pull a second repository into the render (M22).
+    reposerver.enable.git.submodule: "false"
+  cm:
+    admin.enabled: "false"
+    users.anonymous.enabled: "true"
+    # GitHub cannot reach kind for webhooks: poll every minute, no jitter, so a merged digest PR is synced within about 60 s (R13).
+    timeout.reconciliation: 60s
+    timeout.reconciliation.jitter: 0s
+  rbac:
+    # The anonymous role may read applications and projects, nothing else: no sync, no delete, no logs, no exec (A20).
+    policy.default: role:anon
+    policy.csv: |
+      p, role:anon, applications, get, shop/*, allow
+      p, role:anon, projects, get, shop, allow
+
+# Requests sum to 480 MiB with the Job finished (gitops-memory gate: 640 MiB). Limits are a backstop; exclusivity with obs is the main control (A30).
+controller:
+  resources:
+    requests:
+      memory: 256Mi
+    limits:
+      memory: 512Mi
+
+repoServer:
+  resources:
+    requests:
+      memory: 128Mi
+    limits:
+      memory: 256Mi
+
+server:
+  resources:
+    requests:
+      memory: 64Mi
+    limits:
+      memory: 128Mi
+
+redis:
+  resources:
+    requests:
+      memory: 32Mi
+    limits:
+      memory: 64Mi
+
+redisSecretInit:
+  resources:
+    requests:
+      memory: 32Mi
+    limits:
+      memory: 64Mi

@@ -1,0 +1,16 @@
+# sigstore policy-controller (make admission-up). The image comes from deploy/versions.mk through --set webhook.image.version.
+cosign:
+  # Validating a Deployment verifies every container image in turn (keycloak: an init container and a container, about 5 s each),
+  # which exceeds the 10 s default; 30 s is the API server's maximum. Argo CD's server-side diff calls the webhook for each Deployment.
+  webhookTimeoutSeconds:
+    validating: 30
+    mutating: 30
+webhook:
+  # A shop pod that matches no ClusterImagePolicy is denied; every shop image needs an entry (shop-images or shop-static-images).
+  configData:
+    no-match-policy: deny
+  failurePolicy: Fail
+  resources:
+    limits:
+      # Keyless verification is CPU-bound; at the chart's 200m the webhook is throttled. Requests stay at the chart's 100m / 128Mi.
+      cpu: "1"

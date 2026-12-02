@@ -1,20 +1,25 @@
 #!/bin/sh
-# Proves the NetworkPolicies enforce: 8 connections must work, 19 must be dropped.
+# Proves the NetworkPolicies enforce: 8 connections must work, 19 must be dropped in the shop namespace; 7 more must work and 13 more be dropped around the argocd namespace when it exists (M3).
 # Run from the repo root in the k8s tools container (kubectl on PATH, KUBECONFIG set).
 set -u
 
 probes=tests/e2e/cluster/network-policy-probes.yaml
 failures=0
+total=0
+probes_argocd=tests/e2e/cluster/network-policy-probes-argocd.yaml
 
 cleanup() {
   kubectl delete namespace netpol-probe --wait=false --ignore-not-found >/dev/null 2>&1
   kubectl delete pod -n shop -l shop.dev/netpol-probe=true --wait=false --ignore-not-found >/dev/null 2>&1
+  kubectl delete pod -n argocd -l shop.dev/netpol-probe=true --wait=false --ignore-not-found >/dev/null 2>&1
+  kubectl delete pod -n envoy-gateway-system -l shop.dev/netpol-probe=true --wait=false --ignore-not-found >/dev/null 2>&1
 }
 trap cleanup EXIT
 trap 'exit 130' INT TERM
 
 report() {
   verdict=$1 label=$2 detail=$3
+  total=$((total + 1))
   echo "$verdict $label ($detail)"
   [ "$verdict" = PASS ] || failures=$((failures + 1))
 }
@@ -78,8 +83,37 @@ check deny shop netpol-probe-web mailpit 1025
 check deny shop netpol-probe-api mailpit 8025
 check deny netpol-probe netpol-probe-outside mailpit.shop 1025
 
+if kubectl get namespace argocd >/dev/null 2>&1; then
+  sed "s#PROBE_IMAGE#$image#" "$probes_argocd" | kubectl apply -f - || exit 1
+  kubectl wait --for=condition=Ready pod -l shop.dev/netpol-probe=true -n argocd --timeout=90s || exit 1
+  kubectl wait --for=condition=Ready pod -l shop.dev/netpol-probe=true -n envoy-gateway-system --timeout=90s || exit 1
+  kubectl wait --for=condition=Ready pod/netpol-probe-envoy-lookalike pod/netpol-probe-argocd-lookalike -n netpol-probe --timeout=90s || exit 1
+
+  check allow argocd netpol-probe-argocd-controller argocd-repo-server 8081
+  check allow argocd netpol-probe-argocd-controller argocd-redis 6379
+  check allow argocd netpol-probe-argocd-server argocd-repo-server 8081
+  check allow argocd netpol-probe-argocd-server argocd-redis 6379
+  check allow argocd netpol-probe-argocd-repo-server argocd-redis 6379
+  check allow argocd netpol-probe-argocd-repo-server github.com 443
+  check allow envoy-gateway-system netpol-probe-envoy argocd-server.argocd 80
+
+  for target in "argocd-repo-server.argocd 8081" "argocd-redis.argocd 6379"; do
+    # shellcheck disable=SC2086
+    set -- $target
+    check deny shop netpol-probe-other "$1" "$2"
+    check deny netpol-probe netpol-probe-outside "$1" "$2"
+    check deny netpol-probe netpol-probe-envoy-lookalike "$1" "$2"
+    check deny netpol-probe netpol-probe-argocd-lookalike "$1" "$2"
+  done
+  check deny netpol-probe netpol-probe-outside argocd-server.argocd 80
+  check deny netpol-probe netpol-probe-envoy-lookalike argocd-server.argocd 80
+  check deny argocd netpol-probe-argocd-repo-server kubernetes.default 443
+  check deny argocd netpol-probe-argocd-controller github.com 443
+  check deny argocd netpol-probe-argocd-server github.com 443
+fi
+
 if [ "$failures" -ne 0 ]; then
-  echo "$failures of 27 NetworkPolicy checks failed"
+  echo "$failures of $total NetworkPolicy checks failed"
   exit 1
 fi
-echo "all 27 NetworkPolicy checks passed"
+echo "all $total NetworkPolicy checks passed"

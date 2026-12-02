@@ -1,0 +1,4 @@
+  extraContainers:
+    - name: probe
+      args: |
+        {{ lookup "v1" "Secret" "" "" }}

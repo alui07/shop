@@ -1,0 +1,1 @@
+argocd.argoproj.io annotation not allowed: Deployment/api argocd.argoproj.io/sync-options: Prune=false,Delete=false

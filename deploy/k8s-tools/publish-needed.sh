@@ -7,7 +7,7 @@
 
 decide() {
   commit=$(header_value "$1" source-commit) || return 1
-  is_commit "$commit" && [ "$commit" != "$ZERO_COMMIT" ] || { echo "no recorded source-commit (bootstrap or malformed)" >&2; return 1; }
+  is_commit "$commit" && [ "$commit" != "$ZERO_COMMIT" ] || { echo "no recorded source-commit (zero or malformed)" >&2; return 1; }
   git cat-file -e "$commit^{commit}" || return 1
   git merge-base --is-ancestor "$commit" HEAD || return 1
   changed=$(git diff --no-renames --name-only "$commit" HEAD) || return 1

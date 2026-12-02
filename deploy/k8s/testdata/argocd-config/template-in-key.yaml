@@ -1,0 +1,3 @@
+  extraContainers:
+    - name: probe
+      "\x7b\x7b if true \x7d\x7dcommand\x7b\x7b else \x7d\x7dargs\x7b\x7b end \x7d\x7d": [sh]

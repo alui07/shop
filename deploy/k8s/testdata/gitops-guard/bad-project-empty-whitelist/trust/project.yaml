@@ -1,0 +1,14 @@
+# Contract-shaped copy of deploy/gitops/project.yaml for gitops-guard-test (the guard reads the real one from the checkout that runs it).
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: shop
+  namespace: argocd
+spec:
+  sourceRepos:
+    - https://github.com/alui07/shop.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: shop
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:

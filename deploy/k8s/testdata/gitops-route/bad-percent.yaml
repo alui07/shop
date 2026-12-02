@@ -1,0 +1,116 @@
+# The Argo CD UI at http://argocd.localhost:8088, through the shop gateway (as the Grafana route). Applied by make gitops-up; the gateway admits the argocd namespace only once overlays/gitops carries the listener entry (R4).
+# Allow-list (M43): only GET requests for the static UI and for the read-only endpoints the UI uses are forwarded to argocd-server; everything else gets the 404 below.
+# argocd-server lets role:anon make repo-server render any revision (M4), so no gRPC-web path, manifests, revisions, diff, repository, webhook, write or live-resource (Secret risk) endpoint is listed.
+# None of the listed endpoints takes a revision, revisions or sourceIndex parameter (server/application/application.proto at v3.6.3). Application get and list accept refresh=hard, which re-renders the tracked revision only; it is kept (the route cannot filter on query values).
+# Name segments match DNS labels only (M45): no percent sign, so an encoded slash cannot match what Argo CD would decode into a blocked path. The two watch streams get their own rule with request timeout 0s (M48): they are long-lived SSE streams.
+# Endpoint list: argoproj/argo-cd ui/src/app/shared/services/*.ts at v3.6.3. Re-check it on every Argo CD bump.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: HTTPRouteFilter
+metadata:
+  name: not-found
+  namespace: argocd
+spec:
+  directResponse:
+    statusCode: 404
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: argocd
+  namespace: argocd
+spec:
+  parentRefs:
+    - name: shop
+      namespace: shop
+      sectionName: http
+  hostnames:
+    - argocd.localhost
+  rules:
+    - matches:
+        - method: GET
+          path:
+            type: Exact
+            value: /
+        - method: GET
+          path:
+            type: PathPrefix
+            value: /a%2Fb
+        - method: GET
+          path:
+            type: RegularExpression
+            value: /[A-Za-z0-9._-]+\.(js|css)
+        - method: GET
+          path:
+            type: PathPrefix
+            value: /applications
+        - method: GET
+          path:
+            type: PathPrefix
+            value: /settings
+        - method: GET
+          path:
+            type: PathPrefix
+            value: /user-info
+        - method: GET
+          path:
+            type: Exact
+            value: /api/version
+        - method: GET
+          path:
+            type: Exact
+            value: /api/v1/settings
+        - method: GET
+          path:
+            type: Exact
+            value: /api/v1/session/userinfo
+        - method: GET
+          path:
+            type: RegularExpression
+            value: /api/v1/account/can-i/[a-z0-9]([-a-z0-9]*[a-z0-9])?/[a-z0-9]([-a-z0-9]*[a-z0-9])?/[a-z0-9]([-a-z0-9]*[a-z0-9])?/[a-z0-9]([-a-z0-9]*[a-z0-9])?(/[a-z0-9]([-a-z0-9]*[a-z0-9])?)?
+        - method: GET
+          path:
+            type: Exact
+            value: /api/v1/projects
+        - method: GET
+          path:
+            type: RegularExpression
+            value: /api/v1/projects/[a-z0-9]([-a-z0-9]*[a-z0-9])?(/detailed|/globalprojects)?
+        - method: GET
+          path:
+            type: Exact
+            value: /api/v1/applications
+        - method: GET
+          path:
+            type: RegularExpression
+            value: /api/v1/applications/[a-z0-9]([-a-z0-9]*[a-z0-9])?
+        - method: GET
+          path:
+            type: RegularExpression
+            value: /api/v1/applications/[a-z0-9]([-a-z0-9]*[a-z0-9])?/(resource-tree|managed-resources|events|syncwindows|links)
+      backendRefs:
+        - name: argocd-server
+          port: 80
+    - matches:
+        - method: GET
+          path:
+            type: Exact
+            value: /api/v1/stream/applications
+        - method: GET
+          path:
+            type: RegularExpression
+            value: /api/v1/stream/applications/[a-z0-9]([-a-z0-9]*[a-z0-9])?/resource-tree
+      timeouts:
+        request: 0s
+      backendRefs:
+        - name: argocd-server
+          port: 80
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      filters:
+        - type: ExtensionRef
+          extensionRef:
+            group: gateway.envoyproxy.io
+            kind: HTTPRouteFilter
+            name: not-found

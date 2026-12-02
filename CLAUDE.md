@@ -63,6 +63,10 @@ Check official docs rather than memory: Spring Boot 4, Java 25, Vite 8, pnpm 12,
 - pnpm 12 reads `pnpm_config_*` environment variables, not `npm_config_*`.
 - The Vite dev server does not enforce the CSP; only the built web image does, so CSP issues surface in `make e2e`.
 - The local kind node runs on cgroup v1 with `failCgroupV1: false`; CI is cgroup v2.
+- The local Docker layer cache keeps old `RUN apk upgrade` layers, so a local image scan can report CVEs CI does not. Rebuild that image with `docker build --no-cache` (same build args as the Makefile) before treating a scan failure as real.
+- `make ci` stops at the first failing target; use `make -k ci` to see every failure (for example both image scans and e2e).
+- Argo CD (slice 6b): `gitops-up` refuses over a `make deploy` stack, so it needs a fresh cluster (`make cluster-down cluster-up`, which the permission classifier asks the owner to approve). Before 6b merges it needs `GITOPS_ALLOW_DIRTY=1`. Any change to `deploy/gitops/argocd-values.yaml` or the Argo CD chart, image or Redis pins needs `make argocd-config-update` and a reviewed diff of `deploy/gitops/argocd-config.expected.yaml`; a chart bump also needs `ARGOCD_CHART_SHA256` by hand (Renovate cannot update it).
+- Checks on `deploy/gitops` files must run on parsed YAML (the Helm probe charts under `make/` and jq), never on the raw text: reviewers bypassed every text check with quoting, comments, escapes or extra documents.
 
 ## Where decisions live
 

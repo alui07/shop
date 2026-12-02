@@ -1,0 +1,6 @@
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyPatchPolicy
+metadata:
+  name: extra
+spec:
+  type: JSONPatch

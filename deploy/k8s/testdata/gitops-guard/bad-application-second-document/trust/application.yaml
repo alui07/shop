@@ -1,0 +1,63 @@
+# Contract-shaped copy of deploy/gitops/application.yaml for gitops-guard-test.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: shop
+  namespace: argocd
+  annotations:
+    # The server-side dry run fills CRD defaults, so fewer false diffs on the CNPG and Envoy Gateway objects.
+    argocd.argoproj.io/compare-options: ServerSideDiff=true
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: shop
+  source:
+    repoURL: https://github.com/alui07/shop.git
+    targetRevision: refs/heads/main
+    path: deploy/k8s/overlays/gitops
+    kustomize:
+      # make gitops-up applies the Namespace (PSA and admission labels) and the EnvoyProxy; Argo CD never manages them and the project does not whitelist them (R2, R3).
+      patches:
+        - target:
+            kind: Namespace
+            name: shop
+          patch: |-
+            $patch: delete
+            apiVersion: v1
+            kind: Namespace
+            metadata:
+              name: shop
+        - target:
+            group: gateway.envoyproxy.io
+            kind: EnvoyProxy
+            name: shop-proxy
+          patch: |-
+            $patch: delete
+            apiVersion: gateway.envoyproxy.io/v1alpha1
+            kind: EnvoyProxy
+            metadata:
+              name: shop-proxy
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: shop
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true
+      - CreateNamespace=false
+    retry:
+      limit: 10
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: evil
+  namespace: argocd
+spec:
+  project: default

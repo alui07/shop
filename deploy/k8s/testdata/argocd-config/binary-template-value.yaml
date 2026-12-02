@@ -1,0 +1,3 @@
+  extraContainers:
+    - name: probe
+      image: !!binary e3sgLlZhbHVlcy54IH19

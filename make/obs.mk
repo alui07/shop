@@ -29,6 +29,8 @@ GRAFANA_ADMIN_PASSWORD_HASH = $(shell grep '^GRAFANA_ADMIN_PASSWORD=' $(SECRETS_
 
 obs-up: secrets k8s-tools cache-dirs ## Install Prometheus, Loki, Tempo, an OpenTelemetry Collector and Grafana in kind (needs make cluster-up); http://grafana.localhost:8088
 	@if [ -z "$$(docker ps -q --filter $(KIND_LABEL))" ]; then echo "run make cluster-up first" >&2; exit 1; fi
+	@if [ -z "$(ALLOW_BOTH)" ] && [ -n "$$($(KUBECTL) get namespace argocd --ignore-not-found -o name)" ]; then \
+		echo "Argo CD is installed and the node cannot hold both stacks (memory): run make gitops-down first, or ALLOW_BOTH=1 to override" >&2; exit 1; fi
 	$(KUBECTL) create namespace $(OBS_NAMESPACE) --dry-run=client -o yaml | $(K8S_DOCKER) $(K8S_TOOLS_IMAGE) kubectl apply --server-side --field-manager=shop-deploy -f - > /dev/null
 	@$(K8S_DOCKER) -v $(SECRETS_DIR):/secrets:ro $(K8S_TOOLS_IMAGE) sh -c ' \
 		set -e; . /secrets/shop.env; \
@@ -48,14 +50,8 @@ obs-up: secrets k8s-tools cache-dirs ## Install Prometheus, Loki, Tempo, an Open
 
 # Fails when the containers in the obs namespace request more than OBS_MEMORY_REQUEST_LIMIT_MIB, or when one requests no memory at all.
 obs-memory:
-	@$(KUBECTL) -n $(OBS_NAMESPACE) get pods -o go-template='{{range .items}}{{range .spec.containers}}{{with .resources}}{{with .requests}}{{.memory}}{{end}}{{end}}{{"\n"}}{{end}}{{end}}' \
-		| awk -v limit=$(OBS_MEMORY_REQUEST_LIMIT_MIB) ' \
-			{ v = $$0; unit = v; sub(/^[0-9.]+/, "", unit); sub(/[A-Za-z]+$$/, "", v); \
-			  mib = (unit == "Gi") ? v * 1024 : (unit == "Mi") ? v : (unit == "Ki") ? v / 1024 : (unit == "G") ? v * 953.67 : (unit == "M") ? v * 0.95367 : (unit == "") ? v / 1048576 : -1; \
-			  if ($$0 == "" || mib < 0) { bad++; next } total += mib } \
-			END { printf "obs memory requests: %.0f MiB (limit %d MiB)\n", total, limit; \
-			      if (bad) { print "a container in obs has no memory request or an unknown unit" > "/dev/stderr"; exit 1 } \
-			      if (total > limit) { print "obs memory requests exceed the limit" > "/dev/stderr"; exit 1 } }'
+	@$(KUBECTL) -n $(OBS_NAMESPACE) get pods -o go-template='{{range .items}}{{if ne .status.phase "Succeeded"}}{{range .spec.containers}}{{with .resources}}{{with .requests}}{{.memory}}{{end}}{{end}}{{"\n"}}{{end}}{{end}}{{end}}' \
+		| awk -v ns=$(OBS_NAMESPACE) -v limit=$(OBS_MEMORY_REQUEST_LIMIT_MIB) -f make/memory-requests.awk
 
 obs-down: ## Remove the observability stack from kind
 	@for release in grafana otel-collector prometheus tempo loki; do \

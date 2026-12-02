@@ -1,0 +1,4 @@
+---
+configs:
+  cm:
+    url: "\x7b\x7b- if (lookup \"v1\" \"Namespace\" \"\" \"kube-system\") \x7d\x7dhttps://x\x7b\x7b- end \x7d\x7d"
