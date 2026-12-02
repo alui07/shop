@@ -1,0 +1,3 @@
+  extraContainers:
+    - name: probe
+      image: "\x7b\x7b .Values.x \x7d\x7d"

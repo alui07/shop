@@ -154,4 +154,192 @@ DOCS adds to `tests/manual/README.md`: R11; "Argo CD loop (slice 6b)" (gitops-up
 
 ## Amendments
 
-None yet.
+Folded in 2026-11-30 from `build/reports/slice-6b-challenge.md` (general: SF1 to SF10, N1 to N9) and `build/reports/slice-6b-security-challenge.md` (security: B1, S1 to S9, N1 to N7). Every finding was accepted except where an item says otherwise. These amendments override the body.
+
+### Owner decisions (2026-11-30)
+
+- **D73: hard gate.** Implement on chart 10.18.2 / v3.6.2. On or after 2026-12-01, and before integration starts (not just before the PR opens), bump to chart 10.19.1 / v3.6.3 with the 7-day gate checked, so that integration and S2 run on the version that ships. D73 also covers CVE-2026-15416 (repo-server RCE, no upstream fix; M3) and GHSA-w7rw-fg89-2cjf (M4).
+- **D74: the alternative.** Disable Renovate for `quay.io/argoproj/argocd` and bump it by hand with the chart (M15). This replaces general SF10 and resolves security S9.
+- **D75, D76, D77, D79, D80, D81, D83: as recommended.**
+- **D78:** keep admission behind spike S2, with the criteria as amended in M7. If any criterion fails, drop admission.
+- **D82: extended** (M10).
+
+### Amendments
+
+- **M1. No extra files in the gitops app path** (security B1) [DEPLOY]. Argo CD reads `.argocd-source.yaml` and `.argocd-source-<app>.yaml` from the source path. Those files can override `kustomize.images` and `patches`.
+  - The guard fails on any file under `deploy/k8s/overlays/gitops/` other than `kustomization.yaml`, dotfiles included.
+  - It also fails on any file named `.argocd-source*` anywhere under the k8s directory the guard is given.
+  - Bad fixtures: `.argocd-source.yaml`, `.argocd-source-shop.yaml`, and a stray `extra.yaml`.
+  - Evidence that Argo honours the file comes from the Argo CD docs (`user-guide/parameters`, cited in ADR 0014). There is no live test, because the Application tracks only `main`.
+  - R18: `main`'s 6a guard lacks this check, so review is the only control until 6b merges. The threat model records the file as a Git-side input to Argo CD.
+- **M2. Argo annotations allowlist** (security S1) [DEPLOY]. The render may carry exactly one `argocd.argoproj.io/*` annotation: `argocd.argoproj.io/sync-options: Prune=false,Delete=false`, on `Cluster/shop-db` and `Cluster/keycloak-db` only.
+  - The guard fails on any other `argocd.argoproj.io/` key, value or object.
+  - Bad fixtures: a `hook` annotation, `sync-options: Replace=true`, and `compare-options: IgnoreExtraneous`.
+  - R7's "annotation missing" fixture still applies.
+- **M3. The `argocd` NetworkPolicies are load-bearing** (security S2, N7) [GITOPS].
+  - Ingress to repo-server 8081 is allowed only from the controller and server.
+  - Ingress to Redis 6379 is allowed only from the controller, server and repo-server.
+  - Repo-server egress on 443 goes to `0.0.0.0/0` `except` the pod and service CIDRs of the kind cluster. Read them from the kind config; do not guess.
+  - `network-policy-test.sh` gets denied probes, run when namespace `argocd` exists: to `argocd-repo-server:8081` and `argocd-redis:6379`, each from a `shop` pod, from the `netpol-probe` namespace and from a pod labelled like the Envoy pods; and to Redis from `argocd-server`. Allowed probes cover the intended flows.
+  - The probe output under `build/reports/slice-6b/` is a precondition for review approval.
+  - The threat model names CVE-2026-15416 and records "AppProject check at sync is the effective boundary" as a residual.
+- **M4. The UI route hides unauthenticated API surface** (security S3) [GITOPS]. `deploy/gitops/argocd-route.yaml` returns 404 for:
+  - `/api/webhook`;
+  - `/repository.RepositoryService/`;
+  - `/application.ApplicationService/GetManifestsWithFiles`;
+  - `/api/v1/applications/*/manifests`.
+
+  Use an Envoy Gateway `HTTPRouteFilter` direct response in `argocd` (the shop overlay already uses `HTTPRouteFilter`), with more specific path matches routed to it. Check against v3.6.x RBAC whether `role:anon` with `applications, get` can call `GetManifests` with an arbitrary `revision`, and record the answer.
+  - Probes: with the route, a 404 through the gateway for each blocked path (post-merge demo, see M11).
+  - Before merge: the same requests through `port-forward` show what the server itself allows. Record the result.
+- **M5. Admission binds issuer and SAN only** (security S4) [ADMISSION, DOCS]. The CUE policy on the provenance predicate is a consistency check. It is not A39's repository binding, because a foreign caller of `supply-chain.yaml@main` can sign any predicate. ADR 0014, R87 and R92 say this:
+  - the repository binding is enforced by `gitops-verify` (`verify-images.sh` certificate-extension flags);
+  - the `github.repository == 'alui07/shop'` conditions in `supply-chain.yaml` are the only guard against foreign callers.
+- **M6. CNPG operator image pin** (general SF3, security S5) [GITOPS: `versions.mk`; SUPPLY: `cluster-up` line; ADMISSION: policy].
+  - GITOPS adds `CNPG_OPERATOR_IMAGE := ghcr.io/cloudnative-pg/cloudnative-pg:<chart 0.29.1 appVersion>@sha256:…` with a `# renovate:` line, grouped with `CNPG_CHART_VERSION` and bumped together, with a comment saying so.
+  - SUPPLY passes it to the CNPG `helm_release` in `cluster-up` as `--set image.repository=… --set image.tag=<tag>@<digest>` (check the chart's keys), and records it in `$(6)`.
+  - ADMISSION generates the static pass list only from `versions.mk` plus the base `imageName` fields, never from live pods. `admission-check` fails when a running `shop` image is not in the generated list.
+- **M7. S2 criteria revised** (general SF4, SF5, N8; security N5) [ADMISSION].
+  - (b) A real, pullable image with no shop attestation is denied, and the denial message must say no matching attestation or identity mismatch, not "manifest unknown". Use a public image under a throwaway `ClusterImagePolicy` that globs it with the shop authority.
+  - (c) as before (a wrong-repository CUE policy, or a wrong `subject`, denies the real api digest).
+  - (d) static pass entries come from M6.
+  - New (e): with admission up for 15 min, the Application stays `Synced`/`Healthy` with no `ComparisonError`, the CNPG instance pods do not restart, and no webhook timeouts appear in the controller or policy-controller logs.
+  - Record what sync does while GHCR is unreachable (block egress or point DNS away), and record the chart 0.10.8 CRD (app 0.13.1) versus image v0.15.1 skew.
+  - `admission-up` refuses when namespace `shop` lacks `policy.sigstore.dev/include=true`.
+  - `admission-down` order: scale the webhook Deployment to 0, delete the Validating and Mutating webhook configurations, `helm uninstall --no-hooks`, delete the leases with `KUBECTL_IMAGE`, delete the namespace.
+- **M8. Guard on fields that reach outside `shop`** (security S6) [DEPLOY]. The guard rejects:
+  - a Service whose `type` is anything other than `ClusterIP` (or absent), or that sets `externalIPs` or `externalName`;
+  - a CNPG `Cluster` with `backup`, `externalClusters`, `managed`, `plugins`, or a `bootstrap` other than `initdb`.
+
+  One bad fixture each.
+- **M9. Tighter R5 and project checks** (general SF8) [DEPLOY].
+  - Exempt only Namespace `shop` and EnvoyProxy `shop-proxy`. Any other Namespace or EnvoyProxy in the render fails.
+  - `project.yaml` fails on `*` in any `group` or `kind`. It must have `clusterResourceWhitelist: []`, exactly one destination (`https://kubernetes.default.svc`, namespace `shop`), and `sourceRepos` equal to `https://github.com/alui07/shop.git`.
+  - The guard reads the project and application files from `GITOPS_TRUST_DIR` (default: `deploy/gitops` of the checkout that runs the guard). Fixtures override it. `gitops-verify` never sets it.
+  - The YAML shape the awk parses is fixed in `contract.md`.
+- **M10. migration-lint rules** (D82; general SF6; security S7) [MIGRATION].
+  - **Scope.** Every file under `services/api/src/main/resources/db/`, recursively.
+  - **Fail outright:**
+    - a `V*`, `U*` or `B*` file outside `db/migration/` (including `db/seed/`);
+    - a Java file under `services/api/src/main/java` that extends `BaseJavaMigration` or implements `JavaMigration`;
+    - a diff from the base that changes a `spring.flyway.locations` line in `services/api/src/main/resources/application*.yaml`.
+  - **Base files.** Base `V*` files must stay byte-identical, subdirectories included.
+  - **New files.** Versions are compared as integers (V10 > V9).
+  - **Contract rules.** Matched case-insensitively on each new file, with whitespace (newlines included) folded to one space, after removing only whole-line `--` comments and `/* */` blocks outside single quotes:
+    - `\bDROP\s+(TABLE|COLUMN|SCHEMA|INDEX|CONSTRAINT|VIEW|TYPE)\b`;
+    - `\bRENAME\b`;
+    - `\bSET\s+NOT\s+NULL\b`;
+    - `\bALTER\s+(COLUMN\s+)?\S+\s+(SET\s+DATA\s+)?TYPE\b`;
+    - `\bADD\s+(COLUMN\s+)?` followed by a column definition containing `NOT NULL` and no `DEFAULT` before the next `,` or `;` at nesting depth 0.
+
+    A match needs the `-- contract: expanded in V<m>` line. `DROP NOT NULL` and `DROP DEFAULT` do not match.
+  - **Tests.** One case per rule and form, plus: a subdirectory file, V9 to V10 ordering, a `db/seed/V11__x.sql`, a Java migration class, a `locations` edit, a multi-line `ALTER`, and `SELECT '--'; DROP TABLE orders;`.
+  - Residual: `DO $$ … EXECUTE` concatenation evades the lint. It guards against mistakes, not malice.
+- **M11. UI and RBAC checks before merge go through port-forward** (general SF1; security N6) [GITOPS].
+  - Before the merge, GITOPS verifies anonymous read, write refusal (sync, delete and logs each refused) and Secret redaction (anonymous `GET /api/v1/applications/shop/resource?kind=Secret…` on a CNPG child Secret returns redacted data) through `kubectl port-forward svc/argocd-server` in `k8s-tools`.
+  - The NetworkPolicy check covers Envoy to `argocd-server:8080` from a pod labelled like the Envoy pods.
+  - The route itself (M4 probes, `http://argocd.localhost:8088`) moves to the post-merge demo.
+- **M12. Honest timings and `gitops-status`** (general SF2; security N3) [GITOPS, DOCS].
+  - Goal and docs: "`Synced` to the new revision within about 60 s; rollout complete within about 5 min".
+  - `gitops-status` prints the sync status, health and `status.sync.revision`. It compares `status.summary.images` with each shop Deployment's `spec.template` images and requires `rollout status` complete. When the local `origin/main` differs from the synced revision, it prints a note instead of failing.
+  - The demo waits up to 5 min.
+- **M13. kubeconform list** (general SF7) [SUPPLY]. `k8s-lint` names `deploy/gitops/{project,application,network-policies,argocd-route}.yaml` explicitly. It never globs over the Helm values files (`deploy/gitops/argocd-values.yaml`, `deploy/admission/values.yaml`).
+- **M14. A zero base commit fails** (general SF9) [SUPPLY]. Remove the `resolve-digests.sh:63-64` skip: a zero or malformed base `source-commit` fails, with a `supply-chain-test` case.
+- **M15. Argo CD image bumped by hand** (D74; general SF10; security S9) [CI, DOCS].
+  - `renovate.json` disables `quay.io/argoproj/argocd`, all update types, with a comment pointing to `tests/manual/README.md`. The chart stays on Renovate, grouped with the Redis image as "gitops platform".
+  - Manual step: on a chart bump, set `ARGOCD_IMAGE` to the chart's `appVersion` tag and digest, then run `make cluster-up gitops-up gitops-status`.
+  - `deploy/versions.mk` gets a comment that chart and image are bumped together by hand.
+- **M16. Exclusivity checks** (general N2; security S8) [GITOPS defines, SUPPLY wires].
+  - One macro, `argo_refuse`, in `make/gitops.mk`. It detects Argo CD with `kubectl get crd applications.argoproj.io --ignore-not-found -o name`: empty means none, and any error fails closed. If the CRD exists, an Application in any namespace refuses with "run make gitops-down first". So does a `managedFields` manager `argocd-controller` on `deploy/api` in `shop`.
+  - It runs from a prerequisite target, `argo-check`, that `deploy` reaches before `build`, and from `deploy-gitops`.
+  - `gitops-down` deletes the Application with `--timeout=300s`. On timeout it prints the recovery path (`make cluster-down cluster-up`) and never strips finalizers.
+- **M17. Mode selection fails closed** (general N3) [CI]. An error in the A28 mode step fails the job. It does not fall back to `local`.
+- **M18. Pins and memory sums** (general N4; security N4) [GITOPS].
+  - `helm_release`'s `$(6)` gets one argument holding all of a release's pins: `"$(ARGOCD_IMAGE) $(ARGOCD_REDIS_IMAGE)"` for Argo CD, and the image pin for policy-controller.
+  - `make/memory-requests.awk` sums containers' requests of pods not in phase `Succeeded`, with init containers excluded.
+- **M19. Retry and refresh** (general N5) [GITOPS]. `retry.limit: 10` with `backoff {duration: 10s, factor: 2, maxDuration: 3m}`. `gitops-sync` runs `kubectl annotate --overwrite application/shop argocd.argoproj.io/refresh=normal`.
+- **M20. The trust configuration comes from a clean tree** (general N6; security N3) [GITOPS]. `gitops-up` refuses when `git status --porcelain` shows changes in `deploy/gitops/`, `deploy/k8s/base/namespace.yaml` or `deploy/k8s/components/kind/envoy-proxy.yaml`. It warns, without failing, when those paths differ from `origin/main`, which is expected before 6b merges. Docs: re-run `gitops-up` after these files change on `main`.
+- **M21. Limits** (general N7) [GITOPS]. Memory limits: controller 512Mi, repo-server 256Mi, server 128Mi, Redis 64Mi. A30 exclusivity stays the main control.
+- **M22. No submodules** (security N2) [GITOPS, CI]. `configs.params."reposerver.enable.git.submodule": "false"`. `gitops-verify` (`ci.yaml`, beside the symlink check) rejects git mode `160000` in the extracted tree.
+- **M23. Risk 2 fallback removed** (general N9). The challenger proved `$patch: delete` with Argo's kustomize (`build/reports/slice-6b/challenge/`). Do not use the `resource.exclusions` fallback.
+- **M24. Render parity at integration** (security N1). Diff Argo's `GET /api/v1/applications/shop/manifests` (via port-forward) against `kubectl kustomize deploy/k8s/overlays/gitops`, minus the Namespace and EnvoyProxy. Record both kustomize versions (v5.8.3 in Argo, v5.8.1 in `KUBECTL_IMAGE`) in ADR 0014.
+- **M25. Line references** (general N1; security N7). `obs-memory` is at `make/obs.mk:50-58` and `obs-up` at `:30`.
+- **M26. Integration note** (security N7). Before 6b merges, `make gitops-down` deletes both CNPG Clusters, because `main`'s overlay lacks A25. That is expected on a scratch cluster.
+- **M27. First-run follow-ups.**
+  - (d1) step 6 is done (commit `2c79ec9`).
+  - (d3) `publish` took 5 min 59 s (run 46205077734) and 5 min 29 s (run 46244181867) against `timeout-minutes: 60`, so no change. `bump-digests` took 2 min 7 s and 2 min 26 s against 20.
+  - D81 has another reason: without "up to date", two PRs that each add `V11__…` pass the lint and break Flyway on `main`.
+- **M28. Residuals** [DOCS]. The threat model records security residuals 1 to 7 (rollback to an old signed digest, third-party bumps by review, admission outage denies new pods, controller cluster-admin, repo-server egress, migration-lint is self-run, anonymous read on loopback with WSL2 forwarding).
+- **M29. Work split changes.**
+  - DEPLOY owns M1, M2, M8 and M9.
+  - GITOPS owns M3, M4, M6 (the pin), M11, M12 and M16 (the macro), plus M18 to M22 (the `params` key).
+  - SUPPLY owns M6 (`cluster-up`), M13, M14 and M16 (wiring `argo-check`).
+  - ADMISSION owns M5 (the policy) and M7.
+  - MIGRATION owns M10.
+  - CI owns M15 (`renovate.json`), M17 and M22 (`gitops-verify`).
+  - DOCS owns M5, M12, M15, M24 and M28 in the docs.
+  - `build/reports/slice-6b/contract.md` holds the interface details.
+
+### Review round 1 amendments (2026-12-01)
+
+From `build/reports/slice-6b/review-general-1.md` (G) and `review-security-1.md` (S). All findings accepted.
+
+- **M30. AppProject check is strict** (G1, S3) [GUARD]. `gitops-project.awk` fails on any inline value on the `sourceRepos`, `destinations` or `namespaceResourceWhitelist` key line, fails in `END` when the whitelist is empty, and accepts only `group ~ /^[a-z0-9.-]*$/` and `kind ~ /^[A-Za-z0-9]+$/` after unquoting (no glob characters). `gitops-kind-whitelist.awk` detects the first file with `FILENAME == ARGV[1]`, not `NR == FNR`. Fixtures: flow-list project, `Envoy*`, `Rol?`, `Secre[t]`.
+- **M31. Helm hooks banned** (S4) [GUARD]. The render fails on any `helm.sh/` key, as for `argocd.argoproj.io`. Fixtures: `helm.sh/hook` on `Deployment/api` and on `Cluster/shop-db`.
+- **M32. Application `syncPolicy` and annotations pinned** (S6) [GUARD]. `gitops-application.awk` requires `spec.syncPolicy` to equal the block in `deploy/gitops/application.yaml` and allows only the `compare-options` annotation under `metadata.annotations`.
+- **M33. Trust files checked where they are applied** (S2) [CI, GITOPS]. `gitops-verify` extracts the head's `deploy/gitops/project.yaml` and `application.yaml` as data and runs the base's two awk files on them. `gitops-up` runs the same awk files on the working-tree copies before applying, and checks that `argocd-values.yaml`'s `policy.csv` and `policy.default` equal the expected anonymous read-only policy.
+- **M34. M10 extended: DROP without `COLUMN`** (G2) [MIGRATION]. `ALTER TABLE … DROP` counts as contract unless followed by `NOT NULL`, `DEFAULT`, `IDENTITY` or `EXPRESSION`; `DROP IF EXISTS`, `DROP MATERIALIZED VIEW`, `DROP SEQUENCE`, `DROP FUNCTION` also match.
+- **M35. Flyway configuration guarded** (S8) [MIGRATION]. migration-lint compares every `flyway` line of `application*.y*ml` with the base, and fails on any `SPRING_FLYWAY_` in `deploy/k8s` or `FlywayConfigurationCustomizer` in Java sources that is not in the base.
+- **M36. Route blocks repo-server fetches over gRPC-web** (S1, G5) [GITOPS]. The 404 rule adds `PathPrefix /application.ApplicationService/GetManifests`, `/application.ApplicationService/RevisionMetadata`, `/application.ApplicationService/RevisionChartDetails` and the REST `/api/v1/applications/[^/]+/revisions/`. The M4 pre-merge port-forward check (anonymous REST and gRPC-web `GetManifests` with an arbitrary `revision`) runs on v3.6.3 and is recorded in ADR 0014; the route probe stays post-merge.
+- **M37. Fail closed on kubectl errors in `gitops-up`** (G7, S7) and **exactly two CIDRs** (G8) [GITOPS].
+- **M38. `gitops-status` compares per Deployment** (G10) [GITOPS]: `name<TAB>image` pairs.
+- **M39. M20 escape** (G13) [GITOPS]. `override GITOPS_TRUST_PATHS`; the pre-merge escape is `GITOPS_ALLOW_DIRTY=1`, which prints a warning. Supersedes the M20 note in STATUS.
+- **M40. CNPG annotation patch** (G9) [GUARD]. Strategic-merge patch, so a future base annotation is kept.
+- **M41. CI hygiene** (G3, G4, G11, G12, G14) [CI]. CNPG operator image in Renovate's cluster platform group, with a note that `ARGOCD_IMAGE` must move with the chart (Q2); no `| grep -q` under pipefail in `gitops-verify`; drop the dead `ready` output; the `cluster-e2e` mode step moves to `deploy/k8s-tools/cluster-e2e-mode.sh` with `supply-chain-test` cases. [GUARD] second-Namespace fixture; fixture runner variable `GITOPS_FIXTURE_TRUST`.
+- **M42. D73 bump** (S5) [GITOPS]. Chart 10.19.1 / `ARGOCD_IMAGE` v3.6.3 (gate cleared 2026-12-01T12:26Z), then criterion (e) re-run.
+- **M43. Argo CD route is an allow-list** (owner decision 2026-12-01, after the M4 result) [GITOPS]. The M4 check on v3.6.3 showed the server lets `role:anon` render any revision (REST and gRPC-web `GetManifests`, `RevisionMetadata`), including fork `refs/pull/N/head`. The route therefore forwards only the UI's static assets and the read-only endpoints the UI needs, with `GET` method matches, and returns 404 for everything else (including all gRPC-web `/<package>.<Service>/` paths). Each allowed endpoint is checked to not accept a revision that makes repo-server fetch or render. UI pages that need a blocked endpoint (manifest view, revision details, diff) may show errors; this is accepted. Supersedes M36's denylist.
+
+### Review round 2 amendments (2026-12-01)
+
+From `review-general-2.md` (general 1 to 3, N1, N2) and `review-security-2.md` (S9, S10, S2 remainder). All accepted.
+
+- **M44. Argo CD settings checked by rendering** (S9, general 1) [GUARD writes, GITOPS and CI call]. New `make argocd-config-check ARGOCD_VALUES=<file> ARGOCD_CONFIG_EXPECTED=<file>`: renders the pinned chart (`ARGOCD_CHART_VERSION`, the same `--set` flags as `gitops-up`) with `helm template` in a pinned container, extracts the `data` of `argocd-rbac-cm`, `argocd-cm` and `argocd-cmd-params-cm`, and compares them exactly with the expected file `deploy/gitops/argocd-config.expected.yaml`. `gitops-up` runs it before any apply (replacing the M33 sed/awk policy check). `gitops-verify` runs the base's target and the base's expected file on the head's `argocd-values.yaml`. A values change that alters these ConfigMaps therefore needs the expected file changed in an earlier PR, as for the trust files.
+- **M45. Route structure checked** (S10, S2 remainder) [GUARD writes, GITOPS and CI call]. Route name segments use DNS-label patterns (`[a-z0-9]([-a-z0-9]*[a-z0-9])?`), never `[^/]+`. New `make/gitops-route.awk`: every forwarding match has `method: GET`, regex values use only that name pattern and literal segments, no `%`, the last rule is `PathPrefix /` to the `not-found` filter, one backend `argocd-server:80`; `gitops-up` and `gitops-verify` (base awk on head file) run it. The guard fails a `ClientTrafficPolicy` in the render that sets `escapedSlashesAction` other than the default or `UnescapeAndRedirect`, or `disableMergeSlashes`/`disableNormalization`-style path settings. Post-merge checklist adds encoded-path probes (`%2F`, `%2e%2e`, `//`).
+- **M46. NetworkPolicies of `deploy/gitops/`** (S2 remainder): not checked by CI; code-owner review is the control (residual, threat model). `gitops-up` keeps the M37 CIDR check.
+- **M47. Application flow maps** (general 2) [GUARD]. `gitops-application.awk` fails on an inline value on the `metadata.annotations` and `metadata.labels` key lines (and any other mapping key it checks). Fixture with `annotations: {argocd.argoproj.io/skip-reconcile: "true"}`.
+- **M48. Stream timeout** (general 3) [GITOPS]. The two stream matches move to their own GET rule with `timeouts.request: 0s` (Gateway API `HTTPRouteTimeouts`); verified on the scratch gateway; post-merge check.
+- **M49. Nits** [GITOPS] comment placement in `make/gitops.mk` (N1); [MIGRATION] `DROP IDENTITY`/`DROP EXPRESSION` exempt only after `ALTER [COLUMN] <name>`, so `ALTER TABLE t DROP identity;` is contract (N2).
+
+### Review round 3 amendments (2026-12-01)
+
+From `review-general-3.md` (1, 2, N3, N4) and `review-security-3.md` (S11 to S13). All accepted.
+
+- **M50. Settings check compares against the head's expected file** (general 1; owner decision 2026-12-01; supersedes the base-expected part of M44) [GUARD, CI]. `gitops-verify` runs the base's `argocd-config-check` on the head's values against the head's `argocd-config.expected.yaml`, proving the expected file is the true render, and writes the base-to-head diff of the expected file to the job summary. The reviewed diff of the expected file is the control (code-owner review, as for the trust files). One PR per change; `argocd-config-update` regenerates the file.
+- **M51. No templates in the values** (S11) [GUARD]. `argocd-config-check` fails when `argocd-values.yaml` contains `{{` (so nothing in the render depends on cluster state through `tpl`/`lookup`). Fixture: the `lookup`-guarded `extraObjects` binding.
+- **M52. Per-object hashes** (S13) [GUARD]. The expected file lists each rendered object as `kind/namespace/name sha256`, plus the three ConfigMaps' data, so the review diff shows which object changed. `argocd-config-update` also prints a full `diff -u` of the old and new render when an old render is available locally (best effort).
+- **M53. Chart pinned by digest and installed from the checked file** (S13, general N4) [GUARD, GITOPS]. `ARGOCD_CHART_SHA256` in `deploy/versions.mk`; one target downloads `argo-cd-$(ARGOCD_CHART_VERSION).tgz` to the cache and verifies the digest; both `argocd-config-check` and `gitops-up`'s install use that file. Renovate chart PRs (and hand bumps) also update the digest.
+- **M54. Route endpoints pinned in the base tooling** (S12, general 2) [GUARD]. `gitops-route.awk` holds the exact allowed list of (method, match type, path) and fails on anything else; adding an endpoint needs an earlier PR that changes the awk.
+- **M55. Nits** (general N3, N4) [CI] Renovate notes: Redis image and the Helm version in `k8s-tools` also change the render hash. [GUARD] `safe_path` on `argocd-config-update`'s output; tests use `mktemp -d`.
+
+### Review round 4 amendments (2026-12-01)
+
+From `review-general-4.md` (1 to 3) and `review-security-4.md` (S14, S15, notes). Owner decision 2026-12-01: parse, then check. Supersedes the text-matching parts of M30, M32, M33, M45, M47, M51 and M54.
+
+- **M56. One YAML parser for every `deploy/gitops` check** [GUARD]. A local probe chart under `make/` (no network) renders `{{ .Files.Get "in.yaml" | fromYaml | toJson }}` (per document for multi-document files; `fromYamlArray` or a split that fails closed) with `helm template` in `k8s-tools`, giving JSON that `jq` checks. A file that does not parse, has anchors/aliases or merge keys (`<<`), or duplicate keys (check whether Helm's parser rejects them; if not, detect them) fails. All checks below run on that JSON, never on the raw text.
+- **M57. Values check on parsed values** (S15, general 3) [GUARD]. On the parsed `argocd-values.yaml`: fail if any string anywhere contains `{{` or `}}`; fail on top-level keys outside an allow-list (the keys used today; `extraObjects` is not allowed); keep the raw-text `{{` grep as an extra. Fixtures: `\x7b\x7b`, `{`, folded/literal block scalars, single-quoted, and the `lookup` binding in each form.
+- **M58. Route, AppProject and Application checks on parsed JSON** (S14) [GUARD]. Re-implement `gitops-route.awk`, `gitops-project.awk` and `gitops-application.awk` as jq programs with the same rules. The route's forwarding matches must be a subset of the pinned set (any order, no duplicates), so removing an endpoint works and adding one needs an earlier PR that changes the pinned set (general 2). Add a good fixture with fewer matches. Keep the old fixtures and add the ` #`-in-quotes and escape forms. The render-level guard (`gitops-guard.sh` over kustomize output) is out of scope unless the challenger shows the same bypass there.
+- **M59. Bumps pass `gitops-verify`** (general 1) [GUARD, CI]. `argocd-config-check` accepts `ARGOCD_CHART_VERSION`, `ARGOCD_CHART_SHA256`, `ARGOCD_IMAGE`, `ARGOCD_REDIS_IMAGE` from the caller, each regex-checked (version `^[0-9]+\.[0-9]+\.[0-9]+$`, sha256 hex, image `repo:tag@sha256:<64 hex>` with the repository fixed to today's), downloads only from the argo-helm release URL and verifies the digest. `gitops-verify` reads those four from the head's `deploy/versions.mk` as data (grep of exact `NAME := value` lines, no make include) and passes them to the base's target. A Helm-version bump that changes the render needs an owner override; documented residual.
+- **M60. Re-hash before install** (security note) [GITOPS]. `gitops-up` verifies the tgz digest again immediately before `helm upgrade` in the same shell command.
+- **M61. Docs** [DOCS] for M56 to M60, including the bump flow.
+- **M62. Challenge of M56 to M61** (`build/reports/slice-6b/challenge-m56.md`, findings 1 to 12, all accepted; overrides M56 to M60 where they differ).
+  - Values are parsed with Helm's own loader: a local probe chart renders `{{ toJson .Values }}` with `-f <values>` (all documents merged, as the install does). The `{{`/`}}` scan covers mapping keys and strings at every depth (jq `paths` and `.. | strings`). The top-level allow-list stays but is not relied on for `tpl`.
+  - Kubernetes-style files (route, project, application): every file is split into documents by a probe chart; any line starting with `---`, `...` or `%` other than exactly `---` fails; `fromYaml`'s `Error` key fails; output is a `v1 List`; jq asserts the exact set of objects. `kubectl kustomize` (rejects duplicate keys) cross-checks the object count. No anchor or merge-key text heuristics.
+  - `gitops-up` applies what was checked: `kubectl apply -f` the checked List JSON and `helm upgrade -f` the parsed values JSON; the tgz re-hash runs inside the same `docker run … sh -c` as `helm upgrade`. `helm template` and install pin `--kube-version` to the kind node's version; the chart's metrics/ServiceMonitor/PrometheusRule toggles are forbidden in the values.
+  - Route subset rule pins rule kind, exact key sets, explicit `path` and `method` on every forwarding match (Gateway API defaults a missing `path` to `PathPrefix /` and a missing `method` to any); empty or missing `matches` fails. The project check keeps emitting `whitelist.tsv` in today's format for `gitops-guard.sh`; `k8s-gitops-guard` depends on `k8s-tools`.
+  - Pins from the head (`gitops-verify`): exactly one `NAME := value` line per pin, checked with bash regexes before any `make` call (no make expansion of head data); tags match `[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}`; image tag-to-digest resolved against the registry (`docker buildx imagetools inspect`) and must equal the pinned digest; a chart or image version lower than the base's fails (rollback of Argo CD itself needs an owner override, documented); the base-to-head values of the four pins go to the job summary.
+  - The render-level guard stays as is: it reads kyaml-normalised kustomize output, strips no comments, and remote or Helm entries fail its `--network none` render.
+  - Docs: changing a checked file's allowed shape takes two PRs (tooling first, accepting both the current and the intended file); the raw `{{` grep also blocks literal `{{` in config such as notification templates.
+
+### Review round 5 amendments (2026-12-01)
+
+- **M63.** (general 5 finding 1) [CI] `gitops-verify` resolves an image tag to its digest only for pins whose head value differs from the base's, so an upstream re-push of an unchanged tag cannot fail every PR. (general N1) [DOCS] Helm bumps in `k8s-tools` that change the render need an owner override; remove Helm from the one-PR list. (security S16) [GUARD] jq string checks anchor with `\A…\z` (or reject `\n`), with a fixture for a whitelist kind ending in a newline.

@@ -65,8 +65,18 @@
       "enabled": false
     },
     {
-      "description": "Cluster-breaking updates stay out of the general non-major PR; the cluster-e2e job gates them.",
-      "matchPackageNames": ["sigs.k8s.io/kind", "helm.sh/helm/v4", "docker.io/envoyproxy/gateway-helm", "cloudnative-pg", "metrics-server", "registry.k8s.io/metrics-server/metrics-server", "ghcr.io/cloudnative-pg/postgresql", "projectcalico/calico", "registry.k8s.io/kubectl", "ghcr.io/yannh/kubeconform", "quay.io/keycloak/keycloak"],
+      "description": "Argo CD's image is bumped by hand with the chart: set ARGOCD_IMAGE to the chart's appVersion tag and digest (see tests/manual/README.md). A PR that bumps the argo-cd chart must also bump ARGOCD_IMAGE in deploy/versions.mk by hand to the chart's appVersion in the same PR, and run make argocd-config-update so deploy/gitops/argocd-config.expected.yaml matches (argocd-config-check in lint fails until it does)",
+      "matchPackageNames": ["quay.io/argoproj/argocd"],
+      "enabled": false
+    },
+    {
+      "description": "The Argo CD and policy-controller charts and their images are checked together by make gitops-up and make admission-up. A bump of the argo-cd chart must also update ARGOCD_CHART_SHA256 in deploy/versions.mk by hand (the digest of the chart archive, from the argo-helm index.yaml entry) and run make argocd-config-update; Renovate cannot update it, because the digest sits in a separate variable and the regex manager's currentDigest only reads an @sha256 suffix on the version value. A bump of the Redis image (ARGOCD_REDIS_IMAGE) changes the rendered settings too: run make argocd-config-update and review the diff of deploy/gitops/argocd-config.expected.yaml",
+      "matchPackageNames": ["argo-cd", "redis", "public.ecr.aws/docker/library/redis", "policy-controller", "ghcr.io/sigstore/policy-controller/policy-controller"],
+      "groupName": "gitops platform"
+    },
+    {
+      "description": "Cluster-breaking updates stay out of the general non-major PR; the cluster-e2e job gates them. A bump of helm.sh/helm/v4 (HELM_VERSION, used by k8s-tools to render the Argo CD chart) can change the rendered settings: run make argocd-config-update and review the diff of deploy/gitops/argocd-config.expected.yaml",
+      "matchPackageNames": ["sigs.k8s.io/kind", "helm.sh/helm/v4", "docker.io/envoyproxy/gateway-helm", "cloudnative-pg", "metrics-server", "registry.k8s.io/metrics-server/metrics-server", "ghcr.io/cloudnative-pg/postgresql", "ghcr.io/cloudnative-pg/cloudnative-pg", "projectcalico/calico", "registry.k8s.io/kubectl", "ghcr.io/yannh/kubeconform", "quay.io/keycloak/keycloak"],
       "groupName": "cluster platform"
     }
   ],

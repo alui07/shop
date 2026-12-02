@@ -1,7 +1,6 @@
 # The kind stack with every image pulled by digest from GHCR (shop) or its upstream registry (Valkey, Mailpit).
 # The comment lines and the images: block below are rewritten by make gitops-bump; make k8s-gitops-guard and make verify-images define their shape.
-# bootstrap
-# source-commit: 0000000000000000000000000000000000000000
+# source-commit: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: shop
@@ -12,13 +11,13 @@ components:
 images:
   - name: shop-api
     newName: ghcr.io/alui07/shop/api
-    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+    digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
   - name: shop-web
     newName: ghcr.io/alui07/shop/web
-    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+    digest: sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
   - name: shop-keycloak
     newName: ghcr.io/alui07/shop/keycloak
-    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+    digest: sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
   # Valkey and Mailpit equal VALKEY_IMAGE and MAILPIT_IMAGE in deploy/versions.mk (the guard requires it).
   - name: valkey-image-placeholder
     newName: valkey/valkey
@@ -56,3 +55,24 @@ patches:
                 ports:
                   - containerPort: 8080
                     hostPort: 8080
+  # The Argo CD UI route in the argocd namespace attaches to the http listener, so the listener admits that namespace.
+  - target:
+      kind: Gateway
+      name: shop
+    patch: |-
+      - op: test
+        path: /spec/listeners/0/name
+        value: http
+      - op: add
+        path: /spec/listeners/0/allowedRoutes/namespaces/selector/matchExpressions/0/values/-
+        value: argocd
+  # Argo CD must never prune or delete a database cluster: its storage is the only copy of the data.
+  - target:
+      group: postgresql.cnpg.io
+      kind: Cluster
+      name: ^(shop|keycloak)-db$
+    patch: |-
+      - op: add
+        path: /metadata/annotations
+        value:
+          argocd.argoproj.io/sync-options: Prune=false,Delete=false

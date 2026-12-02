@@ -1,0 +1,19 @@
+# Contract-shaped copy of deploy/gitops/application.yaml for gitops-guard-test.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: shop
+  namespace: argocd
+spec:
+  project: shop
+  source:
+    repoURL: https://github.com/alui07/shop.git
+    targetRevision: refs/heads/main
+    path: deploy/k8s/overlays/gitops
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: shop
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

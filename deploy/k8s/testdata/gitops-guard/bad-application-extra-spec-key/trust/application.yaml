@@ -1,0 +1,41 @@
+# Contract-shaped copy of deploy/gitops/application.yaml for gitops-guard-test.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: shop
+  namespace: argocd
+spec:
+  project: shop
+  source:
+    repoURL: https://github.com/alui07/shop.git
+    targetRevision: refs/heads/main
+    path: deploy/k8s/overlays/gitops
+    kustomize:
+      patches:
+        - target:
+            kind: Namespace
+            name: shop
+          patch: |-
+            $patch: delete
+            apiVersion: v1
+            kind: Namespace
+            metadata:
+              name: shop
+        - target:
+            group: gateway.envoyproxy.io
+            kind: EnvoyProxy
+            name: shop-proxy
+          patch: |-
+            $patch: delete
+            apiVersion: gateway.envoyproxy.io/v1alpha1
+            kind: EnvoyProxy
+            metadata:
+              name: shop-proxy
+  sources: []
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: shop
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

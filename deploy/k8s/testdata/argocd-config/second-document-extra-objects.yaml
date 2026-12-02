@@ -1,0 +1,6 @@
+---
+extraObjects:
+  - apiVersion: v1
+    kind: ConfigMap
+    metadata:
+      name: second-document

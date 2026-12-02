@@ -1,5 +1,5 @@
 #!/bin/sh
-# Rewrites the three shop digests, `# source-commit:` and the one-time `# bootstrap` marker of a GitOps overlay file, and nothing else.
+# Rewrites the three shop digests and `# source-commit:` of a GitOps overlay file, and nothing else.
 #   bump-gitops-digests.sh TARGET DIGESTS_ENV
 # Run in the k8s-tools container with the repository at /work (for the descent check). Refuses a SOURCE_COMMIT that does not descend from the file's.
 set -eu
@@ -23,25 +23,17 @@ current=$(header_value "$target" source-commit)
 is_commit "$current" || fail "$target: '# source-commit:' is missing or not 40 lowercase hex"
 [ "$(header_count "$target" '^# source-commit: ')" -eq 1 ] || fail "$target: '# source-commit:' must appear once"
 
-all_zero=1
-for name in $SHOP_NAMES; do
-  [ "$(shop_digest "$target" "$name")" = "$ZERO_DIGEST" ] || all_zero=0
-done
-if has_marker "$target"; then
-  [ "$current" = "$ZERO_COMMIT" ] && [ "$all_zero" = 1 ] || fail "$target: '# bootstrap' marker with a real digest or source-commit"
-else
-  [ "$current" != "$ZERO_COMMIT" ] && [ "$all_zero" = 0 ] || fail "$target: placeholder values without the '# bootstrap' marker"
-  git cat-file -e "$current^{commit}" 2>/dev/null || fail "current source-commit $current is not in this repository's history"
-  git cat-file -e "$commit^{commit}" 2>/dev/null || fail "SOURCE_COMMIT $commit is not in this repository's history"
-  git merge-base --is-ancestor "$current" "$commit" 2>/dev/null \
-    || fail "stale bump: $commit does not descend from the overlay's source-commit $current"
-fi
+assert_no_placeholders "$target"
+git cat-file -e "$current^{commit}" 2>/dev/null || fail "current source-commit $current is not in this repository's history"
+git cat-file -e "$commit^{commit}" 2>/dev/null || fail "SOURCE_COMMIT $commit is not in this repository's history"
+git merge-base --is-ancestor "$current" "$commit" 2>/dev/null \
+  || fail "stale bump: $commit does not descend from the overlay's source-commit $current"
 
 updated=$(mktemp)
 trap 'rm -f "$updated"' EXIT
 awk -v api="$api" -v web="$web" -v keycloak="$keycloak" -v commit="$commit" '
   /^images:/ { in_images = 1 }
-  !in_images && ($0 == "# bootstrap" || index($0, "# rollback-to: ") == 1) { next }
+  !in_images && index($0, "# rollback-to: ") == 1 { next }
   !in_images && index($0, "# source-commit: ") == 1 { print "# source-commit: " commit; next }
   in_images && /^  - name: / { current = $3 }
   in_images && /^    digest: / && current == "shop-api" { print "    digest: " api; next }
@@ -50,9 +42,9 @@ awk -v api="$api" -v web="$web" -v keycloak="$keycloak" -v commit="$commit" '
   { print }' "$target" > "$updated"
 
 # Only the lines this script owns may differ.
-allowed='^[<>] (# bootstrap|# rollback-to: [0-9a-f]{40}|# source-commit: [0-9a-f]{40}|    digest: sha256:[0-9a-f]{64})$'
+allowed='^[<>] (# rollback-to: [0-9a-f]{40}|# source-commit: [0-9a-f]{40}|    digest: sha256:[0-9a-f]{64})$'
 if diff "$target" "$updated" | grep -E '^[<>]' | grep -Evq "$allowed"; then
-  fail "the bump would change lines other than the digests, source-commit and bootstrap marker"
+  fail "the bump would change lines other than the digests, source-commit and rollback-to"
 fi
 assert_shop_shape "$updated"
 

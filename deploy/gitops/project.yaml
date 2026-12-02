@@ -1,0 +1,40 @@
+# AppProject of the shop Application. Applied only by make gitops-up, never synced from Git (ADR 0014); the gitops guard reads this file from the trusted checkout (R5, M9).
+# Kinds follow the render of overlays/gitops: Namespace and EnvoyProxy are not listed, Argo CD never applies them (R2, R3); no cluster-scoped kind, no Secret, no RBAC, no kind that fetches code.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: shop
+  namespace: argocd
+spec:
+  description: The shop application, from the main branch of one repository into one namespace
+  sourceRepos:
+    - https://github.com/alui07/shop.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: shop
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - group: apps
+      kind: Deployment
+    - group: ""
+      kind: Service
+    - group: ""
+      kind: ConfigMap
+    - group: networking.k8s.io
+      kind: NetworkPolicy
+    - group: policy
+      kind: PodDisruptionBudget
+    - group: autoscaling
+      kind: HorizontalPodAutoscaler
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+    - group: gateway.envoyproxy.io
+      kind: HTTPRouteFilter
+    - group: gateway.envoyproxy.io
+      kind: BackendTrafficPolicy
+    - group: gateway.envoyproxy.io
+      kind: ClientTrafficPolicy
+    - group: postgresql.cnpg.io
+      kind: Cluster

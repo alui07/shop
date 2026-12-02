@@ -70,6 +70,9 @@ DOCKER_CLI_IMAGE := docker:29.9.2-cli@sha256:5e6baf67325a79f64ed3bed6863954d5e05
 ENVOY_GATEWAY_CHART_VERSION := v1.10.0
 # renovate: datasource=helm depName=cloudnative-pg registryUrl=https://cloudnative-pg.github.io/charts
 CNPG_CHART_VERSION := 0.29.1
+# Operator image of chart 0.29.1 (appVersion 1.30.1), passed to the chart as image.tag; it also becomes the init container of every instance pod. Bump together with CNPG_CHART_VERSION.
+# renovate: datasource=docker depName=ghcr.io/cloudnative-pg/cloudnative-pg
+CNPG_OPERATOR_IMAGE := ghcr.io/cloudnative-pg/cloudnative-pg:1.30.1@sha256:923c267ec29636db3bee20f993d0ec4973fa22998e1adad37da79e4d32b5bc07
 
 # renovate: datasource=helm depName=metrics-server registryUrl=https://kubernetes-sigs.github.io/metrics-server/
 METRICS_SERVER_CHART_VERSION := 3.14.0
@@ -101,6 +104,23 @@ OTEL_LGTM_IMAGE := grafana/otel-lgtm:0.41.0@sha256:2e3290657f2f2a256c7a9175f0974
 # Load generator for `make loadtest`; the tag was pushed 2026-11-12.
 # renovate: datasource=docker depName=grafana/k6
 K6_IMAGE := grafana/k6:2.4.0@sha256:d41bb79cd8de5a7ad619b53570e3712633e8bff0937010a5c6c57a4747e7a276
+
+# GitOps platform (`make gitops-up`, `make admission-up`). Chart and image are bumped together, by hand: the Argo CD image is the chart's appVersion (set ARGOCD_IMAGE to that tag and its digest,
+# then run `make argocd-config-update`, review the expected file's diff, and run `make cluster-up gitops-up gitops-status`). Renovate is disabled for ARGOCD_IMAGE because quay.io gives no release timestamps for the age gate (M15); the chart stays on Renovate.
+# renovate: datasource=helm depName=argo-cd registryUrl=https://argoproj.github.io/argo-helm
+ARGOCD_CHART_VERSION := 10.19.1
+# sha256 of argo-cd-$(ARGOCD_CHART_VERSION).tgz: the `digest` of that version in https://argoproj.github.io/argo-helm/index.yaml (equal to the sha256 of the file downloaded from the url listed there).
+# `make argocd-chart` refuses any other file. Bump it with the chart version, by hand, in the same pull request as the expected file (`make argocd-config-update`).
+ARGOCD_CHART_SHA256 := 9494fdde732fbb916e9f9c9f0262286fe118836ef0d636fc4c7bc61dc1405bc3
+ARGOCD_IMAGE := quay.io/argoproj/argocd:v3.6.3@sha256:f2e45010dbd6aeff01b845d212b436b2d8e7f44d90d437274906c2ab21e59e0d
+# Same digest as the chart's default (ecr-public.aws.com/docker/library/redis:8.6.4-alpine); Docker Hub gives Renovate release timestamps.
+# renovate: datasource=docker depName=redis
+ARGOCD_REDIS_IMAGE := redis:8.6.4-alpine@sha256:2cc044fc5a07c9b701f8f1255a309ae9ad7856e694ac03513bf3648c01e40763
+# renovate: datasource=helm depName=policy-controller registryUrl=https://sigstore.github.io/helm-charts
+POLICY_CONTROLLER_CHART_VERSION := 0.10.8
+# Overrides the chart's default image (0.13.1, which cannot read cosign 3 bundles); pass it through --set as tag@digest.
+# renovate: datasource=docker depName=ghcr.io/sigstore/policy-controller/policy-controller
+POLICY_CONTROLLER_IMAGE := ghcr.io/sigstore/policy-controller/policy-controller:v0.15.1@sha256:0492bb264fb1d9bdc8e3f343ef542cc85b7dd7c7fd8d9524b453c2bd31a1d128
 
 # Schema commits for k8s-lint; update by hand together with the node image and chart versions (the CRD schemas must match the charts).
 K8S_SCHEMAS_REF := 9367d1ce1c88b8bbf6ee06d0e80510f26394913f

@@ -1,0 +1,4 @@
+apiVersion: v2
+name: values-probe
+description: Prints the values Helm's own loader builds from -f files as one JSON line (make argocd-values-json). No chart values, no network.
+version: 0.0.1

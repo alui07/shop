@@ -53,3 +53,24 @@ patches:
             containers:
               - name: api
                 image: valkey/valkey:9.1.3-alpine3.24@sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+  # The Argo CD UI route in the argocd namespace attaches to the http listener, so the listener admits that namespace.
+  - target:
+      kind: Gateway
+      name: shop
+    patch: |-
+      - op: test
+        path: /spec/listeners/0/name
+        value: http
+      - op: add
+        path: /spec/listeners/0/allowedRoutes/namespaces/selector/matchExpressions/0/values/-
+        value: argocd
+  # Argo CD must never prune or delete a database cluster: its storage is the only copy of the data.
+  - target:
+      group: postgresql.cnpg.io
+      kind: Cluster
+      name: ^(shop|keycloak)-db$
+    patch: |-
+      - op: add
+        path: /metadata/annotations
+        value:
+          argocd.argoproj.io/sync-options: Prune=false,Delete=false

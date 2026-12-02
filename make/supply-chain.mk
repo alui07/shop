@@ -23,7 +23,7 @@ case '$(1)' in /*|..|../*|*/..|*/../*) echo "error: '$(1)' must be a repository-
 [ "$$(realpath -s -- '$(1)')" = "$$(realpath -- '$(1)')" ] || { echo "error: '$(1)' resolves through a symbolic link" >&2; exit 1; }
 endef
 # Key mode (throwaway key, local registry) belongs to publish-dry-run alone: the production targets drop it from the environment.
-no_key_mode = env -u VERIFY_KEY -u SIGN_KEY -u SKIP_BOOTSTRAP
+no_key_mode = env -u VERIFY_KEY -u SIGN_KEY
 # The k8s-tools image with the repository read-only and no network, for scripts that only read files and history.
 tools_pure = docker run --rm --pull=never -i --network none $(AS_HOST) -v $(CURDIR):/work:ro -w /work $(K8S_TOOLS_IMAGE)
 

@@ -27,10 +27,13 @@ header_value() {
   awk -v key="# $2: " '/^images:/ { exit } index($0, key) == 1 { print substr($0, length(key) + 1) }' "$1"
 }
 
-has_marker() {
-  count=$(header_count "$1" '^# bootstrap$')
-  [ "$count" -le 1 ] || fail "$1: '# bootstrap' appears more than once"
-  [ "$count" -eq 1 ]
+# assert_no_placeholders FILE: the bootstrap marker, an all-zero source-commit and an all-zero digest are all refused (the overlay is past bootstrap).
+assert_no_placeholders() {
+  [ "$(header_count "$1" '^# bootstrap$')" -eq 0 ] || fail "$1: bootstrap marker no longer allowed"
+  [ "$(header_value "$1" source-commit)" != "$ZERO_COMMIT" ] || fail "$1: zero source-commit no longer allowed"
+  for name in $SHOP_NAMES; do
+    [ "$(shop_digest "$1" "$name")" != "$ZERO_DIGEST" ] || fail "$1: zero digest no longer allowed ($name)"
+  done
 }
 
 # Rejects anything outside the A0 shape: the three shop entries in order with exactly name, newName and digest. Other entries are ignored here (the guard owns them).

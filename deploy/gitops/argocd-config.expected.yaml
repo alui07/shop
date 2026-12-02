@@ -1,0 +1,184 @@
+render-sha256: 0757a5b0d95fb0676d670d933eb93566574dd9d3d9214fcca674ac45e3dfd41a
+---
+ConfigMap argocd-rbac-cm
+data:
+  policy.csv: |
+    p, role:anon, applications, get, shop/*, allow
+    p, role:anon, projects, get, shop, allow
+  policy.default: role:anon
+  policy.matchMode: glob
+  scopes: '[groups]'
+---
+ConfigMap argocd-cm
+data:
+  admin.enabled: "false"
+  application.instanceLabelKey: argocd.argoproj.io/instance
+  application.sync.impersonation.enabled: "false"
+  exec.enabled: "false"
+  resource.customizations.ignoreResourceUpdates.ConfigMap: |
+    jqPathExpressions:
+      # Ignore the cluster-autoscaler status
+      - '.metadata.annotations."cluster-autoscaler.kubernetes.io/last-updated"'
+      # Ignore the annotation of the legacy Leases election
+      - '.metadata.annotations."control-plane.alpha.kubernetes.io/leader"'
+  resource.customizations.ignoreResourceUpdates.Endpoints: |
+    jsonPointers:
+      - /metadata
+      - /subsets
+  resource.customizations.ignoreResourceUpdates.all: |
+    jsonPointers:
+      - /status
+  resource.customizations.ignoreResourceUpdates.apps_ReplicaSet: |
+    jqPathExpressions:
+      - '.metadata.annotations."deployment.kubernetes.io/desired-replicas"'
+      - '.metadata.annotations."deployment.kubernetes.io/max-replicas"'
+      - '.metadata.annotations."rollout.argoproj.io/desired-replicas"'
+  resource.customizations.ignoreResourceUpdates.argoproj.io_Application: |
+    jqPathExpressions:
+      - '.metadata.annotations."notified.notifications.argoproj.io"'
+      - '.metadata.annotations."argocd.argoproj.io/refresh"'
+      - '.metadata.annotations."argocd.argoproj.io/refresh-timestamp"'
+      - '.metadata.annotations."argocd.argoproj.io/hydrate"'
+      - '.metadata.annotations."argocd.argoproj.io/hydrate-timestamp"'
+      - '.operation'
+  resource.customizations.ignoreResourceUpdates.argoproj.io_Rollout: |
+    jqPathExpressions:
+      - '.metadata.annotations."notified.notifications.argoproj.io"'
+  resource.customizations.ignoreResourceUpdates.autoscaling_HorizontalPodAutoscaler: |
+    jqPathExpressions:
+      - '.metadata.annotations."autoscaling.alpha.kubernetes.io/behavior"'
+      - '.metadata.annotations."autoscaling.alpha.kubernetes.io/conditions"'
+      - '.metadata.annotations."autoscaling.alpha.kubernetes.io/metrics"'
+      - '.metadata.annotations."autoscaling.alpha.kubernetes.io/current-metrics"'
+  resource.customizations.ignoreResourceUpdates.discovery.k8s.io_EndpointSlice: |
+    jsonPointers:
+      - /metadata
+      - /endpoints
+      - /ports
+  resource.exclusions: |
+    ### Network resources created by the Kubernetes control plane and excluded to reduce the number of watched events and UI clutter
+    - apiGroups:
+      - ''
+      - discovery.k8s.io
+      kinds:
+      - Endpoints
+      - EndpointSlice
+    ### Internal Kubernetes resources excluded reduce the number of watched events
+    - apiGroups:
+      - coordination.k8s.io
+      kinds:
+      - Lease
+    ### Internal Kubernetes Authz/Authn resources excluded reduce the number of watched events
+    - apiGroups:
+      - authentication.k8s.io
+      - authorization.k8s.io
+      kinds:
+      - SelfSubjectReview
+      - TokenReview
+      - LocalSubjectAccessReview
+      - SelfSubjectAccessReview
+      - SelfSubjectRulesReview
+      - SubjectAccessReview
+    ### Intermediate Certificate Request excluded reduce the number of watched events
+    - apiGroups:
+      - certificates.k8s.io
+      kinds:
+      - CertificateSigningRequest
+    - apiGroups:
+      - cert-manager.io
+      kinds:
+      - CertificateRequest
+    ### Cilium internal resources excluded reduce the number of watched events and UI Clutter
+    - apiGroups:
+      - cilium.io
+      kinds:
+      - CiliumIdentity
+      - CiliumEndpoint
+      - CiliumEndpointSlice
+    ### Kyverno intermediate and reporting resources excluded reduce the number of watched events and improve performance
+    - apiGroups:
+      - kyverno.io
+      - reports.kyverno.io
+      - wgpolicyk8s.io
+      kinds:
+      - PolicyReport
+      - ClusterPolicyReport
+      - EphemeralReport
+      - ClusterEphemeralReport
+      - AdmissionReport
+      - ClusterAdmissionReport
+      - BackgroundScanReport
+      - ClusterBackgroundScanReport
+      - UpdateRequest
+  statusbadge.enabled: "false"
+  timeout.hard.reconciliation: 0s
+  timeout.reconciliation: 60s
+  timeout.reconciliation.jitter: 0s
+  url: https://argocd.example.com
+  users.anonymous.enabled: "true"
+---
+ConfigMap argocd-cmd-params-cm
+data:
+  applicationsetcontroller.enable.leader.election: "false"
+  applicationsetcontroller.log.format: text
+  applicationsetcontroller.log.level: info
+  commitserver.log.format: text
+  commitserver.log.level: info
+  controller.log.format: text
+  controller.log.level: info
+  dexserver.log.format: text
+  dexserver.log.level: info
+  notificationscontroller.log.format: text
+  notificationscontroller.log.level: info
+  redis.server: argocd-redis:6379
+  repo.server: argocd-repo-server:8081
+  reposerver.enable.git.submodule: "false"
+  reposerver.log.format: text
+  reposerver.log.level: info
+  server.insecure: "true"
+  server.log.format: text
+  server.log.level: info
+  server.repo.server.strict.tls: "false"
+---
+Objects
+ClusterRole/-/argocd-application-controller sha256:4b48e977e4afff19c299b0326b9b6505d73e39ba8814789114c273e3a5fb035f
+ClusterRole/-/argocd-server sha256:51419ae2352e87b8f8d2efaa36f6a7f53d01c2a899e20229dfcca6038d5c3895
+ClusterRoleBinding/-/argocd-application-controller sha256:25e863a5d14c78e2fa4ecdf5ea53e4432743f47617653e92ea8ac9c299108a98
+ClusterRoleBinding/-/argocd-server sha256:2fa335c88811e8df877198af9610476427410af2632eeab3674815f44430a473
+ConfigMap/argocd/argocd-cm sha256:80c017390fff0fb2598c848752c4eed2a6f33ac942dbd89f1ffd2c9bafad667a
+ConfigMap/argocd/argocd-cmd-params-cm sha256:fe92e3435fc59cafe51d11c6f40c6ffae6c82cc2e7f25e09c3e6f8dcfc6abb82
+ConfigMap/argocd/argocd-gpg-keys-cm sha256:d16c9aad95edad9fd60b5f3d99138bd78a7714931afd1e4c82a65f9f4aee6522
+ConfigMap/argocd/argocd-rbac-cm sha256:458ef24296e08d856d89e184bcce4669cc9d596b12c1ee66723f93b4ce09eec1
+ConfigMap/argocd/argocd-redis-health-configmap sha256:c17126a13877fda054ae9d6bc90ac03fcdd5f0f2ef9f997ee6a8882252c28957
+ConfigMap/argocd/argocd-ssh-known-hosts-cm sha256:6b3cd412e9f18c54ac4140511ee77edf329b3c8fb7541d0f46d318f51372a0c8
+ConfigMap/argocd/argocd-tls-certs-cm sha256:745331db49dfc0fd4cf49312d113c97fcd282456abe1216bfdd51978f27b5f5a
+CustomResourceDefinition/-/applications.argoproj.io sha256:89cf2339247bdf9eb39950732a1c2dfae633399499aff47004d28b964931ad17
+CustomResourceDefinition/-/applicationsets.argoproj.io sha256:fd8c08b68049767710f15988139f43a25002bdeb8e91b60b1e911f281ef17314
+CustomResourceDefinition/-/appprojects.argoproj.io sha256:3734d0e791a4eb71bde44341001da033ca2dcc8c39e15223c9e170c6f1eddb3e
+Deployment/argocd/argocd-applicationset-controller sha256:8e836f22531d67c3c184bf6dd15c678c7fa267876b0ff4178a5ab04109de19c7
+Deployment/argocd/argocd-redis sha256:ba7edcfb05226e9d94db8d0d303328c697a273c99fdb7ed957b171b2eb2e61e7
+Deployment/argocd/argocd-repo-server sha256:827eb9d93db42506e4158c57ba2e3bd750620ccd7ce7312c8845408e1b9fa9f9
+Deployment/argocd/argocd-server sha256:cc7c022b9c6d8a5bf5631accfbdbdec17eeae62f0cdbaca1b602c89e15b24d1e
+Job/argocd/argocd-redis-secret-init sha256:5d88accd1d233c19c0749913ce17cc5f351351b989d7b574020119ed31b4efe1
+Role/argocd/argocd-application-controller sha256:6a7193451004c14a62b1390b52c6275b838e1a1238a23ed140cbab2337568afe
+Role/argocd/argocd-applicationset-controller sha256:4b88d7f691447b87f545868e25c68e6f28774a1622cab31bddab8a4c5eb5a8d5
+Role/argocd/argocd-redis-secret-init sha256:aa8f8bed758f0d8b77cfea4872ded3b27f68af977f9b6fc3f95d82ba80493dce
+Role/argocd/argocd-repo-server sha256:a3cf0ed0bec93196b727673169badad8261d2b1b22d48c0cfd86f66669138922
+Role/argocd/argocd-server sha256:123e13036166637964ebe2710f78d28b4999bf0f71f529b5a74c542737e57432
+RoleBinding/argocd/argocd-application-controller sha256:558e01eabb216f312a5c02b84e843097956c3a58dd1fa62a47c93789544d8185
+RoleBinding/argocd/argocd-applicationset-controller sha256:4f95243ca5152d3151abf72aa9c61bd6e8de62fc591a31bdc3d20ce76dbf375b
+RoleBinding/argocd/argocd-redis-secret-init sha256:7fb78abd910658034a588b288ce2209443c2a5b7a77ac7c2dca48b2af4541faa
+RoleBinding/argocd/argocd-repo-server sha256:b598e03f0d806794ca4263054a850cf8ec15b64bca45057a254fd9d508005292
+RoleBinding/argocd/argocd-server sha256:082b32889a6e50f50442d865ea7ba936d7356b5a22d04010f27df4f52833344d
+Secret/argocd/argocd-secret sha256:6049806be28921be4a550786310ca6cc7cb5aa21c0b467b2a471ae023c21b818
+Service/argocd/argocd-application-controller sha256:a5d38bce6841a6fa3349f3bfa9bcf4df74ce29ff7db7230dd732476bf4cf5d5d
+Service/argocd/argocd-applicationset-controller sha256:cee3cf01b5de8121c67899be1b585c5dffa22d8c6ed4284b1cfe7b78cd2e0dd0
+Service/argocd/argocd-redis sha256:371d0515fbb2735614c9934ab97ea8deb4d030533f241fe3f7a632869bbf0cd2
+Service/argocd/argocd-repo-server sha256:c83f1edf6f7226c34b66beb707a08c4b640bbdbfb854a76df56237520211cac1
+Service/argocd/argocd-server sha256:55ba9d95d8d29d8dfe9a64b2e90c906f79a8bc8d49bd9d480230108ed56a8bf7
+ServiceAccount/argocd/argocd-application-controller sha256:b3a46c36493d0e21a9a27c8f4878fdb23458f0861e62d0d5718153f65ef9cc91
+ServiceAccount/argocd/argocd-applicationset-controller sha256:ecfc5386626a036d302cd5294e210a7f4abc6b2f7b208d8ebb1c4d5b1c8b29fe
+ServiceAccount/argocd/argocd-redis-secret-init sha256:57f9388f4474f27bd5ff0e0f47062949986fff2501c3f53e3a778f1b786eabf1
+ServiceAccount/argocd/argocd-repo-server sha256:037d6e742d4ac1b494079e586eea494658455bbc97f02af421f11dc05eb04ff2
+ServiceAccount/argocd/argocd-server sha256:f8eaaebc417a90a6a06f3e840679216ea8c65e8dadc1b3af8957a5e4e6efe8fd
+StatefulSet/argocd/argocd-application-controller sha256:f4b748965f0112ac6c6ae3c7f1d8beb0df0ccedb6239e296fdd3cd09fb508a33

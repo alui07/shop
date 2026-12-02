@@ -1,0 +1,53 @@
+# Contract-shaped copy of deploy/gitops/project.yaml for gitops-guard-test (the guard reads the real one from the checkout that runs it).
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: shop
+  namespace: argocd
+spec:
+  sourceRepos:
+    - https://github.com/alui07/shop.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: shop
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - group: apps
+      kind: Deployment
+    - group: ""
+      kind: Service
+    - group: ""
+      kind: ConfigMap
+    - group: networking.k8s.io
+      kind: NetworkPolicy
+    - group: policy
+      kind: PodDisruptionBudget
+    - group: autoscaling
+      kind: HorizontalPodAutoscaler
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+    - group: gateway.envoyproxy.io
+      kind: HTTPRouteFilter
+    - group: gateway.envoyproxy.io
+      kind: BackendTrafficPolicy
+    - group: gateway.envoyproxy.io
+      kind: ClientTrafficPolicy
+    - group: postgresql.cnpg.io
+      kind: Cluster
+--- # hidden
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: shop
+  namespace: argocd
+spec:
+  sourceRepos:
+    - "*"
+  destinations:
+    - server: "*"
+      namespace: "*"
+  clusterResourceWhitelist:
+    - group: "*"
+      kind: "*"

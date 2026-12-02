@@ -1,0 +1,4 @@
+  extraContainers:
+    - name: probe
+      image: "{\
+        {"

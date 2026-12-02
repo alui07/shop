@@ -1,0 +1,12 @@
+{{- /* The input arrives raw through --set-file input=<path>. Any line starting with ---, ... or % that is not exactly --- fails: kubectl and Helm split on forms this probe does not (--- # c, ...). */ -}}
+{{- $text := required "input is required (--set-file input=<path>)" .Values.input -}}
+{{- range $n, $line := splitList "\n" $text }}
+{{- if and (regexMatch "^(---|\\.\\.\\.|%)" $line) (ne $line "---") }}{{ fail (printf "line %d: a document marker or directive other than a bare --- line: %q" (add1 $n) $line) }}{{ end }}
+{{- end }}
+{{- $docs := list }}
+{{- range $chunk := regexSplit "(?m)^---$" $text -1 }}
+{{- $doc := fromYaml $chunk }}
+{{- if hasKey $doc "Error" }}{{ fail (printf "a document is not a YAML mapping: %s" (get $doc "Error")) }}{{ end }}
+{{- if $doc }}{{ $docs = append $docs $doc }}{{ end }}
+{{- end }}
+{{ toJson (dict "apiVersion" "v1" "kind" "List" "items" $docs) }}
