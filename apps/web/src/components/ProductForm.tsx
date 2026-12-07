@@ -46,7 +46,7 @@ export function ProductForm(props: ProductFormProps) {
 function ProductFields({
   categories,
   ...props
-}: ProductFormProps & { categories: components['schemas']['Category'][] }) {
+}: ProductFormProps & { categories: Array<components['schemas']['Category']> }) {
   const queryClient = useQueryClient();
   const saved = useRef<AdminProduct>(undefined);
   const [savedVisible, setSavedVisible] = useState(props.mode === 'edit' && props.initiallySaved);

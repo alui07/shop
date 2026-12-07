@@ -22,7 +22,11 @@ const order = {
 };
 const noWait = () => Promise.resolve();
 
-function problem(status: number, name: string, errors: { field: string; message: string }[] = []) {
+function problem(
+  status: number,
+  name: string,
+  errors: Array<{ field: string; message: string }> = [],
+) {
   return jsonResponse({ type: `tag:shop.dev,2026:${name}`, status, errors }, status);
 }
 
@@ -45,7 +49,7 @@ describe('placeOrder', () => {
   });
 
   it('keeps the key after a server error and reuses it on the next attempt', async () => {
-    const keys: (string | null)[] = [];
+    const keys: Array<string | null> = [];
     let calls = 0;
     stubFetch({
       '/api/checkout': (_url, request) => {
@@ -73,7 +77,7 @@ describe('placeOrder', () => {
   });
 
   it('retries once after a second with the same key while the first request is in progress', async () => {
-    const keys: (string | null)[] = [];
+    const keys: Array<string | null> = [];
     stubFetch({
       '/api/checkout': (_url, request) => {
         keys.push(request.headers.get('Idempotency-Key'));

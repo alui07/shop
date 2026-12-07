@@ -21,9 +21,9 @@ export interface ConsoleError {
 }
 
 export interface BrowserDiagnostics {
-  cspViolations: CspViolation[];
-  consoleErrors: ConsoleError[];
-  pageErrors: string[];
+  cspViolations: Array<CspViolation>;
+  consoleErrors: Array<ConsoleError>;
+  pageErrors: Array<string>;
 }
 
 // Registered before navigation: the init script runs in every new document and reports each

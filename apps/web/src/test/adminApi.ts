@@ -10,7 +10,7 @@ export const CONFLICT = 'tag:shop.dev,2026:version-conflict';
 export function problem(
   status: number,
   type: string,
-  errors: { field: string; message: string }[] = [],
+  errors: Array<{ field: string; message: string }> = [],
   detail = 'Problem',
 ) {
   return jsonResponse({ type, status, detail, errors }, status);

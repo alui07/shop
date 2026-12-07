@@ -9,7 +9,12 @@ export const SORT_OPTIONS = [
 
 export type SortValue = (typeof SORT_OPTIONS)[number]['value'];
 
-const SORT_VALUES = ['relevance', 'name', 'price_asc', 'price_desc'] as const satisfies SortValue[];
+const SORT_VALUES = [
+  'relevance',
+  'name',
+  'price_asc',
+  'price_desc',
+] as const satisfies Array<SortValue>;
 const MAX_QUERY_LENGTH = 100;
 const MAX_URL_PAGE = 10001;
 const MAX_CATEGORY_LENGTH = 100;

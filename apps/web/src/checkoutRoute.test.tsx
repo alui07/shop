@@ -18,7 +18,11 @@ afterEach(() => {
 
 const cart = cartOf([cartLine('oak-chair', 'Oak chair', 2), cartLine('pine-chair', 'Pine chair')]);
 
-function problem(status: number, name: string, errors: { field: string; message: string }[] = []) {
+function problem(
+  status: number,
+  name: string,
+  errors: Array<{ field: string; message: string }> = [],
+) {
   return jsonResponse({ type: `tag:shop.dev,2026:${name}`, status, errors }, status);
 }
 

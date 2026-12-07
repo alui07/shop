@@ -36,8 +36,8 @@ export function uniqueProductNames(): E2eProductNames {
   return { slug: `${e2eSlugPrefix}${token}`, name: `E2E Quokka ${token}` };
 }
 
-export async function listAdminProducts(page: Page, query: string): Promise<AdminProduct[]> {
-  const items: AdminProduct[] = [];
+export async function listAdminProducts(page: Page, query: string): Promise<Array<AdminProduct>> {
+  const items: Array<AdminProduct> = [];
   for (let pageNumber = 0; ; pageNumber += 1) {
     const response = await apiFetch(
       page,

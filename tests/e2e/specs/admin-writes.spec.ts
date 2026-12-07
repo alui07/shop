@@ -49,7 +49,7 @@ test('an admin creates, edits, stocks and deactivates a product, and the audit l
 
   try {
     await test.step('the form rejects a bad slug before sending anything', async () => {
-      const writes: string[] = [];
+      const writes: Array<string> = [];
       page.on('request', (request) => {
         if (request.method() === 'POST' && request.url().includes('/api/admin/')) {
           writes.push(request.url());

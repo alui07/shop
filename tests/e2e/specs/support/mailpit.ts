@@ -5,7 +5,7 @@ import assert from 'node:assert';
 export interface MailMessage {
   id: string;
   subject: string;
-  recipients: string[];
+  recipients: Array<string>;
   text: string;
 }
 
@@ -38,7 +38,7 @@ async function getJson<Schema extends z.ZodType>(
 
 // Mailpit keeps every message until it restarts, so callers search by something unique to their
 // own run (an order id prefix, a fresh address) and never assume the box is empty.
-export async function searchMail(query: string): Promise<MailMessage[]> {
+export async function searchMail(query: string): Promise<Array<MailMessage>> {
   const found = await getJson(
     searchBodySchema,
     `/api/v1/search?query=${encodeURIComponent(query)}&limit=50`,
@@ -60,8 +60,8 @@ export async function waitForMail(
   query: string,
   accept: (message: MailMessage) => boolean,
   timeoutMs = 20_000,
-): Promise<MailMessage[]> {
-  let matches: MailMessage[] = [];
+): Promise<Array<MailMessage>> {
+  let matches: Array<MailMessage> = [];
   await expect
     .poll(
       async () => {

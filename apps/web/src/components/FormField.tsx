@@ -38,7 +38,7 @@ export function FieldFrame({
 }: {
   id: string;
   label: string;
-  errors: readonly unknown[];
+  errors: ReadonlyArray<unknown>;
   children: (control: ControlProps) => ReactNode;
 }) {
   const invalid = errors.length > 0;
@@ -73,7 +73,7 @@ export function FormAlert({
   messages,
   children,
 }: {
-  messages: readonly string[];
+  messages: ReadonlyArray<string>;
   children?: ReactNode;
 }) {
   return (

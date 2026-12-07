@@ -87,7 +87,7 @@ test('the implicit flow is refused', async ({ idpRequest }) => {
 test('the password grant (also on admin-cli), token exchange and device flow are refused', async ({
   idpRequest,
 }) => {
-  const grants: Record<string, string>[] = [
+  const grants: Array<Record<string, string>> = [
     {
       grant_type: 'password',
       client_id: 'shop-api',

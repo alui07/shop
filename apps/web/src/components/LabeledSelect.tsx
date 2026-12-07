@@ -15,7 +15,7 @@ export function LabeledSelect<V extends string>({
 }: {
   label: string;
   value: V;
-  options: readonly SelectOption<V>[];
+  options: ReadonlyArray<SelectOption<V>>;
   onChange: (value: V) => void;
   busy?: boolean;
 }) {

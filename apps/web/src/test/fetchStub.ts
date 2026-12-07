@@ -30,7 +30,10 @@ export function stubFetch(responders: Record<string, Responder>) {
   return fetchMock;
 }
 
-export function urlsRequested(fetchMock: ReturnType<typeof stubFetch>, pathname: string): URL[] {
+export function urlsRequested(
+  fetchMock: ReturnType<typeof stubFetch>,
+  pathname: string,
+): Array<URL> {
   return fetchMock.mock.calls
     .map(([request]) => new URL(request.url))
     .filter((url) => url.pathname === pathname);

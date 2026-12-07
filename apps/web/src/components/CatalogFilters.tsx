@@ -10,10 +10,10 @@ export function CatalogFilters({
   onChange,
 }: {
   search: CatalogSearch;
-  categories: readonly { slug: string; name: string }[];
+  categories: ReadonlyArray<{ slug: string; name: string }>;
   onChange: (change: Partial<CatalogSearch>) => void;
 }) {
-  const categoryOptions: SelectOption[] = [
+  const categoryOptions: Array<SelectOption> = [
     { value: '', label: ALL_CATEGORIES },
     ...categories.map(({ slug, name }) => ({ value: slug, label: name })),
   ];

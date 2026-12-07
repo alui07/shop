@@ -35,8 +35,8 @@ export async function resetShopper(page: Page, role: Role): Promise<void> {
   }
 }
 
-async function pendingOrderIds(page: Page): Promise<string[]> {
-  const ids: string[] = [];
+async function pendingOrderIds(page: Page): Promise<Array<string>> {
+  const ids: Array<string> = [];
   for (let pageNumber = 0; ; pageNumber += 1) {
     const response = await apiFetch(page, `/api/orders?size=50&page=${pageNumber}`);
     expect(response.status).toBe(200);

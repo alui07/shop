@@ -149,7 +149,7 @@ test('an unsigned or forged webhook is refused at the front door without a cooki
     },
   };
   const forgedSignature = `t=${event.created},v1=${'0'.repeat(64)}`;
-  const attempts: Record<string, string>[] = [{}, { 'Shop-Signature': forgedSignature }];
+  const attempts: Array<Record<string, string>> = [{}, { 'Shop-Signature': forgedSignature }];
   for (const headers of attempts) {
     const response = await request.post('/api/payments/webhook', { data: event, headers });
     expect(response.status(), JSON.stringify(headers)).toBe(401);

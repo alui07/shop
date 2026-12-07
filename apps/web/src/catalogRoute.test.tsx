@@ -24,7 +24,7 @@ function stubCatalog(products: Responder = () => jsonResponse(productPage([oakCh
   });
 }
 
-function productQueries(fetchMock: ReturnType<typeof stubCatalog>): string[] {
+function productQueries(fetchMock: ReturnType<typeof stubCatalog>): Array<string> {
   return urlsRequested(fetchMock, '/api/products').map((url) => url.search);
 }
 

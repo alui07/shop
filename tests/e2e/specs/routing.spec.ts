@@ -4,7 +4,7 @@ import assert from 'node:assert';
 
 interface RawResponse {
   status: number;
-  setCookies: string[];
+  setCookies: Array<string>;
   contentType: string;
   body: string;
 }
@@ -20,7 +20,7 @@ function rawPost(
     const outgoing = httpRequest(
       { hostname, port: Number(port), path, method: 'POST', headers },
       (incoming) => {
-        const chunks: Buffer[] = [];
+        const chunks: Array<Buffer> = [];
         incoming.on('data', (chunk: Buffer) => chunks.push(chunk));
         incoming.on('end', () =>
           resolve({
@@ -61,7 +61,7 @@ const gatewayNotFoundPaths = [
 const runsAgainstKindGateway = (process.env.E2E_UPSTREAM ?? '').startsWith('shop-control-plane:');
 
 test('the raw-path helper sends every mint path variant byte for byte', async () => {
-  const received: string[] = [];
+  const received: Array<string> = [];
   const server = createServer((incoming, outgoing) => {
     received.push(incoming.url ?? '');
     outgoing.end();

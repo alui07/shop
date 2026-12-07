@@ -73,7 +73,7 @@ async function advanceRetry() {
   await act(() => vi.advanceTimersByTimeAsync(ADD_RETRY_DELAY_MS));
 }
 
-function additionKeys(fetchMock: ReturnType<typeof stubFetch>): string[] {
+function additionKeys(fetchMock: ReturnType<typeof stubFetch>): Array<string> {
   return fetchMock.mock.calls
     .map(([request]) => request)
     .filter((request) => new URL(request.url).pathname === ADDITIONS)
@@ -96,8 +96,8 @@ describe('add to cart', () => {
   });
 
   it('posts the chosen quantity with an idempotency key and confirms', async () => {
-    const bodies: unknown[] = [];
-    const methods: string[] = [];
+    const bodies: Array<unknown> = [];
+    const methods: Array<string> = [];
     const fetchMock = stubShop(
       () => jsonResponse(cartWith(0, 0)),
       async (_url, request) => {

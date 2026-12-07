@@ -18,8 +18,8 @@ const IN_PROGRESS_RETRY_DELAY_MS = 1000;
 export type PlaceOrderResult =
   | { kind: 'placed'; order: Order }
   | { kind: 'cart-changed' }
-  | { kind: 'out-of-stock'; slugs: string[] }
-  | { kind: 'reservation-limit'; slugs: string[] }
+  | { kind: 'out-of-stock'; slugs: Array<string> }
+  | { kind: 'reservation-limit'; slugs: Array<string> }
   | { kind: 'too-many-pending-orders' }
   | { kind: 'failed'; error: ProblemError };
 

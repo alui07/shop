@@ -21,7 +21,7 @@ test('the collector sees a real violation, so zero elsewhere is meaningful', asy
 test('no page of the main flow violates the Content Security Policy', async ({ page }) => {
   const diagnostics = await collectBrowserDiagnostics(page);
 
-  const visits: { name: string; path: string; heading: string }[] = [
+  const visits: Array<{ name: string; path: string; heading: string }> = [
     { name: 'catalog', path: '/', heading: 'Products' },
     {
       name: 'catalog with results for a search',

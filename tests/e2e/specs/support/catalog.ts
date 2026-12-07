@@ -9,11 +9,11 @@ export function pagination(page: Page): Locator {
   return page.getByRole('navigation', { name: 'Pagination' });
 }
 
-export async function productNames(page: Page): Promise<string[]> {
+export async function productNames(page: Page): Promise<Array<string>> {
   return productCards(page).getByRole('link').allInnerTexts();
 }
 
-export async function productPrices(page: Page): Promise<number[]> {
+export async function productPrices(page: Page): Promise<Array<number>> {
   const labels = await productCards(page).getByTestId('price').allInnerTexts();
   expect(labels.length).toBeGreaterThan(0);
   return labels.map((label) => Number(label.replace(/[^\d.]/g, '')));

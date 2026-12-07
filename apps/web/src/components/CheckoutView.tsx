@@ -24,11 +24,11 @@ const PLACE_FAILED_MESSAGE = 'The order could not be placed. Try again.';
 
 interface Problems {
   alert: string;
-  productNames: string[];
+  productNames: Array<string>;
 }
 
 function problemsOf(result: Exclude<PlaceOrderResult, { kind: 'placed' }>, cart: Cart): Problems {
-  const namesOf = (slugs: string[]) =>
+  const namesOf = (slugs: Array<string>) =>
     slugs.map((slug) => cart.lines.find((line) => line.productSlug === slug)?.name ?? slug);
   switch (result.kind) {
     case 'cart-changed':

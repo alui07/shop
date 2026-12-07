@@ -177,7 +177,7 @@ describe('fake provider page', () => {
     ['Pay', 'SUCCEEDED'],
     ['Decline', 'DECLINED'],
   ])('%s completes with %s and returns to the order', async (name, outcome) => {
-    const bodies: unknown[] = [];
+    const bodies: Array<unknown> = [];
     stubPayment(async (_url, request) => {
       bodies.push(await request.json());
       return jsonResponse({ ...pspPayment, status: outcome });

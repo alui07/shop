@@ -111,7 +111,7 @@ export function toSubmitErrors(
     return { form: serverText ?? FAILURE_MESSAGES[status] ?? DEFAULT_FAILURE_MESSAGE, fields: {} };
   }
   const fields: Record<string, string> = {};
-  const unplaced: string[] = [];
+  const unplaced: Array<string> = [];
   for (const { field, message } of problem.errors) {
     const formField = serverFields[field];
     if (formField === undefined) {

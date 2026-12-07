@@ -14,7 +14,6 @@ export default defineConfig({
     'quality/no-known-value-widening': 'off',
     'quality/no-unsafe-dictionary-type': 'off',
     'react/rules-of-hooks': 'off',
-    'typescript/array-type': 'off',
     'unicorn/numeric-separators-style': 'off',
     'unicorn/prefer-string-replace-all': 'off',
   },
