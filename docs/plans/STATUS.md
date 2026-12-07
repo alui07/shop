@@ -477,3 +477,17 @@ Started 2026-11-28. `ci` job checkout gets `fetch-depth: 0` so `publish-dry-run`
 | Review | round 1 APPROVED (`build/fix-ci-history/review-r1.md`): root cause confirmed from the job log (`--depth=1` on `pull/16/merge`); fix covers PR and `main` runs; nothing else in `ci` or `cluster-e2e` needs history; no security or cost concern; no doc claims a shallow checkout; A29 `migration-lint` (6b) needs `fetch-depth: 0` anyway. Nits: comment wording (applied: "the commit being built"), commit only the fix files on the fix branch, stacked PRs with an old base would fail the dry run (unlikely under the `other-branches` ruleset) |
 | Owner commits, PR, merge; then PR #16 is re-bumped by the `main` run (bootstrap overlay on `main` means publish runs) | pending |
 
+
+## Fix: nginx CVEs (branch `fix-nginx-cves`)
+
+Found 2026-12-07 while running `make ci` on `chore-oxlint`: `scan-web` fails on CVE-2026-118899 and CVE-2026-123634 because the six `apps/web/.trivyignore.yaml` entries for nginx 1.30.6 expired 2026-12-02, and no `nginx-unprivileged:1.30.7-alpine-slim` image exists yet. Owner decided 2026-12-07: switch to mainline `1.31.7-alpine-slim` (published 2026-10-19; Trivy shows no nginx CVEs, and its Alpine CVEs are fixed by the existing `apk upgrade`). The follow-up note under slice 3b ("Once `nginx-unprivileged:1.30.7`...") is superseded.
+
+| Step | State |
+|---|---|
+| `NGINX_IMAGE` to 1.31.7 by digest, exceptions emptied, README Known limits | done 2026-12-07 |
+| `make ci` run 1 | failed: `PaymentRaceIT.theSameEventDeliveredManyTimesAtOnceHasOneEffect` timed out (30 s settle wait); passed on rerun, so a flake (`build/fix-nginx/ci-1-paymentrace-timeout.log`) |
+| `make ci` run 2 | `scan-web` green; `scan-keycloak` failed on sqlite-libs CVE-2026-119373, CVE-2026-119379, CVE-2026-119586 (HIGH, Keycloak 26.8.2-3 base; `main` fails too) |
+| Keycloak | owner decided 2026-12-07: hand bump on this branch to the 26.8.2-4 rebuild (published 2026-12-07, sqlite fixed; remaining HIGH CVE-2026-91403 is `will_not_fix`, skipped by `--ignore-unfixed`); `gitops-guard-test`, `k8s-lint` green |
+| `make ci` run 3 | green 2026-12-07 (`build/fix-nginx/ci.log`: API 703, web 488 at 100%, all scans pass, compose e2e 105 passed 1 skipped) |
+| `make cluster-up deploy cluster-e2e` | first attempt blocked by slice 6b's Argo CD on the old cluster (`cluster-1-argocd-conflict.log`); owner ran `make cluster-down`; fresh cluster green 2026-12-07 (`build/fix-nginx/cluster.log`: 105 passed, 1 skipped; NetworkPolicy 27/27; limits check ok) |
+| Owner commits, PR | ready 2026-12-07 |
