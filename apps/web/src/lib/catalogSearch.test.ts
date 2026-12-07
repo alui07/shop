@@ -37,6 +37,6 @@ describe('parseCatalogSearch', () => {
   });
 
   it('accepts the highest page the API allows', () => {
-    expect(parseCatalogSearch({ page: '10001' })).toEqual({ page: 10001 });
+    expect(parseCatalogSearch({ page: '10001' })).toEqual({ page: 10_001 });
   });
 });

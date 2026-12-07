@@ -16,7 +16,7 @@ const SORT_VALUES = [
   'price_desc',
 ] as const satisfies Array<SortValue>;
 const MAX_QUERY_LENGTH = 100;
-const MAX_URL_PAGE = 10001;
+const MAX_URL_PAGE = 10_001;
 const MAX_CATEGORY_LENGTH = 100;
 const DELETE_CHARACTER = 0x7f;
 

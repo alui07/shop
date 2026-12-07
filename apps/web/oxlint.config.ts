@@ -21,7 +21,6 @@ export default defineConfig({
     'typescript/no-misused-spread': 'off',
     'typescript/no-unnecessary-type-assertion': 'off',
     'unicorn/consistent-function-scoping': 'off',
-    'unicorn/numeric-separators-style': 'off',
     'unicorn/prefer-set-has': 'off',
     'unicorn/prefer-string-raw': 'off',
     'unicorn/prefer-top-level-await': 'off',

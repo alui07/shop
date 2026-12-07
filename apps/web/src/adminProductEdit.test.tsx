@@ -112,7 +112,7 @@ describe('edit product page', () => {
     expect(bodies[0]).toEqual({
       name: 'Oak chair 2',
       description: 'Oak chair description',
-      priceMinor: 12999,
+      priceMinor: 12_999,
       categorySlug: 'chairs',
       active: true,
       version: 3,

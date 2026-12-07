@@ -30,7 +30,7 @@ export interface E2eProductNames {
 
 // The name avoids every word the public specs search for; the slug is unique per run and worker.
 export function uniqueProductNames(): E2eProductNames {
-  const token = `${Date.now()}-${Math.floor(Math.random() * 0x10000)
+  const token = `${Date.now()}-${Math.floor(Math.random() * 0x1_00_00)
     .toString(16)
     .padStart(4, '0')}`;
   return { slug: `${e2eSlugPrefix}${token}`, name: `E2E Quokka ${token}` };

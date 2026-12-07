@@ -29,7 +29,7 @@ async function expectAfterReload(page: Page, assertion: () => Promise<void>): Pr
   await expect(async () => {
     await page.reload();
     await assertion();
-  }).toPass({ timeout: 5_000 });
+  }).toPass({ timeout: 5000 });
 }
 
 async function openEditPage(page: Page, id: number): Promise<void> {
@@ -103,14 +103,14 @@ test('an admin creates, edits, stocks and deactivates a product, and the audit l
     await test.step('the public catalog shows the active product', async () => {
       await page.goto(`/products/${slug}`);
       await expectAfterReload(page, async () => {
-        await expect(page.getByRole('heading', { level: 1, name })).toBeVisible({ timeout: 1_000 });
-        await expect(page.getByText('€16.50')).toBeVisible({ timeout: 1_000 });
+        await expect(page.getByRole('heading', { level: 1, name })).toBeVisible({ timeout: 1000 });
+        await expect(page.getByText('€16.50')).toBeVisible({ timeout: 1000 });
       });
 
       await page.goto('/?q=Quokka');
       await expectAfterReload(page, async () => {
         await expect(page.getByRole('article').filter({ hasText: name })).toBeVisible({
-          timeout: 1_000,
+          timeout: 1000,
         });
       });
     });
@@ -160,7 +160,7 @@ test('an admin creates, edits, stocks and deactivates a product, and the audit l
       await expectAfterReload(page, async () => {
         await expect(
           page.getByRole('heading', { level: 1, name: 'Product not found' }),
-        ).toBeVisible({ timeout: 1_000 });
+        ).toBeVisible({ timeout: 1000 });
       });
     });
 

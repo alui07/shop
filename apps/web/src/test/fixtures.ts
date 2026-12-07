@@ -13,7 +13,7 @@ export function productSummary(slug: string, name: string, amountMinor = 1250): 
   return { slug, name, price: { amountMinor, currency: 'EUR' }, category: chairs };
 }
 
-export const oakChair = productSummary('oak-chair', 'Oak chair', 12999);
+export const oakChair = productSummary('oak-chair', 'Oak chair', 12_999);
 export const pineChair = productSummary('pine-chair', 'Pine chair', 4950);
 
 export const oakChairDetail: ProductDetail = {
@@ -60,7 +60,7 @@ export function adminProduct(id: number, name: string, active = true): AdminProd
     slug: name.toLowerCase().replaceAll(' ', '-'),
     name,
     description: `${name} description`,
-    price: { amountMinor: 12999, currency: 'EUR' },
+    price: { amountMinor: 12_999, currency: 'EUR' },
     category: chairs,
     active,
     version: 3,
@@ -132,7 +132,7 @@ export function orderOf(overrides: Partial<Order> = {}): Order {
     createdAt: '2026-11-19T10:00:00Z',
     expiresAt: '2999-01-01T10:15:00Z',
     lines: [cartLine('oak-chair', 'Oak chair', 2)],
-    total: { amountMinor: 10000, currency: 'EUR' },
+    total: { amountMinor: 10_000, currency: 'EUR' },
     paymentStatus: null,
     latePayment: false,
     ...overrides,

@@ -7,7 +7,7 @@ afterEach(() => {
 
 describe('formatPrice', () => {
   it('formats minor units of a two-decimal currency', () => {
-    expect(formatPrice({ amountMinor: 12999, currency: 'EUR' })).toBe('€129.99');
+    expect(formatPrice({ amountMinor: 12_999, currency: 'EUR' })).toBe('€129.99');
   });
 
   it('keeps trailing zeros', () => {

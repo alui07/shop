@@ -58,7 +58,7 @@ describe('checkout view', () => {
       .map(([call]) => call)
       .find((call) => call.url.endsWith('/api/checkout'));
     expect(request?.headers.get('Idempotency-Key')).toMatch(/^[0-9a-f-]{36}$/);
-    expect(await request?.clone().json()).toEqual({ cartVersion: 3, expectedTotalMinor: 15000 });
+    expect(await request?.clone().json()).toEqual({ cartVersion: 3, expectedTotalMinor: 15_000 });
     expect(sessionStorage.getItem('checkout:3')).toBeNull();
     expect(await screen.findByText('Awaiting payment')).toBeTruthy();
   });

@@ -85,7 +85,7 @@ export function isOrderConfirmationFor(orderId: string, recipient: string) {
 // The mail is sent asynchronously by the API's outbox and nothing observable marks "no further
 // mail is coming", so a duplicate can only be ruled out by a bounded wait. This is the one place
 // that does it; the window is several times the delay of a delivery in the e2e stack.
-const duplicateMailWindowMs = 3_000;
+const duplicateMailWindowMs = 3000;
 
 async function waitForPossibleDuplicates(): Promise<void> {
   await new Promise((resolve) => {

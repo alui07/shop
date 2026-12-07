@@ -26,7 +26,7 @@ function stubShop(responders: Record<string, Responder>, me: unknown = customerM
 }
 
 const pspPayment = {
-  amountMinor: 10000,
+  amountMinor: 10_000,
   currency: 'EUR',
   expiresAt: '2999-01-01T10:20:00Z',
   merchantReference: '22222222-2222-4222-8222-222222222222',
