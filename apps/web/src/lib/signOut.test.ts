@@ -12,7 +12,7 @@ afterEach(() => {
 });
 
 function stubLocation() {
-  vi.stubGlobal('location', { ...window.location, assign });
+  vi.stubGlobal('location', Object.assign(new URL(window.location.href), { assign }));
 }
 
 describe('signOut', () => {

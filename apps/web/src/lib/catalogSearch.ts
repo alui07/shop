@@ -21,10 +21,13 @@ const MAX_CATEGORY_LENGTH = 100;
 const DELETE_CHARACTER = 0x7f;
 
 function hasNoControlCharacters(value: string): boolean {
-  return [...value].every((character) => {
+  for (const character of value) {
     const code = character.charCodeAt(0);
-    return code >= 0x20 && code !== DELETE_CHARACTER;
-  });
+    if (code < 0x20 || code === DELETE_CHARACTER) {
+      return false;
+    }
+  }
+  return true;
 }
 
 export const queryField = z

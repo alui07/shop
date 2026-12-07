@@ -115,7 +115,7 @@ describe('header', () => {
 describe('sign out', () => {
   it('posts to /logout with the CSRF token and leaves for the identity provider', async () => {
     vi.spyOn(document, 'cookie', 'get').mockReturnValue('__Host-XSRF-TOKEN=tok');
-    vi.stubGlobal('location', { ...window.location, assign });
+    vi.stubGlobal('location', Object.assign(new URL(window.location.href), { assign }));
     stubShop(jsonResponse(adminMe));
     renderApp('/');
     const button = await screen.findByRole('button', { name: 'Sign out' });
