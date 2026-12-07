@@ -504,3 +504,16 @@ Found 2026-12-07 while running `make ci` on `chore-oxlint`: `scan-web` fails on 
 | `make ci` run 3 | green 2026-12-07 (`build/fix-nginx/ci.log`: API 703, web 488 at 100%, all scans pass, compose e2e 105 passed 1 skipped) |
 | `make cluster-up deploy cluster-e2e` | first attempt blocked by slice 6b's Argo CD on the old cluster (`cluster-1-argocd-conflict.log`); owner ran `make cluster-down`; fresh cluster green 2026-12-07 (`build/fix-nginx/cluster.log`: 105 passed, 1 skipped; NetworkPolicy 27/27; limits check ok) |
 | Owner commits, PR | ready 2026-12-07 |
+
+## Fix: Dependabot alerts from the Oxlint migration (brief: `fix-lint-deps-cves-brief.md`, branch `fix-lint-deps-cves` from `main` at `6b27db5`)
+
+Owner request 2026-12-07: Dependabot alerts #5 to #10 (`cross-spawn` 7.0.6, `minimatch` 10.2.6 and 11.0.9; dev-only, through `@cloudflare/oxlint-config` → `@nkzw/oxlint-config` → ESLint plugins → `eslint` peer). Alert #1 (`minimatch` 10.2.6 from `eslint` 10.14) is fixed by the same override (amendment A1).
+
+| Step | State |
+|---|---|
+| Brief written | done 2026-12-07: pnpm `overrides` with version selectors in both `pnpm-workspace.yaml` files (`cross-spawn` 7.1.2, `minimatch` 11.0.10) |
+| Design challenge | done 2026-12-07 (one Opus challenger): sound; dry run in pnpm 12.21.0 changes only cross-spawn and minimatch. Accepted A1 (major: alert #1 is eslint's minimatch 10.2.6, in scope, no dismissal), A2 (lint does not exercise eslint's minimatch; static API check recorded), A3 (reject any Renovate cross-spawn 8 PR). None rejected |
+| Implementation | done 2026-12-07 (`build/reports/fix-lint-deps-cves/{web,e2e}.md`): lockfiles regenerated with `pnpm install --no-frozen-lockfile` in the tools container (plain `pnpm install` runs frozen there); only the cross-spawn and minimatch entries and the `overrides:` block change; `make web-deps e2e-deps web-lint web-test e2e-lint` green (web 100%); `make generate` no diff. The peer warning was already there before the change, checked on `HEAD` lockfiles in both directories (`apps/web`: `openapi-typescript` wants `typescript` ^5; `tests/e2e`: `typescript-eslint` wants `typescript` <6.1) |
+| Integration | `make ci` green 2026-12-07 (`build/reports/fix-lint-deps-cves/ci.log`: API 369 unit, 703 total; web 100%; scans pass; compose e2e 105 passed, 1 skipped). No cluster run: only dev-only lockfile entries changed, no app, deploy or e2e code |
+| Review | round 1: APPROVE (`build/reports/fix-lint-deps-cves/review-r1.md`; `make web-deps e2e-deps` green; no vulnerable copy left, no drift). Minors fixed: 1 brief amendment A4 (`--no-frozen-lockfile`), 2 peer-warning baseline now covers both directories, 4 brief body marked as superseded by A1 for alert #1. Not fixed: 3 this file is over 500 lines (it was 506 before this fix), owner to decide on archiving |
+| Owner commits, PR | ready 2026-12-07. After merge: confirm Dependabot closes #1 and #5 to #10; reject any Renovate `cross-spawn` 8 PR (A3) |
