@@ -8,7 +8,7 @@ JRE_IMAGE := eclipse-temurin:25.0.5_8-jre-alpine-3.24@sha256:e1898fd6a11fc965a99
 # renovate: datasource=docker depName=node
 NODE_IMAGE := node:26.13.1-alpine3.24@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5
 # renovate: datasource=docker depName=nginxinc/nginx-unprivileged
-NGINX_IMAGE := nginxinc/nginx-unprivileged:1.30.6-alpine-slim@sha256:5d8bb9437d74a600ec5dbf90c035451c724dc33eac8d3a71078f6f8612c345f6
+NGINX_IMAGE := nginxinc/nginx-unprivileged:1.31.7-alpine-slim@sha256:a8cb0f33d51fa107c96fd2bd3a71aaf564ec131e9d2bdf8700944f0ed8b170d7
 # renovate: datasource=npm depName=pnpm
 PNPM_VERSION := 12.21.0
 
@@ -19,9 +19,9 @@ VALKEY_IMAGE := valkey/valkey:9.1.3-alpine3.24@sha256:bf09d58e96d6b4524a15396b65
 # renovate: datasource=docker depName=axllent/mailpit
 MAILPIT_IMAGE := axllent/mailpit:v1.33.1@sha256:aef2aacc11f075ec0fb6874275ee4a421e688e11a96ebb296134d1735c7761ce
 # Official image only; our Dockerfile re-optimises it. quay.io gives no release timestamps, so Renovate treats the age gate as optional for it.
-# 26.8.2 bumped by hand on 2026-11-19: the 26.8.2-3 rebuild (2026-11-19) carries OpenJDK 21.0.13.1.2, which fixes CVE-2026-114938 (CRITICAL).
+# 26.8.2 bumped by hand on 2026-12-07: the 26.8.2-4 rebuild (2026-12-07) carries sqlite-libs 3.34.1-12.el9_9, which fixes CVE-2026-119373, CVE-2026-119379 and CVE-2026-119586 (HIGH).
 # renovate: datasource=docker depName=quay.io/keycloak/keycloak
-KEYCLOAK_IMAGE := quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3
+KEYCLOAK_IMAGE := quay.io/keycloak/keycloak:26.8.2@sha256:b12c63c23040beff917078db3d32acfefae21383dc96362cd4b47dd7a9e3ec43
 
 # renovate: datasource=docker depName=aquasec/trivy
 TRIVY_IMAGE := aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
