@@ -17,7 +17,6 @@ export default defineConfig({
     'quality/no-known-value-widening': 'off',
     'quality/no-object-parameters': 'off',
     'quality/no-unknown-returns': 'off',
-    'quality/no-unsafe-dictionary-type': 'off',
     'typescript/no-misused-spread': 'off',
     'typescript/no-unnecessary-type-assertion': 'off',
     'unicorn/consistent-function-scoping': 'off',

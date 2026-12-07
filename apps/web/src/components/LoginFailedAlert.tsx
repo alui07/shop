@@ -1,8 +1,11 @@
 import { useLocation } from '@tanstack/react-router';
+import { z } from '@/lib/zod';
+
+const loginFailedSearchSchema = z.object({ login: z.literal('failed') });
 
 export function LoginFailedAlert() {
   const failed = useLocation({
-    select: (location) => (location.search as Record<string, unknown>)['login'] === 'failed',
+    select: (location) => loginFailedSearchSchema.safeParse(location.search).success,
   });
   if (!failed) {
     return null;

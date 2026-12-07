@@ -37,7 +37,7 @@ function cartWith(quantity: number, version = 3) {
   return cartOf(quantity > 0 ? [cartLine('oak-chair', 'Oak chair', quantity)] : [], version);
 }
 
-function problemBody(status: number, type: string, extra: Record<string, unknown> = {}) {
+function problemBody(status: number, type: string, extra: Record<string, number> = {}) {
   return jsonResponse({ type, status, errors: [], ...extra }, status);
 }
 

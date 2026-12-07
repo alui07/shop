@@ -3,10 +3,12 @@ import { useEffect } from 'react';
 import { AdminProductEditView } from '@/components/AdminProductEditView';
 import { NotFoundPanel } from '@/components/NotFoundPanel';
 import { parseProductId } from '@/lib/productId';
+import { z } from '@/lib/zod';
+
+const savedSearchSchema = z.object({ saved: z.literal('true').optional().catch(undefined) });
 
 export const Route = createFileRoute('/admin/products/$id')({
-  validateSearch: (raw: Record<string, unknown>): { saved?: 'true' } =>
-    raw['saved'] === 'true' ? { saved: 'true' } : {},
+  validateSearch: (raw: unknown) => savedSearchSchema.parse(raw),
   component: EditProductPage,
 });
 

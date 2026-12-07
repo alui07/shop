@@ -60,6 +60,6 @@ const catalogSearchSchema = z.object({
 
 export type CatalogSearch = z.output<typeof catalogSearchSchema>;
 
-export function parseCatalogSearch(raw: Record<string, unknown>): CatalogSearch {
+export function parseCatalogSearch(raw: unknown): CatalogSearch {
   return catalogSearchSchema.parse(raw);
 }

@@ -9,7 +9,6 @@ export default defineConfig({
   rules: {
     'no-console': 'off',
     'quality/no-known-value-widening': 'off',
-    'quality/no-unsafe-dictionary-type': 'off',
     'react/rules-of-hooks': 'off',
     'unicorn/prefer-string-replace-all': 'off',
   },
