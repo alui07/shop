@@ -3,7 +3,6 @@ import { useNavigate } from '@tanstack/react-router';
 import { useCallback, useState } from 'react';
 import { cartQuery } from '@/api/cart';
 import { orderQuery } from '@/api/orders';
-import type { ProblemError } from '@/api/problemError';
 import type { components } from '@/api/schema';
 import { Button } from '@/components/ui/button';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
@@ -42,7 +41,7 @@ function problemsOf(result: Exclude<PlaceOrderResult, { kind: 'placed' }>, cart:
       return { alert: RESERVATION_LIMIT_MESSAGE, productNames: namesOf(result.slugs) };
     case 'failed':
       return {
-        alert: failureMessage(result.error as ProblemError, PLACE_FAILED_MESSAGE),
+        alert: failureMessage(result.error, PLACE_FAILED_MESSAGE),
         productNames: [],
       };
   }

@@ -349,7 +349,7 @@ describe('add to cart', () => {
       clickAdd();
 
       expect(await screen.findByText('In your cart: 6')).toBeTruthy();
-      expect((screen.getByLabelText('Quantity') as HTMLSelectElement).value).toBe('4');
+      expect(screen.getByLabelText<HTMLSelectElement>('Quantity').value).toBe('4');
     });
 
     it('lowers the chosen quantity to what still fits', async () => {
@@ -363,7 +363,7 @@ describe('add to cart', () => {
       clickAdd();
 
       expect(await screen.findByText('In your cart: 8')).toBeTruthy();
-      expect((screen.getByLabelText('Quantity') as HTMLSelectElement).value).toBe('2');
+      expect(screen.getByLabelText<HTMLSelectElement>('Quantity').value).toBe('2');
     });
 
     it('offers 1 to 10 while the cart cannot be read', async () => {

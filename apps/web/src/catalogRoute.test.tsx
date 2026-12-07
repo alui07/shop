@@ -70,9 +70,9 @@ describe('catalog route', () => {
     await screen.findAllByRole('article');
 
     expect(productQueries(fetchMock)).toEqual(['?q=chair&category=chairs&sort=price_asc&page=2']);
-    expect((screen.getByRole('searchbox') as HTMLInputElement).value).toBe('chair');
-    expect((screen.getByLabelText('Category') as HTMLSelectElement).value).toBe('chairs');
-    expect((screen.getByLabelText('Sort by') as HTMLSelectElement).value).toBe('price_asc');
+    expect(screen.getByRole<HTMLInputElement>('searchbox').value).toBe('chair');
+    expect(screen.getByLabelText<HTMLSelectElement>('Category').value).toBe('chairs');
+    expect(screen.getByLabelText<HTMLSelectElement>('Sort by').value).toBe('price_asc');
   });
 
   it('falls back to defaults for invalid params', async () => {
@@ -81,7 +81,7 @@ describe('catalog route', () => {
     await screen.findAllByRole('article');
 
     expect(productQueries(fetchMock)).toEqual(['']);
-    expect((screen.getByLabelText('Sort by') as HTMLSelectElement).value).toBe('name');
+    expect(screen.getByLabelText<HTMLSelectElement>('Sort by').value).toBe('name');
   });
 
   it('shows relevance as the sort the API applies to a search without a chosen sort', async () => {
@@ -89,7 +89,7 @@ describe('catalog route', () => {
     renderApp('/?q=oak');
     await screen.findAllByRole('article');
 
-    expect((screen.getByLabelText('Sort by') as HTMLSelectElement).value).toBe('relevance');
+    expect(screen.getByLabelText<HTMLSelectElement>('Sort by').value).toBe('relevance');
   });
 
   it('searches on submit, keeps other filters, resets the page and strips defaults', async () => {
@@ -164,7 +164,7 @@ describe('catalog route', () => {
     router.history.back();
 
     await waitFor(() =>
-      expect((screen.getByRole('searchbox') as HTMLInputElement).value).toBe('chair'),
+      expect(screen.getByRole<HTMLInputElement>('searchbox').value).toBe('chair'),
     );
   });
 

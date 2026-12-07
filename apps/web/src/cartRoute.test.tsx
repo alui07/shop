@@ -41,7 +41,7 @@ describe('cart view', () => {
 
     expect((await screen.findByRole('heading', { level: 1 })).textContent).toBe('Cart');
     expect(await screen.findByText('Oak chair')).toBeTruthy();
-    expect((screen.getByLabelText('Quantity of Oak chair') as HTMLSelectElement).value).toBe('2');
+    expect(screen.getByLabelText<HTMLSelectElement>('Quantity of Oak chair').value).toBe('2');
     expect(screen.getByText('€100.00')).toBeTruthy();
     expect(screen.getByText('Total €150.00')).toBeTruthy();
     expect(document.title).toBe('Cart | Shop');
@@ -92,7 +92,7 @@ describe('cart view', () => {
     });
 
     await waitFor(() =>
-      expect((screen.getByLabelText('Quantity of Oak chair') as HTMLSelectElement).value).toBe('4'),
+      expect(screen.getByLabelText<HTMLSelectElement>('Quantity of Oak chair').value).toBe('4'),
     );
     expect(screen.queryByText('Pine chair')).toBeNull();
   });
@@ -109,7 +109,7 @@ describe('cart view', () => {
     stubShop(customerMe, () => jsonResponse(twoLines), { '/api/cart/lines/oak-chair': put });
     renderApp('/cart');
 
-    const select = (await screen.findByLabelText('Quantity of Oak chair')) as HTMLSelectElement;
+    const select = await screen.findByLabelText<HTMLSelectElement>('Quantity of Oak chair');
     select.focus();
     fireEvent.change(select, { target: { value: '4' } });
 

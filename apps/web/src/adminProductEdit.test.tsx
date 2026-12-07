@@ -16,16 +16,16 @@ describe('edit product page', () => {
     renderApp('/admin/products/7');
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Edit product' })).toBeTruthy();
-    expect(((await screen.findByLabelText('Name')) as HTMLInputElement).value).toBe('Oak chair');
-    expect((screen.getByLabelText('Slug') as HTMLInputElement).value).toBe('oak-chair');
-    expect((screen.getByLabelText('Slug') as HTMLInputElement).readOnly).toBe(true);
-    expect((screen.getByLabelText('Description') as HTMLTextAreaElement).value).toBe(
+    expect((await screen.findByLabelText<HTMLInputElement>('Name')).value).toBe('Oak chair');
+    expect(screen.getByLabelText<HTMLInputElement>('Slug').value).toBe('oak-chair');
+    expect(screen.getByLabelText<HTMLInputElement>('Slug').readOnly).toBe(true);
+    expect(screen.getByLabelText<HTMLTextAreaElement>('Description').value).toBe(
       'Oak chair description',
     );
-    expect((screen.getByLabelText('Price (EUR)') as HTMLInputElement).value).toBe('129.99');
-    expect((screen.getByLabelText('Category') as HTMLSelectElement).value).toBe('chairs');
-    expect((screen.getByLabelText('Active') as HTMLInputElement).checked).toBe(true);
-    expect((screen.getByLabelText('On hand') as HTMLInputElement).value).toBe('5');
+    expect(screen.getByLabelText<HTMLInputElement>('Price (EUR)').value).toBe('129.99');
+    expect(screen.getByLabelText<HTMLSelectElement>('Category').value).toBe('chairs');
+    expect(screen.getByLabelText<HTMLInputElement>('Active').checked).toBe(true);
+    expect(screen.getByLabelText<HTMLInputElement>('On hand').value).toBe('5');
     expect(screen.getByText('Reserved: 2')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Save changes' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Save stock' })).toBeTruthy();
@@ -215,7 +215,7 @@ describe('edit product page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Reload' }));
 
     await waitFor(() =>
-      expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe(
+      expect(screen.getByLabelText<HTMLInputElement>('Name').value).toBe(
         'Oak chair from elsewhere',
       ),
     );
@@ -257,7 +257,7 @@ describe('edit product page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Reload' }));
 
     await waitFor(() =>
-      expect((screen.getByLabelText('On hand') as HTMLInputElement).value).toBe('11'),
+      expect(screen.getByLabelText<HTMLInputElement>('On hand').value).toBe('11'),
     );
   });
 
@@ -315,7 +315,7 @@ describe('edit product page', () => {
       await screen.findByLabelText(label);
       type(label, typed);
       fireEvent.click(screen.getByRole('button', { name: button }));
-      const input = () => screen.getByLabelText(label) as HTMLInputElement;
+      const input = () => screen.getByLabelText<HTMLInputElement>(label);
 
       await waitFor(() => expect(input().matches(':disabled')).toBe(true));
       release();
