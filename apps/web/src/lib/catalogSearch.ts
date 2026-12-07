@@ -9,17 +9,25 @@ export const SORT_OPTIONS = [
 
 export type SortValue = (typeof SORT_OPTIONS)[number]['value'];
 
-const SORT_VALUES = ['relevance', 'name', 'price_asc', 'price_desc'] as const satisfies SortValue[];
+const SORT_VALUES = [
+  'relevance',
+  'name',
+  'price_asc',
+  'price_desc',
+] as const satisfies Array<SortValue>;
 const MAX_QUERY_LENGTH = 100;
-const MAX_URL_PAGE = 10001;
+const MAX_URL_PAGE = 10_001;
 const MAX_CATEGORY_LENGTH = 100;
 const DELETE_CHARACTER = 0x7f;
 
 function hasNoControlCharacters(value: string): boolean {
-  return [...value].every((character) => {
+  for (const character of value) {
     const code = character.charCodeAt(0);
-    return code >= 0x20 && code !== DELETE_CHARACTER;
-  });
+    if (code < 0x20 || code === DELETE_CHARACTER) {
+      return false;
+    }
+  }
+  return true;
 }
 
 export const queryField = z
@@ -55,6 +63,6 @@ const catalogSearchSchema = z.object({
 
 export type CatalogSearch = z.output<typeof catalogSearchSchema>;
 
-export function parseCatalogSearch(raw: Record<string, unknown>): CatalogSearch {
+export function parseCatalogSearch(raw: unknown): CatalogSearch {
   return catalogSearchSchema.parse(raw);
 }

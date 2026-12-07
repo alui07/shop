@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { ProblemError, sendRequest } from './problemError';
+import { assert, describe, expect, it } from 'vitest';
+import { ProblemError, sendRequest, toProblemError } from './problemError';
 
 const response = (status: number, headers?: Record<string, string>) =>
   new Response(null, { status, headers });
@@ -51,8 +51,9 @@ describe('sendRequest', () => {
       Promise.resolve({ error: {}, response: response(429, { 'Retry-After': header }) }),
     ).catch((error: unknown) => error);
 
-    expect(failure).toMatchObject({ status: 429 });
-    expect((failure as ProblemError).retryAfterSeconds).toBe(expected);
+    assert(failure instanceof ProblemError);
+    expect(failure.status).toBe(429);
+    expect(failure.retryAfterSeconds).toBe(expected);
   });
 
   it('leaves retryAfterSeconds absent without the header', async () => {
@@ -60,6 +61,22 @@ describe('sendRequest', () => {
       Promise.resolve({ error: {}, response: response(429) }),
     ).catch((error: unknown) => error);
 
-    expect((failure as ProblemError).retryAfterSeconds).toBeUndefined();
+    assert(failure instanceof ProblemError);
+    expect(failure.retryAfterSeconds).toBeUndefined();
+  });
+});
+
+describe('toProblemError', () => {
+  it('keeps a ProblemError', () => {
+    const failure = new ProblemError(409, { errors: [] });
+
+    expect(toProblemError(failure)).toBe(failure);
+  });
+
+  it('treats anything else as a request that got no answer', () => {
+    expect(toProblemError(new TypeError('boom'))).toMatchObject({
+      status: 0,
+      problem: { errors: [] },
+    });
   });
 });

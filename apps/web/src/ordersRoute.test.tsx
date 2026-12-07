@@ -1,14 +1,10 @@
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { anonymousMe, cartOf, customerMe, ORDER_ID, orderOf, orderPage } from '@/test/fixtures';
-import {
-  jsonResponse,
-  problemResponse,
-  stubFetch,
-  urlsRequested,
-  type Responder,
-} from '@/test/fetchStub';
+import { jsonResponse, problemResponse, stubFetch, urlsRequested } from '@/test/fetchStub';
+import type { Responder } from '@/test/fetchStub';
 import { renderApp } from '@/test/renderApp';
+import { present } from '@/lib/present';
 
 afterEach(() => {
   cleanup();
@@ -37,7 +33,9 @@ describe('orders list', () => {
     expect(await screen.findByText('Awaiting payment')).toBeTruthy();
     expect(screen.getByText('Cancelled')).toBeTruthy();
     expect(document.title).toBe('Your orders | Shop');
-    fireEvent.click(screen.getAllByRole('link', { name: /View order/ })[0] as HTMLElement);
+    fireEvent.click(
+      present(screen.getAllByRole('link', { name: /View order/ })[0], 'an order link'),
+    );
     await waitFor(() => expect(router.state.location.pathname).toBe(`/orders/${ORDER_ID}`));
   });
 
@@ -84,7 +82,7 @@ describe('orders list', () => {
   });
 
   it('shows loading', async () => {
-    stubOrders({ '/api/orders': () => new Promise<Response>(() => undefined) });
+    stubOrders({ '/api/orders': () => new Promise<Response>(() => {}) });
     renderApp('/orders');
 
     expect(await screen.findByText('Loading orders')).toBeTruthy();
@@ -200,7 +198,7 @@ describe('order detail', () => {
   });
 
   it('shows loading', async () => {
-    stubOrders({ [path]: () => new Promise<Response>(() => undefined) });
+    stubOrders({ [path]: () => new Promise<Response>(() => {}) });
     renderApp(`/orders/${ORDER_ID}`);
 
     expect(await screen.findByText('Loading order')).toBeTruthy();

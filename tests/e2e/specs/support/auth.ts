@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, frontDoorOrigin, idpOrigin } from './test';
+import { parseBody, z } from './json';
 
 export type Role = 'customer' | 'admin';
 
@@ -57,13 +58,14 @@ export async function signOut(page: Page): Promise<void> {
   await expect(signInLink(page)).toBeVisible();
 }
 
-export interface Me {
-  authenticated: boolean;
-  subject: string | null;
-  name: string | null;
-  email: string | null;
-  roles: string[];
-}
+const meSchema = z.object({
+  authenticated: z.boolean(),
+  subject: z.string().nullable(),
+  name: z.string().nullable(),
+  email: z.string().nullable(),
+  roles: z.array(z.string()),
+});
+export type Me = z.infer<typeof meSchema>;
 
 export interface BrowserResponse {
   status: number;
@@ -85,9 +87,13 @@ export async function apiFetch(
 ): Promise<BrowserResponse> {
   return page.evaluate(
     async ({ path: target, method, csrfToken, json, extraHeaders }) => {
-      const headers: Record<string, string> = { ...extraHeaders };
-      if (csrfToken) headers['X-XSRF-TOKEN'] = csrfToken;
-      if (json !== undefined) headers['Content-Type'] = 'application/json';
+      const headers = new Headers(extraHeaders);
+      if (csrfToken) {
+        headers.set('X-XSRF-TOKEN', csrfToken);
+      }
+      if (json !== undefined) {
+        headers.set('Content-Type', 'application/json');
+      }
       const response = await fetch(target, {
         method,
         headers,
@@ -114,7 +120,7 @@ export async function apiFetch(
 export async function fetchMe(page: Page): Promise<Me> {
   const response = await apiFetch(page, '/api/me');
   expect(response.status).toBe(200);
-  return JSON.parse(response.body) as Me;
+  return parseBody(meSchema, response.body);
 }
 
 export async function csrfTokenOf(page: Page): Promise<string> {

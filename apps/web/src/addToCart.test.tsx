@@ -12,13 +12,8 @@ import {
   oakChairDetail,
   productPage,
 } from '@/test/fixtures';
-import {
-  jsonResponse,
-  problemResponse,
-  stubFetch,
-  urlsRequested,
-  type Responder,
-} from '@/test/fetchStub';
+import { jsonResponse, problemResponse, stubFetch, urlsRequested } from '@/test/fetchStub';
+import type { Responder } from '@/test/fetchStub';
 import { renderApp } from '@/test/renderApp';
 
 const ADDITIONS = '/api/cart/lines/oak-chair/additions';
@@ -34,15 +29,15 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const product: Record<string, Responder> = {
+const product = {
   '/api/products/oak-chair': () => jsonResponse(oakChairDetail),
-};
+} satisfies Record<string, Responder>;
 
 function cartWith(quantity: number, version = 3) {
   return cartOf(quantity > 0 ? [cartLine('oak-chair', 'Oak chair', quantity)] : [], version);
 }
 
-function problemBody(status: number, type: string, extra: Record<string, unknown> = {}) {
+function problemBody(status: number, type: string, extra: Record<string, number> = {}) {
   return jsonResponse({ type, status, errors: [], ...extra }, status);
 }
 
@@ -64,14 +59,16 @@ function clickAdd() {
 async function openProduct(cartQuantity = 0) {
   renderApp('/products/oak-chair');
   await screen.findByRole('heading', { level: 1, name: 'Oak chair' });
-  if (cartQuantity < 10) await screen.findByRole('button', { name: 'Add to cart' });
+  if (cartQuantity < 10) {
+    await screen.findByRole('button', { name: 'Add to cart' });
+  }
 }
 
 async function advanceRetry() {
   await act(() => vi.advanceTimersByTimeAsync(ADD_RETRY_DELAY_MS));
 }
 
-function additionKeys(fetchMock: ReturnType<typeof stubFetch>): string[] {
+function additionKeys(fetchMock: ReturnType<typeof stubFetch>): Array<string> {
   return fetchMock.mock.calls
     .map(([request]) => request)
     .filter((request) => new URL(request.url).pathname === ADDITIONS)
@@ -94,8 +91,8 @@ describe('add to cart', () => {
   });
 
   it('posts the chosen quantity with an idempotency key and confirms', async () => {
-    const bodies: unknown[] = [];
-    const methods: string[] = [];
+    const bodies: Array<unknown> = [];
+    const methods: Array<string> = [];
     const fetchMock = stubShop(
       () => jsonResponse(cartWith(0, 0)),
       async (_url, request) => {
@@ -352,7 +349,7 @@ describe('add to cart', () => {
       clickAdd();
 
       expect(await screen.findByText('In your cart: 6')).toBeTruthy();
-      expect((screen.getByLabelText('Quantity') as HTMLSelectElement).value).toBe('4');
+      expect(screen.getByLabelText<HTMLSelectElement>('Quantity').value).toBe('4');
     });
 
     it('lowers the chosen quantity to what still fits', async () => {
@@ -366,7 +363,7 @@ describe('add to cart', () => {
       clickAdd();
 
       expect(await screen.findByText('In your cart: 8')).toBeTruthy();
-      expect((screen.getByLabelText('Quantity') as HTMLSelectElement).value).toBe('2');
+      expect(screen.getByLabelText<HTMLSelectElement>('Quantity').value).toBe('2');
     });
 
     it('offers 1 to 10 while the cart cannot be read', async () => {

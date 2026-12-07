@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { cancelOrder, orderQuery } from '@/api/orders';
-import type { ProblemError } from '@/api/problemError';
+import { toProblemError } from '@/api/problemError';
 import type { components } from '@/api/schema';
 import { Button } from '@/components/ui/button';
 import { useHasPassed } from '@/hooks/useHasPassed';
@@ -28,7 +28,7 @@ export function OrderDetails({ order, confirming }: { order: Order; confirming: 
     },
     onError: () => void queryClient.invalidateQueries({ queryKey: orderQuery(order.id).queryKey }),
   });
-  const cancelError = cancel.error as ProblemError | null;
+  const cancelError = cancel.error === null ? null : toProblemError(cancel.error);
 
   return (
     <>

@@ -16,7 +16,18 @@ export interface ControlProps {
 
 /** Schema issues arrive as objects and server messages as strings. */
 export function errorMessage(error: unknown): string {
-  return typeof error === 'string' ? error : (error as { message: string }).message;
+  if (typeof error === 'string') {
+    return error;
+  }
+  if (
+    typeof error === 'object' &&
+    error !== null &&
+    'message' in error &&
+    typeof error.message === 'string'
+  ) {
+    return error.message;
+  }
+  return String(error);
 }
 
 export function FieldFrame({
@@ -27,7 +38,7 @@ export function FieldFrame({
 }: {
   id: string;
   label: string;
-  errors: readonly unknown[];
+  errors: ReadonlyArray<unknown>;
   children: (control: ControlProps) => ReactNode;
 }) {
   const invalid = errors.length > 0;
@@ -62,7 +73,7 @@ export function FormAlert({
   messages,
   children,
 }: {
-  messages: readonly string[];
+  messages: ReadonlyArray<string>;
   children?: ReactNode;
 }) {
   return (
@@ -81,10 +92,12 @@ export function FormAlert({
 
 export async function submitAndFocus(
   event: FormEvent<HTMLFormElement>,
-  form: { handleSubmit: () => Promise<unknown>; state: { isSubmitSuccessful: boolean } },
+  form: { handleSubmit: () => Promise<void>; state: { isSubmitSuccessful: boolean } },
 ): Promise<void> {
   event.preventDefault();
   const element = event.currentTarget;
   await form.handleSubmit();
-  if (!form.state.isSubmitSuccessful) setTimeout(() => focusFirstProblem(element), 0);
+  if (!form.state.isSubmitSuccessful) {
+    setTimeout(() => focusFirstProblem(element), 0);
+  }
 }

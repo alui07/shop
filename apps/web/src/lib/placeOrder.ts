@@ -1,4 +1,4 @@
-import { ProblemError } from '@/api/problemError';
+import { ProblemError, toProblemError } from '@/api/problemError';
 import { submitCheckout } from '@/api/orders';
 import type { components } from '@/api/schema';
 import { dropIdempotencyKey, idempotencyKeyFor } from './checkoutKey';
@@ -8,7 +8,7 @@ type Cart = components['schemas']['Cart'];
 type Order = components['schemas']['Order'];
 
 const TYPE_PREFIX = 'tag:shop.dev,2026:';
-const CART_CHANGED_TYPES = [`${TYPE_PREFIX}cart-changed`, `${TYPE_PREFIX}price-changed`];
+const CART_CHANGED_TYPES = new Set([`${TYPE_PREFIX}cart-changed`, `${TYPE_PREFIX}price-changed`]);
 const OUT_OF_STOCK_TYPE = `${TYPE_PREFIX}out-of-stock`;
 const RESERVATION_LIMIT_TYPE = `${TYPE_PREFIX}reservation-limit`;
 const TOO_MANY_PENDING_TYPE = `${TYPE_PREFIX}too-many-pending-orders`;
@@ -18,13 +18,15 @@ const IN_PROGRESS_RETRY_DELAY_MS = 1000;
 export type PlaceOrderResult =
   | { kind: 'placed'; order: Order }
   | { kind: 'cart-changed' }
-  | { kind: 'out-of-stock'; slugs: string[] }
-  | { kind: 'reservation-limit'; slugs: string[] }
+  | { kind: 'out-of-stock'; slugs: Array<string> }
+  | { kind: 'reservation-limit'; slugs: Array<string> }
   | { kind: 'too-many-pending-orders' }
   | { kind: 'failed'; error: ProblemError };
 
 const sleep = (milliseconds: number) =>
-  new Promise<void>((resolve) => setTimeout(resolve, milliseconds));
+  new Promise<void>((resolve) => {
+    setTimeout(resolve, milliseconds);
+  });
 
 async function attempt(
   key: string,
@@ -33,7 +35,7 @@ async function attempt(
   try {
     return await submitCheckout(key, body);
   } catch (error) {
-    return error as ProblemError;
+    return toProblemError(error);
   }
 }
 
@@ -62,14 +64,22 @@ export async function placeOrder(
   const { type, errors } = outcome.problem;
   const slugs = errors.map((error) => error.field);
   if (outcome.status === 409 && type !== undefined) {
-    if (CART_CHANGED_TYPES.includes(type)) {
+    if (CART_CHANGED_TYPES.has(type)) {
       dropIdempotencyKey(cart.version);
       return { kind: 'cart-changed' };
     }
-    if (type === OUT_OF_STOCK_TYPE) return { kind: 'out-of-stock', slugs };
-    if (type === RESERVATION_LIMIT_TYPE) return { kind: 'reservation-limit', slugs };
-    if (type === TOO_MANY_PENDING_TYPE) return { kind: 'too-many-pending-orders' };
+    if (type === OUT_OF_STOCK_TYPE) {
+      return { kind: 'out-of-stock', slugs };
+    }
+    if (type === RESERVATION_LIMIT_TYPE) {
+      return { kind: 'reservation-limit', slugs };
+    }
+    if (type === TOO_MANY_PENDING_TYPE) {
+      return { kind: 'too-many-pending-orders' };
+    }
   }
-  if (outcome.status === 422 && type === KEY_REUSED_TYPE) dropIdempotencyKey(cart.version);
+  if (outcome.status === 422 && type === KEY_REUSED_TYPE) {
+    dropIdempotencyKey(cart.version);
+  }
   return { kind: 'failed', error: outcome };
 }

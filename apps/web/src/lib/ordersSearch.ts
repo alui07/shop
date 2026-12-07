@@ -5,6 +5,6 @@ const ordersSearchSchema = z.object({ page: pageField });
 
 export type OrdersSearch = z.output<typeof ordersSearchSchema>;
 
-export function parseOrdersSearch(raw: Record<string, unknown>): OrdersSearch {
+export function parseOrdersSearch(raw: unknown): OrdersSearch {
   return ordersSearchSchema.parse(raw);
 }

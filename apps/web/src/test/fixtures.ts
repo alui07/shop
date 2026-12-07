@@ -7,13 +7,13 @@ type ProductPage = components['schemas']['ProductPage'];
 
 export const chairs: Category = { slug: 'chairs', name: 'Chairs' };
 export const lamps: Category = { slug: 'lamps', name: 'Lamps' };
-export const categories: Category[] = [chairs, lamps];
+export const categories: Array<Category> = [chairs, lamps];
 
 export function productSummary(slug: string, name: string, amountMinor = 1250): ProductSummary {
   return { slug, name, price: { amountMinor, currency: 'EUR' }, category: chairs };
 }
 
-export const oakChair = productSummary('oak-chair', 'Oak chair', 12999);
+export const oakChair = productSummary('oak-chair', 'Oak chair', 12_999);
 export const pineChair = productSummary('pine-chair', 'Pine chair', 4950);
 
 export const oakChairDetail: ProductDetail = {
@@ -22,7 +22,7 @@ export const oakChairDetail: ProductDetail = {
 };
 
 export function productPage(
-  items: ProductSummary[],
+  items: Array<ProductSummary>,
   { page = 0, totalPages = 1, totalItems = items.length } = {},
 ): ProductPage {
   return { items, page, size: 12, totalItems, totalPages };
@@ -60,7 +60,7 @@ export function adminProduct(id: number, name: string, active = true): AdminProd
     slug: name.toLowerCase().replaceAll(' ', '-'),
     name,
     description: `${name} description`,
-    price: { amountMinor: 12999, currency: 'EUR' },
+    price: { amountMinor: 12_999, currency: 'EUR' },
     category: chairs,
     active,
     version: 3,
@@ -69,7 +69,7 @@ export function adminProduct(id: number, name: string, active = true): AdminProd
 }
 
 export function adminProductPage(
-  items: AdminProduct[],
+  items: Array<AdminProduct>,
   { page = 0, totalPages = 1, totalItems = items.length } = {},
 ): AdminProductPage {
   return { items, page, size: 20, totalItems, totalPages };
@@ -94,7 +94,7 @@ export function auditEvent(id: number, overrides: Partial<AuditEvent> = {}): Aud
 }
 
 export function auditPage(
-  items: AuditEvent[],
+  items: Array<AuditEvent>,
   { page = 0, totalPages = 1, totalItems = items.length } = {},
 ): AuditPage {
   return { items, page, size: 20, totalItems, totalPages };
@@ -117,7 +117,7 @@ export function cartLine(slug: string, name: string, quantity = 1, available = t
   };
 }
 
-export function cartOf(lines: CartLine[], version = 3): Cart {
+export function cartOf(lines: Array<CartLine>, version = 3): Cart {
   const itemCount = lines.reduce((sum, line) => sum + line.quantity, 0);
   const amountMinor = lines.reduce((sum, line) => sum + line.lineTotal.amountMinor, 0);
   return { version, lines, itemCount, total: { amountMinor, currency: 'EUR' } };
@@ -132,7 +132,7 @@ export function orderOf(overrides: Partial<Order> = {}): Order {
     createdAt: '2026-11-19T10:00:00Z',
     expiresAt: '2999-01-01T10:15:00Z',
     lines: [cartLine('oak-chair', 'Oak chair', 2)],
-    total: { amountMinor: 10000, currency: 'EUR' },
+    total: { amountMinor: 10_000, currency: 'EUR' },
     paymentStatus: null,
     latePayment: false,
     ...overrides,
@@ -140,7 +140,7 @@ export function orderOf(overrides: Partial<Order> = {}): Order {
 }
 
 export function orderPage(
-  orders: Order[],
+  orders: Array<Order>,
   { page = 0, totalPages = 1, totalItems = orders.length } = {},
 ): OrderPage {
   return {

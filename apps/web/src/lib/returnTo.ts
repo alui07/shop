@@ -11,9 +11,13 @@ export function saveReturnTo(): void {
 }
 
 function toSameOriginPath(value: string): string | null {
-  if (value.length > MAX_RETURN_TO_LENGTH) return null;
+  if (value.length > MAX_RETURN_TO_LENGTH) {
+    return null;
+  }
   const url = new URL(value, window.location.origin);
-  if (url.origin !== window.location.origin) return null;
+  if (url.origin !== window.location.origin) {
+    return null;
+  }
   return `${url.pathname}${url.search}${url.hash}`;
 }
 
@@ -21,7 +25,9 @@ function toSameOriginPath(value: string): string | null {
 export function takeReturnTo(signedIn: boolean): string | null {
   try {
     const saved = window.sessionStorage.getItem(STORAGE_KEY);
-    if (saved === null) return null;
+    if (saved === null) {
+      return null;
+    }
     window.sessionStorage.removeItem(STORAGE_KEY);
     return signedIn ? toSameOriginPath(saved) : null;
   } catch {

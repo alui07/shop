@@ -21,14 +21,22 @@ export function shouldRetryAddition(failureCount: number, error: ProblemError): 
 }
 
 function lineQuantityLimitMessage(quantityInCart: number | undefined): string {
-  if (quantityInCart === undefined || quantityInCart >= MAX_QUANTITY) return MOST_ALLOWED_TEXT;
+  if (quantityInCart === undefined || quantityInCart >= MAX_QUANTITY) {
+    return MOST_ALLOWED_TEXT;
+  }
   return `You have ${quantityInCart} of this product in your cart. You can add up to ${MAX_QUANTITY - quantityInCart} more.`;
 }
 
 export function addFailureMessage(error: ProblemError): string {
-  if (isUnconfirmed(error)) return UNCONFIRMED_TEXT;
-  if (error.status === 404) return 'This product is no longer available.';
-  if (error.problem.type === CART_FULL_TYPE) return 'Your cart is full. Remove an item first.';
+  if (isUnconfirmed(error)) {
+    return UNCONFIRMED_TEXT;
+  }
+  if (error.status === 404) {
+    return 'This product is no longer available.';
+  }
+  if (error.problem.type === CART_FULL_TYPE) {
+    return 'Your cart is full. Remove an item first.';
+  }
   if (error.problem.type === LINE_QUANTITY_LIMIT_TYPE) {
     return lineQuantityLimitMessage(error.problem.quantityInCart);
   }

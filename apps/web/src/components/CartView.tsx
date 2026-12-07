@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useRef } from 'react';
 import { cartQuery, putCartLine, removeCartLine } from '@/api/cart';
-import type { ProblemError } from '@/api/problemError';
+import { toProblemError } from '@/api/problemError';
 import type { components } from '@/api/schema';
 import { Button } from '@/components/ui/button';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
@@ -78,7 +78,9 @@ export function CartView() {
   });
 
   const gate = customerGate(error);
-  if (gate) return gate;
+  if (gate) {
+    return gate;
+  }
 
   const canCheckout =
     cart !== undefined && cart.lines.length > 0 && cart.lines.every((line) => line.available);
@@ -93,7 +95,7 @@ export function CartView() {
       {change.error && (
         <p role="alert">
           {failureMessage(
-            change.error as ProblemError,
+            toProblemError(change.error),
             'The cart could not be changed. Try again.',
           )}
         </p>
@@ -107,14 +109,17 @@ export function CartView() {
               line={line}
               busy={change.isPending}
               onQuantity={(quantity) => {
-                if (!change.isPending) change.mutate({ slug: line.productSlug, quantity });
+                if (!change.isPending) {
+                  change.mutate({ slug: line.productSlug, quantity });
+                }
               }}
               onRemove={() => {
-                if (!change.isPending)
+                if (!change.isPending) {
                   change.mutate(
                     { slug: line.productSlug, quantity: null },
                     { onSuccess: () => headingRef.current?.focus() },
                   );
+                }
               }}
             />
           ))}

@@ -1,6 +1,7 @@
 import { apiFetch, csrfTokenOf } from './support/auth';
 import { registerAndVerify } from './support/registration';
 import { expect, test } from './support/test';
+import assert from 'node:assert';
 
 // The account is registered here and used by no other spec, so exhausting its cart-write budget cannot affect them.
 // Exact counts are covered by RateLimitIT; this proves the wiring end to end, whichever of the API or Envoy limits first.
@@ -36,13 +37,12 @@ test('a flood of cart writes from one account is answered with 429, Retry-After 
       }
     }
 
-    expect(limited, `no 429 within ${maxWrites} writes`).toBeDefined();
-    const refused = limited as NonNullable<typeof limited>;
+    assert.ok(limited, `no 429 within ${maxWrites} writes`);
     expect(successes).toBeGreaterThanOrEqual(minSuccessesBeforeLimit);
-    expect(refused.contentType).toContain('application/problem+json');
-    expect(JSON.parse(refused.body)).toMatchObject({ type: rateLimitedType, status: 429 });
-    expect(refused.headers['retry-after']).toMatch(/^\d+$/);
-    const retryAfter = Number(refused.headers['retry-after']);
+    expect(limited.contentType).toContain('application/problem+json');
+    expect(JSON.parse(limited.body)).toMatchObject({ type: rateLimitedType, status: 429 });
+    expect(limited.headers['retry-after']).toMatch(/^\d+$/);
+    const retryAfter = Number(limited.headers['retry-after']);
     expect(retryAfter).toBeGreaterThanOrEqual(1);
 
     // The bucket refills greedily (one token a second), so the first click can land after a refill and succeed.
@@ -51,14 +51,18 @@ test('a flood of cart writes from one account is answered with 429, Retry-After 
     for (let attempt = 0; attempt < maxClickAttempts; attempt += 1) {
       await page.getByRole('button', { name: 'Add to cart' }).click();
       await alert.or(page.getByRole('status').filter({ hasText: 'Added to cart' })).waitFor();
-      if (await alert.isVisible()) break;
+      if (await alert.isVisible()) {
+        break;
+      }
       for (let write = 0; write < maxWrites; write += 1) {
         const response = await apiFetch(page, `/api/cart/lines/${slug}`, {
           method: 'PUT',
           csrfToken,
           json: { quantity: 1 },
         });
-        if (response.status === 429) break;
+        if (response.status === 429) {
+          break;
+        }
       }
     }
     await expect(alert).toHaveText(/^Too many attempts\. Try again in (\d+ seconds?|a moment)\.$/);

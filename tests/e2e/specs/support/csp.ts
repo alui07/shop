@@ -1,5 +1,12 @@
 import type { Page } from '@playwright/test';
 
+declare global {
+  interface Window {
+    /** Bound by page.exposeFunction below; absent until the binding is installed. */
+    reportCspViolation?: (violation: CspViolation) => void;
+  }
+}
+
 export interface CspViolation {
   directive: string;
   blockedUri: string;
@@ -14,9 +21,9 @@ export interface ConsoleError {
 }
 
 export interface BrowserDiagnostics {
-  cspViolations: CspViolation[];
-  consoleErrors: ConsoleError[];
-  pageErrors: string[];
+  cspViolations: Array<CspViolation>;
+  consoleErrors: Array<ConsoleError>;
+  pageErrors: Array<string>;
 }
 
 // Registered before navigation: the init script runs in every new document and reports each
@@ -29,10 +36,7 @@ export async function collectBrowserDiagnostics(page: Page): Promise<BrowserDiag
   });
   await page.addInitScript(() => {
     document.addEventListener('securitypolicyviolation', (event) => {
-      const report = (window as unknown as Record<string, (v: unknown) => void>)[
-        'reportCspViolation'
-      ];
-      report?.({
+      window.reportCspViolation?.({
         directive: event.effectiveDirective,
         blockedUri: event.blockedURI,
         sourceFile: event.sourceFile,
@@ -55,7 +59,12 @@ export async function collectBrowserDiagnostics(page: Page): Promise<BrowserDiag
 // Violation reports travel through an asynchronous binding, so let the page go quiet before asserting.
 export async function settle(page: Page): Promise<void> {
   await page.waitForLoadState('networkidle');
-  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 250)));
+  await page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        setTimeout(resolve, 250);
+      }),
+  );
 }
 
 // Chromium ignores COOP on plain http outside localhost; the test stack is http://gateway:8080.

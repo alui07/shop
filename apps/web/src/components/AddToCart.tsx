@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { addToCartLine, cartQuery } from '@/api/cart';
-import type { ProblemError } from '@/api/problemError';
+import { toProblemError } from '@/api/problemError';
 import { Button } from '@/components/ui/button';
 import { LabeledSelect } from './LabeledSelect';
 import {
@@ -34,7 +34,7 @@ export function AddToCart({ slug }: { slug: string }) {
 
   const add = useMutation({
     mutationFn: ({ key, quantity: amount }: Addition) => addToCartLine(slug, amount, key),
-    retry: (failureCount, error) => shouldRetryAddition(failureCount, error as ProblemError),
+    retry: (failureCount, error) => shouldRetryAddition(failureCount, toProblemError(error)),
     retryDelay: ADD_RETRY_DELAY_MS,
     onSuccess: (updated) => {
       addFilledLine.current =
@@ -77,7 +77,7 @@ export function AddToCart({ slug }: { slug: string }) {
       )}
       {add.isSuccess && <p role="status">Added to cart</p>}
       {add.error && !lineFilled && (
-        <p role="alert">{addFailureMessage(add.error as ProblemError)}</p>
+        <p role="alert">{addFailureMessage(toProblemError(add.error))}</p>
       )}
     </div>
   );

@@ -4,7 +4,7 @@ import { formatPrice } from '@/lib/price';
 
 type AdminProduct = components['schemas']['AdminProduct'];
 
-export function AdminProductTable({ products }: { products: readonly AdminProduct[] }) {
+export function AdminProductTable({ products }: { products: ReadonlyArray<AdminProduct> }) {
   return (
     <table className="w-full text-left text-sm">
       <caption className="sr-only">Products, including inactive ones</caption>

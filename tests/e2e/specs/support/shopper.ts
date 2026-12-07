@@ -1,15 +1,15 @@
 import type { Page } from '@playwright/test';
-import { apiFetch, csrfTokenOf, type Role } from './auth';
+import { apiFetch, csrfTokenOf } from './auth';
+import type { Role } from './auth';
 import { expect } from './test';
+import { parseBody, z } from './json';
 
-interface CartBody {
-  lines: { productSlug: string }[];
-}
+const cartBodySchema = z.object({ lines: z.array(z.object({ productSlug: z.string() })) });
 
-interface OrderPageBody {
-  items: { id: string; status: string }[];
-  totalPages: number;
-}
+const orderPageBodySchema = z.object({
+  items: z.array(z.object({ id: z.string(), status: z.string() })),
+  totalPages: z.number(),
+});
 
 // Leaves the signed-in shopper with an empty cart and no order awaiting payment, so specs that
 // buy never see stock or the pending-order cap held by an earlier run. The page must be signed in.
@@ -18,7 +18,7 @@ export async function resetShopper(page: Page, role: Role): Promise<void> {
 
   const cart = await apiFetch(page, '/api/cart');
   expect(cart.status, `${role} cart`).toBe(200);
-  for (const line of (JSON.parse(cart.body) as CartBody).lines) {
+  for (const line of parseBody(cartBodySchema, cart.body).lines) {
     const removed = await apiFetch(page, `/api/cart/lines/${line.productSlug}`, {
       method: 'DELETE',
       csrfToken,
@@ -36,13 +36,15 @@ export async function resetShopper(page: Page, role: Role): Promise<void> {
   }
 }
 
-async function pendingOrderIds(page: Page): Promise<string[]> {
-  const ids: string[] = [];
+async function pendingOrderIds(page: Page): Promise<Array<string>> {
+  const ids: Array<string> = [];
   for (let pageNumber = 0; ; pageNumber += 1) {
     const response = await apiFetch(page, `/api/orders?size=50&page=${pageNumber}`);
     expect(response.status).toBe(200);
-    const body = JSON.parse(response.body) as OrderPageBody;
+    const body = parseBody(orderPageBodySchema, response.body);
     ids.push(...body.items.filter((o) => o.status === 'PENDING_PAYMENT').map((o) => o.id));
-    if (pageNumber + 1 >= body.totalPages) return ids;
+    if (pageNumber + 1 >= body.totalPages) {
+      return ids;
+    }
   }
 }

@@ -10,6 +10,7 @@ import {
 } from '@/test/fixtures';
 import { jsonResponse, problemResponse, stubFetch } from '@/test/fetchStub';
 import { renderApp } from '@/test/renderApp';
+import { present } from '@/lib/present';
 
 const assign = vi.fn();
 
@@ -37,7 +38,7 @@ function stubShop(me: Response | (() => Response), extra: Parameters<typeof stub
 describe('header', () => {
   it('shows nothing about the session until it is known', async () => {
     stubFetch({
-      '/api/me': () => new Promise<Response>(() => undefined),
+      '/api/me': () => new Promise<Response>(() => {}),
       '/api/categories': () => jsonResponse(categories),
       '/api/products': () => jsonResponse(productPage([oakChair])),
     });
@@ -114,7 +115,7 @@ describe('header', () => {
 describe('sign out', () => {
   it('posts to /logout with the CSRF token and leaves for the identity provider', async () => {
     vi.spyOn(document, 'cookie', 'get').mockReturnValue('__Host-XSRF-TOKEN=tok');
-    vi.stubGlobal('location', { ...window.location, assign });
+    vi.stubGlobal('location', Object.assign(new URL(window.location.href), { assign }));
     stubShop(jsonResponse(adminMe));
     renderApp('/');
     const button = await screen.findByRole('button', { name: 'Sign out' });
@@ -126,9 +127,9 @@ describe('sign out', () => {
     fireEvent.click(button);
 
     await waitFor(() => expect(assign).toHaveBeenCalledWith('http://idp.test/logout'));
-    const [url, init] = vi.mocked(fetch).mock.calls[0] as unknown as [string, RequestInit];
+    const [url, init] = present(vi.mocked(fetch).mock.calls[0], 'the sign-out request');
     expect(url).toBe('/logout');
-    expect(init.headers).toMatchObject({ 'X-XSRF-TOKEN': 'tok' });
+    expect(init?.headers).toMatchObject({ 'X-XSRF-TOKEN': 'tok' });
   });
 
   it('reports a failure, refreshes the session and can be retried', async () => {

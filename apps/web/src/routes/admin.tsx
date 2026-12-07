@@ -18,8 +18,12 @@ export const Route = createFileRoute('/admin')({
 /** The API enforces access on every admin call; this only decides which screen to show. */
 function AdminLayout() {
   const { data: me } = useSuspenseQuery(meQuery);
-  if (!me.authenticated) return <SignInPrompt />;
-  if (!me.roles.includes('admin')) return <NoAccessPanel />;
+  if (!me.authenticated) {
+    return <SignInPrompt />;
+  }
+  if (!me.roles.includes('admin')) {
+    return <NoAccessPanel />;
+  }
   return (
     <div className="space-y-6">
       <nav aria-label="Admin" className="flex gap-4 text-sm">

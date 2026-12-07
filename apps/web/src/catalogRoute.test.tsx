@@ -1,14 +1,12 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { categories, oakChair, pineChair, productPage, productSummary } from '@/test/fixtures';
-import {
-  jsonResponse,
-  problemResponse,
-  stubFetch,
-  urlsRequested,
-  type Responder,
-} from '@/test/fetchStub';
+import { jsonResponse, problemResponse, stubFetch, urlsRequested } from '@/test/fetchStub';
+import type { Responder } from '@/test/fetchStub';
 import { renderApp } from '@/test/renderApp';
+import { present } from '@/lib/present';
+
+const noop = () => {};
 
 afterEach(() => {
   cleanup();
@@ -23,7 +21,7 @@ function stubCatalog(products: Responder = () => jsonResponse(productPage([oakCh
   });
 }
 
-function productQueries(fetchMock: ReturnType<typeof stubCatalog>): string[] {
+function productQueries(fetchMock: ReturnType<typeof stubCatalog>): Array<string> {
   return urlsRequested(fetchMock, '/api/products').map((url) => url.search);
 }
 
@@ -36,7 +34,7 @@ describe('catalog route', () => {
 
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Products');
     expect(cards).toHaveLength(2);
-    const first = within(cards[0] as HTMLElement);
+    const first = within(present(cards[0], 'a product card'));
     expect(first.getByRole('link', { name: 'Oak chair' }).getAttribute('href')).toBe(
       '/products/oak-chair',
     );
@@ -74,9 +72,9 @@ describe('catalog route', () => {
     await screen.findAllByRole('article');
 
     expect(productQueries(fetchMock)).toEqual(['?q=chair&category=chairs&sort=price_asc&page=2']);
-    expect((screen.getByRole('searchbox') as HTMLInputElement).value).toBe('chair');
-    expect((screen.getByLabelText('Category') as HTMLSelectElement).value).toBe('chairs');
-    expect((screen.getByLabelText('Sort by') as HTMLSelectElement).value).toBe('price_asc');
+    expect(screen.getByRole<HTMLInputElement>('searchbox').value).toBe('chair');
+    expect(screen.getByLabelText<HTMLSelectElement>('Category').value).toBe('chairs');
+    expect(screen.getByLabelText<HTMLSelectElement>('Sort by').value).toBe('price_asc');
   });
 
   it('falls back to defaults for invalid params', async () => {
@@ -85,7 +83,7 @@ describe('catalog route', () => {
     await screen.findAllByRole('article');
 
     expect(productQueries(fetchMock)).toEqual(['']);
-    expect((screen.getByLabelText('Sort by') as HTMLSelectElement).value).toBe('name');
+    expect(screen.getByLabelText<HTMLSelectElement>('Sort by').value).toBe('name');
   });
 
   it('shows relevance as the sort the API applies to a search without a chosen sort', async () => {
@@ -93,7 +91,7 @@ describe('catalog route', () => {
     renderApp('/?q=oak');
     await screen.findAllByRole('article');
 
-    expect((screen.getByLabelText('Sort by') as HTMLSelectElement).value).toBe('relevance');
+    expect(screen.getByLabelText<HTMLSelectElement>('Sort by').value).toBe('relevance');
   });
 
   it('searches on submit, keeps other filters, resets the page and strips defaults', async () => {
@@ -115,7 +113,9 @@ describe('catalog route', () => {
     await screen.findAllByRole('article');
 
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'lamp' } });
-    await new Promise((resolve) => setTimeout(resolve, 400));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 400);
+    });
 
     expect(productQueries(fetchMock)).toHaveLength(1);
   });
@@ -166,7 +166,7 @@ describe('catalog route', () => {
     router.history.back();
 
     await waitFor(() =>
-      expect((screen.getByRole('searchbox') as HTMLInputElement).value).toBe('chair'),
+      expect(screen.getByRole<HTMLInputElement>('searchbox').value).toBe('chair'),
     );
   });
 
@@ -208,7 +208,7 @@ describe('catalog states', () => {
   });
 
   it('shows a loading message while products are pending', async () => {
-    let release: () => void = () => undefined;
+    let release: () => void = noop;
     stubCatalog(
       () =>
         new Promise((resolve) => {
@@ -243,19 +243,19 @@ describe('catalog states', () => {
   });
 });
 
-describe('pagination', () => {
-  const manyPages = () =>
-    stubCatalog((url) => {
-      const page = Number(url.searchParams.get('page') ?? 0) + 1;
-      return jsonResponse(
-        productPage([productSummary(`p${page}`, `Product ${page}`)], {
-          page: page - 1,
-          totalPages: 8,
-          totalItems: 96,
-        }),
-      );
-    });
+const manyPages = () =>
+  stubCatalog((url) => {
+    const page = Number(url.searchParams.get('page') ?? 0) + 1;
+    return jsonResponse(
+      productPage([productSummary(`p${page}`, `Product ${page}`)], {
+        page: page - 1,
+        totalPages: 8,
+        totalItems: 96,
+      }),
+    );
+  });
 
+describe('pagination', () => {
   it('marks the current page and offers Previous and Next', async () => {
     manyPages();
     renderApp('/?page=4');

@@ -9,14 +9,12 @@ import {
   oakChair,
   productPage,
 } from '@/test/fixtures';
-import {
-  jsonResponse,
-  problemResponse,
-  stubFetch,
-  urlsRequested,
-  type Responder,
-} from '@/test/fetchStub';
+import { jsonResponse, problemResponse, stubFetch, urlsRequested } from '@/test/fetchStub';
+import type { Responder } from '@/test/fetchStub';
 import { renderApp } from '@/test/renderApp';
+import { present } from '@/lib/present';
+
+const noop = () => {};
 
 afterEach(() => {
   cleanup();
@@ -45,7 +43,7 @@ describe('cart view', () => {
 
     expect((await screen.findByRole('heading', { level: 1 })).textContent).toBe('Cart');
     expect(await screen.findByText('Oak chair')).toBeTruthy();
-    expect((screen.getByLabelText('Quantity of Oak chair') as HTMLSelectElement).value).toBe('2');
+    expect(screen.getByLabelText<HTMLSelectElement>('Quantity of Oak chair').value).toBe('2');
     expect(screen.getByText('€100.00')).toBeTruthy();
     expect(screen.getByText('Total €150.00')).toBeTruthy();
     expect(document.title).toBe('Cart | Shop');
@@ -96,14 +94,16 @@ describe('cart view', () => {
     });
 
     await waitFor(() =>
-      expect((screen.getByLabelText('Quantity of Oak chair') as HTMLSelectElement).value).toBe('4'),
+      expect(screen.getByLabelText<HTMLSelectElement>('Quantity of Oak chair').value).toBe('4'),
     );
     expect(screen.queryByText('Pine chair')).toBeNull();
   });
 
   it('keeps the line controls focusable but inert while a change is pending', async () => {
-    let finish: () => void = () => {};
-    const gate = new Promise<void>((resolve) => (finish = resolve));
+    let finish: () => void = noop;
+    const gate = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
     const put = vi.fn(async () => {
       await gate;
       return jsonResponse(cartOf([cartLine('oak-chair', 'Oak chair', 4)]));
@@ -111,7 +111,7 @@ describe('cart view', () => {
     stubShop(customerMe, () => jsonResponse(twoLines), { '/api/cart/lines/oak-chair': put });
     renderApp('/cart');
 
-    const select = (await screen.findByLabelText('Quantity of Oak chair')) as HTMLSelectElement;
+    const select = await screen.findByLabelText<HTMLSelectElement>('Quantity of Oak chair');
     select.focus();
     fireEvent.change(select, { target: { value: '4' } });
 
@@ -120,11 +120,13 @@ describe('cart view', () => {
       'true',
     );
     const removeButtons = screen.getAllByRole('button', { name: 'Remove' });
-    for (const button of removeButtons) expect(button.getAttribute('aria-disabled')).toBe('true');
+    for (const button of removeButtons) {
+      expect(button.getAttribute('aria-disabled')).toBe('true');
+    }
     expect(document.activeElement).toBe(select);
 
     fireEvent.change(select, { target: { value: '5' } });
-    fireEvent.click(removeButtons[0] as HTMLElement);
+    fireEvent.click(present(removeButtons[0], 'a cart element'));
     expect(put).toHaveBeenCalledTimes(1);
 
     finish();
@@ -140,7 +142,10 @@ describe('cart view', () => {
     });
     renderApp('/cart');
 
-    const row = (await screen.findByText('Pine chair')).closest('li') as HTMLElement;
+    const row = present(
+      (await screen.findByText('Pine chair')).closest('li'),
+      'the Pine chair line',
+    );
     const remove = within(row).getByRole('button', { name: 'Remove' });
     remove.focus();
     fireEvent.click(remove);
@@ -158,7 +163,10 @@ describe('cart view', () => {
     });
     renderApp('/cart');
 
-    const row = (await screen.findByText('Pine chair')).closest('li') as HTMLElement;
+    const row = present(
+      (await screen.findByText('Pine chair')).closest('li'),
+      'the Pine chair line',
+    );
     fireEvent.click(within(row).getByRole('button', { name: 'Remove' }));
 
     await waitFor(() => expect(screen.queryByText('Pine chair')).toBeNull());
@@ -170,7 +178,10 @@ describe('cart view', () => {
     });
     renderApp('/cart');
 
-    const row = (await screen.findByText('Pine chair')).closest('li') as HTMLElement;
+    const row = present(
+      (await screen.findByText('Pine chair')).closest('li'),
+      'the Pine chair line',
+    );
     fireEvent.click(within(row).getByRole('button', { name: 'Remove' }));
 
     expect((await screen.findByRole('alert')).textContent).toBe('Busy');
@@ -199,7 +210,7 @@ describe('cart view', () => {
   });
 
   it('shows a loading message', async () => {
-    stubShop(customerMe, () => new Promise<Response>(() => undefined));
+    stubShop(customerMe, () => new Promise<Response>(() => {}));
     renderApp('/cart');
 
     expect(await screen.findByText('Loading cart')).toBeTruthy();

@@ -8,7 +8,9 @@ function storageKey(cartVersion: number): string {
 export function idempotencyKeyFor(cartVersion: number): string {
   try {
     const stored = sessionStorage.getItem(storageKey(cartVersion));
-    if (stored !== null) return stored;
+    if (stored !== null) {
+      return stored;
+    }
     const created = crypto.randomUUID();
     sessionStorage.setItem(storageKey(cartVersion), created);
     return created;

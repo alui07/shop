@@ -14,5 +14,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["specs", "playwright.config.ts"]
+  "include": ["specs", "playwright.config.ts", "oxlint.config.ts"]
 }

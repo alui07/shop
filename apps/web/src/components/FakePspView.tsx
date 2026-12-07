@@ -22,7 +22,7 @@ const EXPIRED_MESSAGE = 'This payment has expired';
 const ALREADY_COMPLETED_MESSAGE = 'This payment is already completed.';
 const COMPLETE_FAILED_MESSAGE = 'The payment could not be completed. Try again.';
 
-function isPaymentStateConflict(error: Error): boolean {
+function isPaymentStateConflict(error: unknown): boolean {
   return (
     error instanceof ProblemError &&
     error.status === 409 &&
@@ -31,7 +31,9 @@ function isPaymentStateConflict(error: Error): boolean {
 }
 
 function completeFailedText(error: Error): string {
-  if (!(error instanceof ProblemError)) return COMPLETE_FAILED_MESSAGE;
+  if (!(error instanceof ProblemError)) {
+    return COMPLETE_FAILED_MESSAGE;
+  }
   return failureMessage(error, COMPLETE_FAILED_MESSAGE);
 }
 
@@ -48,7 +50,7 @@ export function FakePspView({ token }: { token: string }) {
         completed = await completeFakePayment(token, outcome);
       } catch (error) {
         // A 409 means expired or already completed; the refreshed payment tells which.
-        if (isPaymentStateConflict(error as Error)) {
+        if (isPaymentStateConflict(error)) {
           await queryClient
             .fetchQuery({ ...fakePspPaymentQuery(token), staleTime: 0 })
             .catch(() => undefined);
@@ -56,7 +58,9 @@ export function FakePspView({ token }: { token: string }) {
         throw error;
       }
       const orderId = orderIdFrom(completed.returnUrl);
-      if (orderId === null) throw new Error('Unexpected return address');
+      if (orderId === null) {
+        throw new Error('Unexpected return address');
+      }
       return { orderId, outcome };
     },
     onSuccess: ({ orderId: id, outcome }) => {
@@ -76,13 +80,17 @@ export function FakePspView({ token }: { token: string }) {
   );
 
   const gate = customerGate(error);
-  if (gate) return gate;
+  if (gate) {
+    return gate;
+  }
   if (error instanceof ApiError && error.status === 404) {
     return <NotFoundPanel title="Payment not found" message="This payment does not exist." />;
   }
 
   const choose = (outcome: Outcome) => () => {
-    if (!complete.isPending) complete.mutate(outcome);
+    if (!complete.isPending) {
+      complete.mutate(outcome);
+    }
   };
 
   return (
@@ -172,7 +180,9 @@ function PendingPayment({ payment, error, busy, onChoose, focusWhenShown }: Pend
 
 function OrderLink({ returnUrl }: { returnUrl: string }) {
   const orderId = orderIdFrom(returnUrl);
-  if (orderId === null) return null;
+  if (orderId === null) {
+    return null;
+  }
   return (
     <Link to="/orders/$id" params={{ id: orderId }} className="underline">
       Back to order

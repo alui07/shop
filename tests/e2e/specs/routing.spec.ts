@@ -1,10 +1,10 @@
 import { createServer, request as httpRequest } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { expect, frontDoorOrigin, issuer, test } from './support/test';
+import assert from 'node:assert';
 
 interface RawResponse {
   status: number;
-  setCookies: string[];
+  setCookies: Array<string>;
   contentType: string;
   body: string;
 }
@@ -20,7 +20,7 @@ function rawPost(
     const outgoing = httpRequest(
       { hostname, port: Number(port), path, method: 'POST', headers },
       (incoming) => {
-        const chunks: Buffer[] = [];
+        const chunks: Array<Buffer> = [];
         incoming.on('data', (chunk: Buffer) => chunks.push(chunk));
         incoming.on('end', () =>
           resolve({
@@ -61,15 +61,24 @@ const gatewayNotFoundPaths = [
 const runsAgainstKindGateway = (process.env.E2E_UPSTREAM ?? '').startsWith('shop-control-plane:');
 
 test('the raw-path helper sends every mint path variant byte for byte', async () => {
-  const received: string[] = [];
+  const received: Array<string> = [];
   const server = createServer((incoming, outgoing) => {
     received.push(incoming.url ?? '');
     outgoing.end();
   });
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  await new Promise<void>((resolve) => {
+    server.listen(0, '127.0.0.1', resolve);
+  });
   try {
-    const { port } = server.address() as AddressInfo;
-    for (const path of mintPathVariants) await rawPost(`127.0.0.1:${port}`, path, {});
+    const address = server.address();
+    assert.ok(
+      address !== null && typeof address === 'object',
+      'the probe server has no TCP address',
+    );
+    const { port } = address;
+    for (const path of mintPathVariants) {
+      await rawPost(`127.0.0.1:${port}`, path, {});
+    }
   } finally {
     server.close();
   }

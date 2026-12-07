@@ -69,7 +69,9 @@ function exhaust(name, send, { limit, problemBody, passFirst = mustPassFirst }) 
     statuses.push(response.status);
     if (response.status === 429) {
       limited.push(response);
-      if (i >= passFirst && response.request.method !== 'HEAD') break;
+      if (i >= passFirst && response.request.method !== 'HEAD') {
+        break;
+      }
     }
     sleep(paceSeconds);
   }

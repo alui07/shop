@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { jsonResponse } from '@/test/fetchStub';
 import { signOut } from './signOut';
+import { present } from '@/lib/present';
 
 const assign = vi.fn();
 
@@ -11,24 +12,24 @@ afterEach(() => {
 });
 
 function stubLocation() {
-  vi.stubGlobal('location', { ...window.location, assign });
+  vi.stubGlobal('location', Object.assign(new URL(window.location.href), { assign }));
 }
 
 describe('signOut', () => {
   it('posts to /logout with the CSRF header, then follows the redirect URL', async () => {
     vi.spyOn(document, 'cookie', 'get').mockReturnValue('__Host-XSRF-TOKEN=tok');
     stubLocation();
-    const fetchMock = vi.fn(async () =>
+    const fetchMock = vi.fn<typeof fetch>(async () =>
       jsonResponse({ redirectUrl: 'http://idp.test/logout?x=1' }),
     );
     vi.stubGlobal('fetch', fetchMock);
 
     expect(await signOut()).toBe(true);
 
-    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    const [url, init] = present(fetchMock.mock.calls[0], 'the sign-out request');
     expect(url).toBe('/logout');
-    expect(init.method).toBe('POST');
-    expect(init.headers).toMatchObject({ 'X-XSRF-TOKEN': 'tok' });
+    expect(init?.method).toBe('POST');
+    expect(init?.headers).toMatchObject({ 'X-XSRF-TOKEN': 'tok' });
     expect(assign).toHaveBeenCalledWith('http://idp.test/logout?x=1');
   });
 
@@ -41,6 +42,7 @@ describe('signOut', () => {
   });
 
   it.each([
+    ['not an object', null],
     ['missing', {}],
     ['not a string', { redirectUrl: 5 }],
     ['not a URL', { redirectUrl: 'nope' }],
