@@ -29,9 +29,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const product: Record<string, Responder> = {
+const product = {
   '/api/products/oak-chair': () => jsonResponse(oakChairDetail),
-};
+} satisfies Record<string, Responder>;
 
 function cartWith(quantity: number, version = 3) {
   return cartOf(quantity > 0 ? [cartLine('oak-chair', 'Oak chair', quantity)] : [], version);

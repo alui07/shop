@@ -87,12 +87,12 @@ export async function apiFetch(
 ): Promise<BrowserResponse> {
   return page.evaluate(
     async ({ path: target, method, csrfToken, json, extraHeaders }) => {
-      const headers: Record<string, string> = { ...extraHeaders };
+      const headers = new Headers(extraHeaders);
       if (csrfToken) {
-        headers['X-XSRF-TOKEN'] = csrfToken;
+        headers.set('X-XSRF-TOKEN', csrfToken);
       }
       if (json !== undefined) {
-        headers['Content-Type'] = 'application/json';
+        headers.set('Content-Type', 'application/json');
       }
       const response = await fetch(target, {
         method,

@@ -14,7 +14,6 @@ export default defineConfig({
   // Temporary: newly failing preset rules, evaluated one per commit.
   rules: {
     'import/no-namespace': 'off',
-    'quality/no-known-value-widening': 'off',
     'quality/no-object-parameters': 'off',
     'quality/no-unknown-returns': 'off',
     'typescript/no-misused-spread': 'off',

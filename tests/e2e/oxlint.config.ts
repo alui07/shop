@@ -8,7 +8,6 @@ export default defineConfig({
   // Temporary: newly failing preset rules, evaluated one per commit.
   rules: {
     'no-console': 'off',
-    'quality/no-known-value-widening': 'off',
     'react/rules-of-hooks': 'off',
     'unicorn/prefer-string-replace-all': 'off',
   },
