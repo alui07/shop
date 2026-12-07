@@ -477,3 +477,15 @@ Started 2026-11-28. `ci` job checkout gets `fetch-depth: 0` so `publish-dry-run`
 | Review | round 1 APPROVED (`build/fix-ci-history/review-r1.md`): root cause confirmed from the job log (`--depth=1` on `pull/16/merge`); fix covers PR and `main` runs; nothing else in `ci` or `cluster-e2e` needs history; no security or cost concern; no doc claims a shallow checkout; A29 `migration-lint` (6b) needs `fetch-depth: 0` anyway. Nits: comment wording (applied: "the commit being built"), commit only the fix files on the fix branch, stacked PRs with an old base would fail the dry run (unlikely under the `other-branches` ruleset) |
 | Owner commits, PR, merge; then PR #16 is re-bumped by the `main` run (bootstrap overlay on `main` means publish runs) | pending |
 
+
+## Chore: ESLint to Oxlint (branch `chore-oxlint`, separate from slice 6b)
+
+Owner request 2026-12-07 via the `migrate-oxlint-config` skill: `apps/web` and `tests/e2e` move from ESLint to `@cloudflare/oxlint-config` 0.2.0 (standalone `oxlint` 1.95.0, `tsrs` 7.1.0-beta.tsrs6; all past the 7-day gate). One baseline commit, then one commit per rule; the owner commits at each pause. `tsc --noEmit` stays the type check. Logs in `build/oxlint/`.
+
+| Step | State |
+|---|---|
+| Baseline (ESLint configs carried over: ignores, restricted imports, k6 `__ENV` global; newly failing rules off; `eslint-plugin-react-hooks` dropped for Oxlint's native `react/*` rules; e2e TypeScript 6 alias dropped) | done 2026-12-07; web 18 rules off plus a scoped `typescript/only-throw-error` off, e2e 12 rules off |
+| `make ci` on the baseline | 2026-12-07: lint, test (API 703, web 488 at 100%), build and compose e2e (105 passed, 1 skipped) green; `scan-web` fails on nginx CVE-2026-118899 and CVE-2026-123634 (base `nginx-unprivileged:1.30.6`, fixed in 1.30.7-r0), also after a `--no-cache` rebuild, so not from this change. Logs `build/oxlint/02-ci-baseline.log`, `03-scan-e2e.log`, `04-e2e.log`. Cluster run skipped: no runtime code changed |
+| Owner commits the baseline | pending |
+| Per-rule commits | pending |
+| PR with summary of rules left off | pending |

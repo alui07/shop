@@ -170,7 +170,7 @@ Run `make help` for the list. `make ci` is exactly what the PR workflow runs: `l
 |---|---|
 | `dev`, `down`, `logs` | Local stack; `make dev OBS=1` adds Grafana and OTLP export |
 | `api-stop`, `api-start` | Stop and start the API in the local stack, to see the unavailable state |
-| `lint` | Spotless, ESLint, `tsc`, Prettier (API, web and `tests/e2e`), `k8s-lint`, checks that the generated API client and route tree are up to date, Playwright version lock, hadolint, actionlint, zizmor, `compose config` |
+| `lint` | Spotless, Oxlint (`@cloudflare/oxlint-config`), `tsc`, Prettier (API, web and `tests/e2e`), `k8s-lint`, checks that the generated API client and route tree are up to date, Playwright version lock, hadolint, actionlint, zizmor, `compose config` |
 | `test` | `mvn verify` (unit and Testcontainers tests) and `vitest run --coverage`; both fail below 100% coverage |
 | `build` | Images `shop/api:dev`, `shop/web:dev` and `shop/keycloak:dev` |
 | `e2e` | Playwright tests in Chromium against the built images behind a test-only gateway; reports in `build/reports/e2e`. Pass Playwright arguments with `E2E_ARGS`, e.g. `make e2e E2E_ARGS=specs/catalog.spec.ts` |
@@ -255,7 +255,7 @@ Some things cannot be automated: first-time Docker group setup, checking the fir
 - Kubernetes (kind): on a cgroup v1 Docker Desktop (this laptop's) the cluster sets `failCgroupV1: false` for kubelet 1.36, which is a stopgap; CI is cgroup v2. The HPA owns the API's `replicas`, so returning to a pre-5a branch needs `make cluster-down cluster-up deploy`. `make cluster-up` reapplies a Helm release only when its chart version or values change. No TLS or HSTS on localhost; one node and one Postgres instance, with data lost on `make cluster-down`; `make deploy` uses local `:dev` images (registry and digests come in slice 6); after a Docker Desktop restart the cluster may not recover, so run `make cluster-down cluster-up deploy`; port 8088 must be free; `make cluster-e2e` reaches the cluster through the node hostname with a browser host mapping, not through your host's localhost.
 - GitHub code scanning (SARIF upload and the CodeQL workflow) needs a public repository or GitHub Advanced Security. The workflows check `github.event.repository.visibility == 'public'`: SARIF uploads and CodeQL are skipped on private repositories, and SARIF uploads are also skipped on fork pull requests.
 - CodeQL may warn about TypeScript 7 support.
-- Two TypeScript versions are installed in `apps/web` and in `tests/e2e`. `typescript-eslint` needs the TypeScript 6 JS API, so the `typescript` package is aliased to `@typescript/typescript6`; `tsc` (type check and build) comes from the `typescript7` alias, which is TypeScript 7. Drop the alias once `typescript-eslint` supports TypeScript 7.
+- Two TypeScript versions are installed in `apps/web`. `openapi-typescript` needs the TypeScript JS API, so the `typescript` package is aliased to `@typescript/typescript6`; `tsc` (type check and build) comes from the `typescript7` alias, which is TypeScript 7. `tests/e2e` has only TypeScript 7. Oxlint's type-aware rules use `tsrs`, and `tsc` stays the type check.
 - The web and API runtime images run `apk upgrade` because their pinned base images (nginx, Temurin JRE) lagged Alpine security fixes. Remove each when Renovate brings a base image that passes the scan without it.
 - Catalog search matches whole words only: no prefixes and no typo tolerance (`docs/adr/0003-catalog-data-and-api.md`).
 - Products have no images yet; the web app shows a placeholder.

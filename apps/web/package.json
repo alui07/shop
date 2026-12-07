@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "lint": "eslint .",
+    "lint": "oxlint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --coverage",
     "format": "prettier --write .",
@@ -30,7 +30,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@eslint/js": "10.0.1",
+    "@cloudflare/oxlint-config": "0.2.0",
     "@tailwindcss/vite": "4.3.5",
     "@tanstack/router-cli": "1.168.0",
     "@tanstack/router-plugin": "1.169.0",
@@ -41,14 +41,12 @@
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.2.1",
     "@vitest/coverage-v8": "5.1.0",
-    "eslint": "10.14.0",
-    "eslint-plugin-react-hooks": "7.1.1",
-    "globals": "17.14.0",
     "jsdom": "31.0.0",
     "openapi-typescript": "7.13.0",
+    "oxlint": "1.95.0",
     "prettier": "3.9.10",
+    "tsrs": "7.1.0-beta.tsrs6",
     "typescript": "npm:@typescript/typescript6@6.0.2",
-    "typescript-eslint": "8.72.1",
     "typescript7": "npm:typescript@7.0.2",
     "vite": "8.3.6",
     "vitest": "5.1.0"

@@ -4,21 +4,19 @@
   "type": "module",
   "scripts": {
     "test": "playwright test",
-    "lint": "eslint .",
+    "lint": "oxlint .",
     "typecheck": "tsc --noEmit",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.0",
-    "@eslint/js": "10.0.1",
+    "@cloudflare/oxlint-config": "0.2.0",
     "@playwright/test": "1.65.0",
     "@types/node": "26.6.6",
-    "eslint": "10.14.0",
-    "globals": "17.14.0",
+    "oxlint": "1.95.0",
     "prettier": "3.9.10",
-    "typescript": "npm:@typescript/typescript6@6.0.2",
-    "typescript-eslint": "8.72.1",
+    "tsrs": "7.1.0-beta.tsrs6",
     "typescript7": "npm:typescript@7.0.2"
   }
 }
