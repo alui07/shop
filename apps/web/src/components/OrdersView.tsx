@@ -14,7 +14,9 @@ export function OrdersView({ page }: { page: number | undefined }) {
   const { data, error, isPending } = useQuery(ordersQuery(page));
 
   const gate = customerGate(error);
-  if (gate) return gate;
+  if (gate) {
+    return gate;
+  }
 
   return (
     <div className="space-y-6">

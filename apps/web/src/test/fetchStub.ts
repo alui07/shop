@@ -21,7 +21,9 @@ export function stubFetch(responders: Record<string, Responder>) {
   const fetchMock = vi.fn(async (request: Request) => {
     const url = new URL(request.url);
     const responder = responders[url.pathname];
-    if (!responder) throw new TypeError(`Unexpected request to ${url.pathname}`);
+    if (!responder) {
+      throw new TypeError(`Unexpected request to ${url.pathname}`);
+    }
     return responder(url, request);
   });
   vi.stubGlobal('fetch', fetchMock);

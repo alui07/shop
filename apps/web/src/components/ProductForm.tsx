@@ -33,8 +33,12 @@ export type ProductFormProps =
 
 export function ProductForm(props: ProductFormProps) {
   const categories = useQuery(categoriesQuery);
-  if (categories.isPending) return <LoadingMessage text="Loading categories" />;
-  if (categories.isError) return <p role="alert">The categories could not be loaded.</p>;
+  if (categories.isPending) {
+    return <LoadingMessage text="Loading categories" />;
+  }
+  if (categories.isError) {
+    return <p role="alert">The categories could not be loaded.</p>;
+  }
   return <ProductFields {...props} categories={categories.data} />;
 }
 
@@ -75,8 +79,11 @@ function ProductFields({
       const product = saved.current as AdminProduct;
       refreshAfterSave(queryClient, product);
       formApi.reset(toProductFormValues(product), { keepDefaultValues: true });
-      if (props.mode === 'create') props.onCreated(product);
-      else setSavedVisible(true);
+      if (props.mode === 'create') {
+        props.onCreated(product);
+      } else {
+        setSavedVisible(true);
+      }
     },
   });
 

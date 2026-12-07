@@ -10,7 +10,9 @@ export function useHasPassed(iso: string): boolean {
   useEffect(() => {
     const remaining = target - Date.now();
     // A longer delay would overflow the timer and fire at once.
-    if (remaining <= 0 || remaining > MAX_TIMER_DELAY_MS) return undefined;
+    if (remaining <= 0 || remaining > MAX_TIMER_DELAY_MS) {
+      return undefined;
+    }
     const timer = setTimeout(() => setPassed(true), remaining);
     return () => clearTimeout(timer);
   }, [target]);

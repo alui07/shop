@@ -22,7 +22,9 @@ export function failureMessage(error: ProblemError, fallback: string): string {
   if (error.problem.type === IN_PROGRESS_TYPE) {
     return 'Your order is still being processed. Try again in a moment.';
   }
-  if (error.status === 429) return tooManyAttemptsMessage(error.retryAfterSeconds);
+  if (error.status === 429) {
+    return tooManyAttemptsMessage(error.retryAfterSeconds);
+  }
   const serverText = error.status === 503 ? error.problem.detail : undefined;
   return serverText ?? STATUS_MESSAGES[error.status] ?? fallback;
 }

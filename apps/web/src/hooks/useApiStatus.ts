@@ -16,7 +16,9 @@ export function useApiStatus(retryIntervalMs: number): StatusState {
         const status = await fetchStatus(controller.signal);
         setState({ kind: 'ok', status });
       } catch {
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted) {
+          return;
+        }
         setState({ kind: 'unavailable' });
         retryTimer = setTimeout(() => void load(), retryIntervalMs);
       }

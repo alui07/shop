@@ -31,7 +31,9 @@ function isPaymentStateConflict(error: Error): boolean {
 }
 
 function completeFailedText(error: Error): string {
-  if (!(error instanceof ProblemError)) return COMPLETE_FAILED_MESSAGE;
+  if (!(error instanceof ProblemError)) {
+    return COMPLETE_FAILED_MESSAGE;
+  }
   return failureMessage(error, COMPLETE_FAILED_MESSAGE);
 }
 
@@ -56,7 +58,9 @@ export function FakePspView({ token }: { token: string }) {
         throw error;
       }
       const orderId = orderIdFrom(completed.returnUrl);
-      if (orderId === null) throw new Error('Unexpected return address');
+      if (orderId === null) {
+        throw new Error('Unexpected return address');
+      }
       return { orderId, outcome };
     },
     onSuccess: ({ orderId: id, outcome }) => {
@@ -76,13 +80,17 @@ export function FakePspView({ token }: { token: string }) {
   );
 
   const gate = customerGate(error);
-  if (gate) return gate;
+  if (gate) {
+    return gate;
+  }
   if (error instanceof ApiError && error.status === 404) {
     return <NotFoundPanel title="Payment not found" message="This payment does not exist." />;
   }
 
   const choose = (outcome: Outcome) => () => {
-    if (!complete.isPending) complete.mutate(outcome);
+    if (!complete.isPending) {
+      complete.mutate(outcome);
+    }
   };
 
   return (
@@ -172,7 +180,9 @@ function PendingPayment({ payment, error, busy, onChoose, focusWhenShown }: Pend
 
 function OrderLink({ returnUrl }: { returnUrl: string }) {
   const orderId = orderIdFrom(returnUrl);
-  if (orderId === null) return null;
+  if (orderId === null) {
+    return null;
+  }
   return (
     <Link to="/orders/$id" params={{ id: orderId }} className="underline">
       Back to order

@@ -19,7 +19,9 @@ export class ProblemError extends Error {
 /** Delta-seconds of at least 1; an HTTP-date, a negative, a fraction or 0 counts as absent. */
 export function parseRetryAfter(header: string | null): number | undefined {
   const value = header?.trim();
-  if (value === undefined || !/^\d+$/.test(value)) return undefined;
+  if (value === undefined || !/^\d+$/.test(value)) {
+    return undefined;
+  }
   const seconds = Number(value);
   return seconds >= 1 ? seconds : undefined;
 }

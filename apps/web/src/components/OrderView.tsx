@@ -21,7 +21,9 @@ function useConfirmationWindow(): boolean {
   const [timedOut, setTimedOut] = useState(false);
 
   useEffect(() => {
-    if (!fromPayment) return undefined;
+    if (!fromPayment) {
+      return undefined;
+    }
     const timer = setTimeout(() => setTimedOut(true), CONFIRMATION_TIMEOUT_MS);
     return () => clearTimeout(timer);
   }, [fromPayment]);
@@ -41,7 +43,9 @@ export function OrderView({ id }: { id: string }) {
   });
 
   const gate = customerGate(error);
-  if (gate) return gate;
+  if (gate) {
+    return gate;
+  }
   if (error instanceof ApiError && (error.status === 404 || error.status === 400)) {
     return <NotFoundPanel title="Order not found" message="This order does not exist." />;
   }

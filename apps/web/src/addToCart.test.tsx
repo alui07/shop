@@ -64,7 +64,9 @@ function clickAdd() {
 async function openProduct(cartQuantity = 0) {
   renderApp('/products/oak-chair');
   await screen.findByRole('heading', { level: 1, name: 'Oak chair' });
-  if (cartQuantity < 10) await screen.findByRole('button', { name: 'Add to cart' });
+  if (cartQuantity < 10) {
+    await screen.findByRole('button', { name: 'Add to cart' });
+  }
 }
 
 async function advanceRetry() {

@@ -22,8 +22,12 @@ export function AdminProductsView({
   useDocumentTitle('Admin products');
   const { data, error, isPending } = useQuery(adminProductsQuery(search));
 
-  if (error instanceof ApiError && error.status === 401) return <SignInPrompt />;
-  if (error instanceof ApiError && error.status === 403) return <NoAccessPanel />;
+  if (error instanceof ApiError && error.status === 401) {
+    return <SignInPrompt />;
+  }
+  if (error instanceof ApiError && error.status === 403) {
+    return <NoAccessPanel />;
+  }
 
   return (
     <div className="space-y-6">

@@ -66,10 +66,18 @@ export async function placeOrder(
       dropIdempotencyKey(cart.version);
       return { kind: 'cart-changed' };
     }
-    if (type === OUT_OF_STOCK_TYPE) return { kind: 'out-of-stock', slugs };
-    if (type === RESERVATION_LIMIT_TYPE) return { kind: 'reservation-limit', slugs };
-    if (type === TOO_MANY_PENDING_TYPE) return { kind: 'too-many-pending-orders' };
+    if (type === OUT_OF_STOCK_TYPE) {
+      return { kind: 'out-of-stock', slugs };
+    }
+    if (type === RESERVATION_LIMIT_TYPE) {
+      return { kind: 'reservation-limit', slugs };
+    }
+    if (type === TOO_MANY_PENDING_TYPE) {
+      return { kind: 'too-many-pending-orders' };
+    }
   }
-  if (outcome.status === 422 && type === KEY_REUSED_TYPE) dropIdempotencyKey(cart.version);
+  if (outcome.status === 422 && type === KEY_REUSED_TYPE) {
+    dropIdempotencyKey(cart.version);
+  }
   return { kind: 'failed', error: outcome };
 }

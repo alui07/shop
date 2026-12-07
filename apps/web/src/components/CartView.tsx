@@ -78,7 +78,9 @@ export function CartView() {
   });
 
   const gate = customerGate(error);
-  if (gate) return gate;
+  if (gate) {
+    return gate;
+  }
 
   const canCheckout =
     cart !== undefined && cart.lines.length > 0 && cart.lines.every((line) => line.available);
@@ -107,14 +109,17 @@ export function CartView() {
               line={line}
               busy={change.isPending}
               onQuantity={(quantity) => {
-                if (!change.isPending) change.mutate({ slug: line.productSlug, quantity });
+                if (!change.isPending) {
+                  change.mutate({ slug: line.productSlug, quantity });
+                }
               }}
               onRemove={() => {
-                if (!change.isPending)
+                if (!change.isPending) {
                   change.mutate(
                     { slug: line.productSlug, quantity: null },
                     { onSuccess: () => headingRef.current?.focus() },
                   );
+                }
               }}
             />
           ))}

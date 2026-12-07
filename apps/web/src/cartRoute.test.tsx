@@ -120,7 +120,9 @@ describe('cart view', () => {
       'true',
     );
     const removeButtons = screen.getAllByRole('button', { name: 'Remove' });
-    for (const button of removeButtons) expect(button.getAttribute('aria-disabled')).toBe('true');
+    for (const button of removeButtons) {
+      expect(button.getAttribute('aria-disabled')).toBe('true');
+    }
     expect(document.activeElement).toBe(select);
 
     fireEvent.change(select, { target: { value: '5' } });

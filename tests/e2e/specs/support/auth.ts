@@ -86,8 +86,12 @@ export async function apiFetch(
   return page.evaluate(
     async ({ path: target, method, csrfToken, json, extraHeaders }) => {
       const headers: Record<string, string> = { ...extraHeaders };
-      if (csrfToken) headers['X-XSRF-TOKEN'] = csrfToken;
-      if (json !== undefined) headers['Content-Type'] = 'application/json';
+      if (csrfToken) {
+        headers['X-XSRF-TOKEN'] = csrfToken;
+      }
+      if (json !== undefined) {
+        headers['Content-Type'] = 'application/json';
+      }
       const response = await fetch(target, {
         method,
         headers,

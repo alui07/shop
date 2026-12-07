@@ -89,7 +89,9 @@ describe('edit product page', () => {
     let served = adminProduct(7, 'Oak chair');
     const fetchMock = stubAdminApi({
       '/api/admin/products/7': (_url, request) => {
-        if (request.method === 'PUT') served = { ...served, version: served.version + 1 };
+        if (request.method === 'PUT') {
+          served = { ...served, version: served.version + 1 };
+        }
         return jsonResponse(served);
       },
     });

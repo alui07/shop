@@ -86,5 +86,7 @@ export async function submitAndFocus(
   event.preventDefault();
   const element = event.currentTarget;
   await form.handleSubmit();
-  if (!form.state.isSubmitSuccessful) setTimeout(() => focusFirstProblem(element), 0);
+  if (!form.state.isSubmitSuccessful) {
+    setTimeout(() => focusFirstProblem(element), 0);
+  }
 }

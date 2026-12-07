@@ -43,7 +43,9 @@ export async function listAdminProducts(page: Page, query: string): Promise<Admi
     expect(response.status).toBe(200);
     const body = JSON.parse(response.body) as AdminProductPage;
     items.push(...body.items);
-    if (body.page + 1 >= body.totalPages) return items;
+    if (body.page + 1 >= body.totalPages) {
+      return items;
+    }
   }
 }
 
@@ -56,7 +58,9 @@ export async function findAdminProductBySlug(page: Page, slug: string): Promise<
 // Deactivates through the API, whatever the product's other fields hold, using its current version.
 export async function deactivateProduct(page: Page, slug: string): Promise<void> {
   const product = await findAdminProductBySlug(page, slug);
-  if (!product.active) return;
+  if (!product.active) {
+    return;
+  }
   const detail = await apiFetch(page, `/api/admin/products/${product.id}`);
   expect(detail.status).toBe(200);
   const current = JSON.parse(detail.body) as {

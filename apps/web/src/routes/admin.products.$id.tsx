@@ -17,7 +17,9 @@ function EditProductPage() {
   const id = parseProductId(rawId);
 
   useEffect(() => {
-    if (saved) void navigate({ search: {}, replace: true });
+    if (saved) {
+      void navigate({ search: {}, replace: true });
+    }
   }, [saved, navigate]);
 
   if (id === undefined) {

@@ -43,6 +43,8 @@ async function pendingOrderIds(page: Page): Promise<string[]> {
     expect(response.status).toBe(200);
     const body = JSON.parse(response.body) as OrderPageBody;
     ids.push(...body.items.filter((o) => o.status === 'PENDING_PAYMENT').map((o) => o.id));
-    if (pageNumber + 1 >= body.totalPages) return ids;
+    if (pageNumber + 1 >= body.totalPages) {
+      return ids;
+    }
   }
 }

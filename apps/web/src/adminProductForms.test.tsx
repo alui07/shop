@@ -203,9 +203,13 @@ describe('new product page', () => {
     let attempt = 0;
     stubAdminApi({
       '/api/admin/products': (_url, request) => {
-        if (request.method !== 'POST') return jsonResponse(adminProductPage([]));
+        if (request.method !== 'POST') {
+          return jsonResponse(adminProductPage([]));
+        }
         attempt += 1;
-        if (attempt === 1) return new Response('boom', { status: 500 });
+        if (attempt === 1) {
+          return new Response('boom', { status: 500 });
+        }
         throw new TypeError('offline');
       },
     });

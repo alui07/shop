@@ -99,9 +99,13 @@ export function toSubmitErrors(
   serverFields: Record<string, string>,
 ): SubmitErrors {
   const { status, problem, retryAfterSeconds } = failure;
-  if (problem.type === VERSION_CONFLICT_TYPE) return { form: CONFLICT_MESSAGE, fields: {} };
+  if (problem.type === VERSION_CONFLICT_TYPE) {
+    return { form: CONFLICT_MESSAGE, fields: {} };
+  }
   if (problem.type !== VALIDATION_TYPE && problem.type !== DUPLICATE_SLUG_TYPE) {
-    if (status === 429) return { form: tooManyAttemptsMessage(retryAfterSeconds), fields: {} };
+    if (status === 429) {
+      return { form: tooManyAttemptsMessage(retryAfterSeconds), fields: {} };
+    }
     // The API's 503 details are fixed server texts, so they are safe to show.
     const serverText = status === 503 ? problem.detail : undefined;
     return { form: serverText ?? FAILURE_MESSAGES[status] ?? DEFAULT_FAILURE_MESSAGE, fields: {} };
@@ -110,10 +114,15 @@ export function toSubmitErrors(
   const unplaced: string[] = [];
   for (const { field, message } of problem.errors) {
     const formField = serverFields[field];
-    if (formField === undefined) unplaced.push(message);
-    else fields[formField] = message;
+    if (formField === undefined) {
+      unplaced.push(message);
+    } else {
+      fields[formField] = message;
+    }
   }
   const hasFieldErrors = Object.keys(fields).length > 0;
-  if (unplaced.length > 0) return { form: unplaced.join(' '), fields };
+  if (unplaced.length > 0) {
+    return { form: unplaced.join(' '), fields };
+  }
   return hasFieldErrors ? { fields } : { form: CHECK_FORM_MESSAGE, fields };
 }

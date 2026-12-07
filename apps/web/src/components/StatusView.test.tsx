@@ -42,7 +42,9 @@ describe('StatusView', () => {
     stubFetch({
       '/api/status': () => {
         calls += 1;
-        if (calls === 1) throw new TypeError('network down');
+        if (calls === 1) {
+          throw new TypeError('network down');
+        }
         return healthy();
       },
     });

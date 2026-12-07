@@ -486,6 +486,7 @@ Owner request 2026-12-07 via the `migrate-oxlint-config` skill: `apps/web` and `
 |---|---|
 | Baseline (ESLint configs carried over: ignores, restricted imports, k6 `__ENV` global; newly failing rules off; `eslint-plugin-react-hooks` dropped for Oxlint's native `react/*` rules; e2e TypeScript 6 alias dropped) | done 2026-12-07; web 18 rules off plus a scoped `typescript/only-throw-error` off, e2e 12 rules off |
 | `make ci` on the baseline | 2026-12-07: lint, test (API 703, web 488 at 100%), build and compose e2e (105 passed, 1 skipped) green; `scan-web` fails on nginx CVE-2026-118899 and CVE-2026-123634 (base `nginx-unprivileged:1.30.6`, fixed in 1.30.7-r0), also after a `--no-cache` rebuild, so not from this change. Logs `build/oxlint/02-ci-baseline.log`, `03-scan-e2e.log`, `04-e2e.log`. Cluster run skipped: no runtime code changed |
-| Owner commits the baseline | pending |
-| Per-rule commits | pending |
+| Owner commits the baseline | done 2026-12-07 (`597199f`) |
+| Per-rule commits | `curly`: enabled, 80 findings autofixed (braces only); `make web-lint e2e-lint web-test` green (web 488, 100%), `build/oxlint/10-curly.log`; awaiting owner commit |
+| nginx CVEs in `scan-web` | separate branch (owner 2026-12-07); no `1.30.7-alpine-slim` image on Docker Hub yet (latest stable 1.30.6, 2026-10-19; mainline 1.31.7) |
 | PR with summary of rules left off | pending |

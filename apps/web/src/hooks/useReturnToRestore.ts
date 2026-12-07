@@ -11,8 +11,12 @@ export function useReturnToRestore(): void {
   const { data: me } = useQuery(meQuery);
 
   useEffect(() => {
-    if (pathname !== '/' || me === undefined) return;
+    if (pathname !== '/' || me === undefined) {
+      return;
+    }
     const target = takeReturnTo(me.authenticated);
-    if (target !== null && target !== '/') router.history.replace(target);
+    if (target !== null && target !== '/') {
+      router.history.replace(target);
+    }
   }, [pathname, me, router]);
 }

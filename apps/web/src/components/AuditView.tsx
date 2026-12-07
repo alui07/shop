@@ -12,8 +12,12 @@ export function AuditView({ page }: { page: number | undefined }) {
   useDocumentTitle('Audit log');
   const { data, error, isPending } = useQuery(auditQuery(page));
 
-  if (error instanceof ApiError && error.status === 401) return <SignInPrompt />;
-  if (error instanceof ApiError && error.status === 403) return <NoAccessPanel />;
+  if (error instanceof ApiError && error.status === 401) {
+    return <SignInPrompt />;
+  }
+  if (error instanceof ApiError && error.status === 403) {
+    return <NoAccessPanel />;
+  }
 
   return (
     <div className="space-y-6">

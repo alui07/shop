@@ -15,7 +15,9 @@ async function fillProductForm(
   page: Page,
   values: { slug?: string; name: string; price: string },
 ): Promise<void> {
-  if (values.slug !== undefined) await page.getByLabel('Slug').fill(values.slug);
+  if (values.slug !== undefined) {
+    await page.getByLabel('Slug').fill(values.slug);
+  }
   await page.getByLabel('Name').fill(values.name);
   await page.getByLabel('Description').fill(e2eDescription);
   await page.getByLabel('Price (EUR)').fill(values.price);

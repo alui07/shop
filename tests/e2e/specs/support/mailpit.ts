@@ -13,7 +13,9 @@ interface SearchBody {
 
 function mailpitUrl(): string {
   const url = process.env.E2E_MAILPIT_URL;
-  if (!url) throw new Error('E2E_MAILPIT_URL must be set for the e2e runner');
+  if (!url) {
+    throw new Error('E2E_MAILPIT_URL must be set for the e2e runner');
+  }
   return url;
 }
 

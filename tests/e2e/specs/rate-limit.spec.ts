@@ -51,14 +51,18 @@ test('a flood of cart writes from one account is answered with 429, Retry-After 
     for (let attempt = 0; attempt < maxClickAttempts; attempt += 1) {
       await page.getByRole('button', { name: 'Add to cart' }).click();
       await alert.or(page.getByRole('status').filter({ hasText: 'Added to cart' })).waitFor();
-      if (await alert.isVisible()) break;
+      if (await alert.isVisible()) {
+        break;
+      }
       for (let write = 0; write < maxWrites; write += 1) {
         const response = await apiFetch(page, `/api/cart/lines/${slug}`, {
           method: 'PUT',
           csrfToken,
           json: { quantity: 1 },
         });
-        if (response.status === 429) break;
+        if (response.status === 429) {
+          break;
+        }
       }
     }
     await expect(alert).toHaveText(/^Too many attempts\. Try again in (\d+ seconds?|a moment)\.$/);

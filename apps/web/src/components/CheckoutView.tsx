@@ -58,7 +58,9 @@ export function CheckoutView() {
   const focusWhenShown = useCallback((element: HTMLDivElement | null) => element?.focus(), []);
 
   const gate = customerGate(error);
-  if (gate) return gate;
+  if (gate) {
+    return gate;
+  }
 
   const handlePlace = async (current: Cart) => {
     setPlacing(true);
@@ -72,8 +74,9 @@ export function CheckoutView() {
       return;
     }
     setProblems(problemsOf(result, current));
-    if (result.kind !== 'failed')
+    if (result.kind !== 'failed') {
       void queryClient.invalidateQueries({ queryKey: cartQuery.queryKey });
+    }
     setPlacing(false);
   };
 

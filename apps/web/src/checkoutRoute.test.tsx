@@ -155,7 +155,9 @@ describe('checkout view', () => {
     stubCheckout(
       () => problem(409, 'cart-changed'),
       async () => {
-        if (++cartCalls > 1) await reloaded;
+        if (++cartCalls > 1) {
+          await reloaded;
+        }
         return jsonResponse(cart);
       },
     );

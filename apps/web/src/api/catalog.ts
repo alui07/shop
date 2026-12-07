@@ -13,7 +13,9 @@ export class ApiError extends Error {
 }
 
 export function unwrap<T>(result: { data?: T; response: Response }): T {
-  if (result.data === undefined) throw new ApiError(result.response.status);
+  if (result.data === undefined) {
+    throw new ApiError(result.response.status);
+  }
   return result.data;
 }
 
