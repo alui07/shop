@@ -15,7 +15,6 @@ export default defineConfig({
   rules: {
     'quality/no-object-parameters': 'off',
     'quality/no-unknown-returns': 'off',
-    'unicorn/prefer-string-raw': 'off',
   },
   overrides: [
     {

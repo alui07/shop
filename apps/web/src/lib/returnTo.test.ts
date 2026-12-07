@@ -62,7 +62,7 @@ describe('takeReturnTo', () => {
   it.each([
     ['another origin', 'https://evil.example/admin'],
     ['a protocol-relative URL', '//evil.example/admin'],
-    ['a backslash URL', '/\\evil.example/admin'],
+    ['a backslash URL', String.raw`/\evil.example/admin`],
     ['a malformed URL', 'http://['],
     ['an overlong value', `/${'a'.repeat(2000)}`],
   ])('rejects %s', (_name, value) => {
