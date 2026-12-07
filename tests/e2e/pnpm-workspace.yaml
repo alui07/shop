@@ -1,2 +1,4 @@
 minimumReleaseAge: 10080
 packageImportMethod: copy
+overrides:
+  minimatch@>=10.0.0 <11.0.10: 11.0.10
