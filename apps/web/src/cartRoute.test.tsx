@@ -17,6 +17,7 @@ import {
   type Responder,
 } from '@/test/fetchStub';
 import { renderApp } from '@/test/renderApp';
+import { present } from '@/lib/present';
 
 afterEach(() => {
   cleanup();
@@ -126,7 +127,7 @@ describe('cart view', () => {
     expect(document.activeElement).toBe(select);
 
     fireEvent.change(select, { target: { value: '5' } });
-    fireEvent.click(removeButtons[0] as HTMLElement);
+    fireEvent.click(present(removeButtons[0], 'a cart element'));
     expect(put).toHaveBeenCalledTimes(1);
 
     finish();
@@ -142,7 +143,10 @@ describe('cart view', () => {
     });
     renderApp('/cart');
 
-    const row = (await screen.findByText('Pine chair')).closest('li') as HTMLElement;
+    const row = present(
+      (await screen.findByText('Pine chair')).closest('li'),
+      'the Pine chair line',
+    );
     const remove = within(row).getByRole('button', { name: 'Remove' });
     remove.focus();
     fireEvent.click(remove);
@@ -160,7 +164,10 @@ describe('cart view', () => {
     });
     renderApp('/cart');
 
-    const row = (await screen.findByText('Pine chair')).closest('li') as HTMLElement;
+    const row = present(
+      (await screen.findByText('Pine chair')).closest('li'),
+      'the Pine chair line',
+    );
     fireEvent.click(within(row).getByRole('button', { name: 'Remove' }));
 
     await waitFor(() => expect(screen.queryByText('Pine chair')).toBeNull());
@@ -172,7 +179,10 @@ describe('cart view', () => {
     });
     renderApp('/cart');
 
-    const row = (await screen.findByText('Pine chair')).closest('li') as HTMLElement;
+    const row = present(
+      (await screen.findByText('Pine chair')).closest('li'),
+      'the Pine chair line',
+    );
     fireEvent.click(within(row).getByRole('button', { name: 'Remove' }));
 
     expect((await screen.findByRole('alert')).textContent).toBe('Busy');

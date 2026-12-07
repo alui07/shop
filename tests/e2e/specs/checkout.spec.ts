@@ -5,6 +5,8 @@ import { deactivateProduct, e2eDescription, uniqueProductNames } from './support
 import { collectBrowserDiagnostics, isInsecureOriginNotice, settle } from './support/csp';
 import { resetShopper } from './support/shopper';
 import { expect, test } from './support/test';
+import { parseBody, z } from './support/json';
+import assert from 'node:assert';
 
 // Runs in its own project after admin-writes (see playwright.config.ts). It buys only a product it
 // creates itself, so the seeded catalog and the persistent kind database never run out of stock.
@@ -14,16 +16,17 @@ test.describe.configure({ mode: 'serial' });
 const unitPriceMinor = 1250;
 const wcagTags = ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'];
 
-interface Order {
-  id: string;
-  status: string;
-  total: { amountMinor: number };
-}
+const orderSchema = z.object({
+  id: z.string(),
+  status: z.string(),
+  total: z.object({ amountMinor: z.number() }),
+});
 
-interface Cart {
-  version: number;
-  total: { amountMinor: number };
-}
+const cartSchema = z.object({
+  version: z.number(),
+  total: z.object({ amountMinor: z.number() }),
+});
+type Cart = z.infer<typeof cartSchema>;
 
 const names = uniqueProductNames();
 const product = { slug: names.slug, name: names.name.replace('Quokka', 'Wombat') };
@@ -57,7 +60,10 @@ async function createStockedProduct(page: Page): Promise<void> {
   });
   expect(created.status, created.body).toBe(201);
   productCreated = true;
-  const { id, stock } = JSON.parse(created.body) as { id: number; stock: { version: number } };
+  const { id, stock } = parseBody(
+    z.object({ id: z.number(), stock: z.object({ version: z.number() }) }),
+    created.body,
+  );
   const stocked = await apiFetch(page, `/api/admin/products/${id}/stock`, {
     method: 'PUT',
     csrfToken,
@@ -84,8 +90,9 @@ async function placeOrderThroughUi(page: Page): Promise<void> {
 
 function orderIdFromUrl(page: Page): string {
   const match = /\/orders\/([0-9a-f-]{36})$/.exec(page.url());
-  expect(match, page.url()).not.toBeNull();
-  return (match as RegExpExecArray)[1] as string;
+  const orderId = match?.[1];
+  assert.ok(orderId, `no order id in ${page.url()}`);
+  return orderId;
 }
 
 async function putCartLine(page: Page, quantity: number): Promise<void> {
@@ -100,7 +107,7 @@ async function putCartLine(page: Page, quantity: number): Promise<void> {
 async function currentCart(page: Page): Promise<Cart> {
   const response = await apiFetch(page, '/api/cart');
   expect(response.status).toBe(200);
-  return JSON.parse(response.body) as Cart;
+  return parseBody(cartSchema, response.body);
 }
 
 function checkoutRequest(
@@ -227,14 +234,14 @@ test('the admin can order now; the key is idempotent and the API enforces CSRF',
   const first = await checkoutRequest(admin, csrfToken, key, cart);
   expect(first.status, first.body).toBe(201);
   expect(first.headers['idempotency-replayed']).toBeUndefined();
-  const created = JSON.parse(first.body) as Order;
+  const created = parseBody(orderSchema, first.body);
   expect(created.status).toBe('PENDING_PAYMENT');
   expect(created.total.amountMinor).toBe(unitPriceMinor);
 
   const replay = await checkoutRequest(admin, csrfToken, key, cart);
   expect(replay.status, replay.body).toBe(201);
   expect(replay.headers['idempotency-replayed']).toBe('true');
-  expect((JSON.parse(replay.body) as Order).id).toBe(created.id);
+  expect(parseBody(orderSchema, replay.body).id).toBe(created.id);
 
   const otherBody = await checkoutRequest(admin, csrfToken, key, cart, cart.total.amountMinor + 1);
   expect(otherBody.status).toBe(422);

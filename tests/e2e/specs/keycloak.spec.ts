@@ -1,5 +1,6 @@
 import { signInLink } from './support/auth';
 import { expect, frontDoorOrigin, idpOrigin, issuer, test } from './support/test';
+import { z } from './support/json';
 
 const redirectUri = `${frontDoorOrigin}/login/oauth2/code/keycloak`;
 const authEndpoint = '/realms/shop/protocol/openid-connect/auth';
@@ -11,7 +12,7 @@ test('discovery advertises the public issuer on the IdP origin', async ({ idpReq
   const response = await idpRequest.get('/realms/shop/.well-known/openid-configuration');
 
   expect(response.status()).toBe(200);
-  const metadata = (await response.json()) as Record<string, unknown>;
+  const metadata = z.record(z.string(), z.unknown()).parse(await response.json());
   expect(metadata['issuer']).toBe(issuer);
   expect(metadata['authorization_endpoint']).toBe(`${issuer}/protocol/openid-connect/auth`);
   expect(metadata['end_session_endpoint']).toBe(`${issuer}/protocol/openid-connect/logout`);
@@ -114,7 +115,7 @@ test('the password grant (also on admin-cli), token exchange and device flow are
   }
 
   const adminCli = await idpRequest.post(tokenEndpoint, { form: grants[1] });
-  expect(((await adminCli.json()) as { error: string }).error).toBe('invalid_client');
+  expect(z.object({ error: z.string() }).parse(await adminCli.json()).error).toBe('invalid_client');
 
   const device = await idpRequest.post('/realms/shop/protocol/openid-connect/auth/device', {
     form: { client_id: 'shop-api' },

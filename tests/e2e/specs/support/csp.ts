@@ -1,5 +1,12 @@
 import type { Page } from '@playwright/test';
 
+declare global {
+  interface Window {
+    /** Bound by page.exposeFunction below; absent until the binding is installed. */
+    reportCspViolation?: (violation: CspViolation) => void;
+  }
+}
+
 export interface CspViolation {
   directive: string;
   blockedUri: string;
@@ -29,10 +36,7 @@ export async function collectBrowserDiagnostics(page: Page): Promise<BrowserDiag
   });
   await page.addInitScript(() => {
     document.addEventListener('securitypolicyviolation', (event) => {
-      const report = (window as unknown as Record<string, (v: unknown) => void>)[
-        'reportCspViolation'
-      ];
-      report?.({
+      window.reportCspViolation?.({
         directive: event.effectiveDirective,
         blockedUri: event.blockedURI,
         sourceFile: event.sourceFile,

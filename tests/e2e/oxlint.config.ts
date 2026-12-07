@@ -15,7 +15,6 @@ export default defineConfig({
     'quality/no-unsafe-dictionary-type': 'off',
     'react/rules-of-hooks': 'off',
     'typescript/array-type': 'off',
-    'typescript/no-unsafe-type-assertion': 'off',
     'unicorn/numeric-separators-style': 'off',
     'unicorn/prefer-string-replace-all': 'off',
   },

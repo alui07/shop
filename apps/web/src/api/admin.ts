@@ -27,6 +27,11 @@ export class AdminProblemError extends Error {
   }
 }
 
+/** Narrows a caught value; anything other than an AdminProblemError counts as a request that never got an answer. */
+export function toAdminProblemError(error: unknown): AdminProblemError {
+  return error instanceof AdminProblemError ? error : new AdminProblemError(0, { errors: [] });
+}
+
 export function adminProductsQuery(search: AdminSearch) {
   return queryOptions({
     queryKey: ['admin', 'products', search],

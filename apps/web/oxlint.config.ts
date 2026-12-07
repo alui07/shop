@@ -24,7 +24,6 @@ export default defineConfig({
     'typescript/array-type': 'off',
     'typescript/no-misused-spread': 'off',
     'typescript/no-unnecessary-type-assertion': 'off',
-    'typescript/no-unsafe-type-assertion': 'off',
     'unicorn/consistent-function-scoping': 'off',
     'unicorn/numeric-separators-style': 'off',
     'unicorn/prefer-set-has': 'off',

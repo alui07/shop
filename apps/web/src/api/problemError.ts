@@ -16,6 +16,11 @@ export class ProblemError extends Error {
   }
 }
 
+/** Narrows a caught value; anything other than a ProblemError counts as a request that never got an answer. */
+export function toProblemError(error: unknown): ProblemError {
+  return error instanceof ProblemError ? error : new ProblemError(0, { errors: [] });
+}
+
 /** Delta-seconds of at least 1; an HTTP-date, a negative, a fraction or 0 counts as absent. */
 export function parseRetryAfter(header: string | null): number | undefined {
   const value = header?.trim();

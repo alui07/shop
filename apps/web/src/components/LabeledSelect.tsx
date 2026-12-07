@@ -1,11 +1,12 @@
 import { useId } from 'react';
+import { present } from '@/lib/present';
 
-export interface SelectOption {
-  value: string;
+export interface SelectOption<V extends string = string> {
+  value: V;
   label: string;
 }
 
-export function LabeledSelect({
+export function LabeledSelect<V extends string>({
   label,
   value,
   options,
@@ -13,9 +14,9 @@ export function LabeledSelect({
   busy = false,
 }: {
   label: string;
-  value: string;
-  options: readonly SelectOption[];
-  onChange: (value: string) => void;
+  value: V;
+  options: readonly SelectOption<V>[];
+  onChange: (value: V) => void;
   busy?: boolean;
 }) {
   const id = useId();
@@ -28,7 +29,9 @@ export function LabeledSelect({
         id={id}
         value={value}
         aria-disabled={busy || undefined}
-        onChange={(event) => onChange(event.target.value)}
+        onChange={(event) =>
+          onChange(present(options[event.target.selectedIndex], 'the selected option').value)
+        }
         className="h-9 rounded-md border border-input bg-background px-3 text-sm shadow-xs focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
       >
         {options.map((option) => (

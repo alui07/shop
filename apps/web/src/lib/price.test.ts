@@ -19,9 +19,10 @@ describe('formatPrice', () => {
   });
 
   it('assumes two minor-unit digits when the runtime does not report them', () => {
-    vi.spyOn(Intl.NumberFormat.prototype, 'resolvedOptions').mockReturnValue(
-      {} as Intl.ResolvedNumberFormatOptions,
-    );
+    vi.spyOn(Intl.NumberFormat.prototype, 'resolvedOptions').mockReturnValue({
+      ...new Intl.NumberFormat('en', { style: 'currency', currency: 'USD' }).resolvedOptions(),
+      maximumFractionDigits: undefined,
+    });
 
     expect(formatPrice({ amountMinor: 500, currency: 'USD' })).toBe('$5.00');
   });

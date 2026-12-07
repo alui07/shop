@@ -1,4 +1,4 @@
-import { ProblemError } from '@/api/problemError';
+import { ProblemError, toProblemError } from '@/api/problemError';
 import { submitCheckout } from '@/api/orders';
 import type { components } from '@/api/schema';
 import { dropIdempotencyKey, idempotencyKeyFor } from './checkoutKey';
@@ -33,7 +33,7 @@ async function attempt(
   try {
     return await submitCheckout(key, body);
   } catch (error) {
-    return error as ProblemError;
+    return toProblemError(error);
   }
 }
 

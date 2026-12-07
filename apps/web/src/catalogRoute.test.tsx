@@ -9,6 +9,7 @@ import {
   type Responder,
 } from '@/test/fetchStub';
 import { renderApp } from '@/test/renderApp';
+import { present } from '@/lib/present';
 
 afterEach(() => {
   cleanup();
@@ -36,7 +37,7 @@ describe('catalog route', () => {
 
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Products');
     expect(cards).toHaveLength(2);
-    const first = within(cards[0] as HTMLElement);
+    const first = within(present(cards[0], 'a product card'));
     expect(first.getByRole('link', { name: 'Oak chair' }).getAttribute('href')).toBe(
       '/products/oak-chair',
     );

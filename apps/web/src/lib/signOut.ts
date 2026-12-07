@@ -1,4 +1,7 @@
 import { csrfHeaders } from '@/lib/csrf';
+import { z } from '@/lib/zod';
+
+const signOutResponseSchema = z.object({ redirectUrl: z.unknown() });
 
 function isWebUrl(value: unknown): value is string {
   if (typeof value !== 'string') {
@@ -26,11 +29,11 @@ export async function signOut(): Promise<boolean> {
     if (!response.ok) {
       return false;
     }
-    const body = (await response.json()) as { redirectUrl?: unknown };
-    if (!isWebUrl(body.redirectUrl)) {
+    const body = signOutResponseSchema.safeParse(await response.json());
+    if (!body.success || !isWebUrl(body.data.redirectUrl)) {
       return false;
     }
-    window.location.assign(body.redirectUrl);
+    window.location.assign(body.data.redirectUrl);
     return true;
   } catch {
     return false;

@@ -22,7 +22,7 @@ const EXPIRED_MESSAGE = 'This payment has expired';
 const ALREADY_COMPLETED_MESSAGE = 'This payment is already completed.';
 const COMPLETE_FAILED_MESSAGE = 'The payment could not be completed. Try again.';
 
-function isPaymentStateConflict(error: Error): boolean {
+function isPaymentStateConflict(error: unknown): boolean {
   return (
     error instanceof ProblemError &&
     error.status === 409 &&
@@ -50,7 +50,7 @@ export function FakePspView({ token }: { token: string }) {
         completed = await completeFakePayment(token, outcome);
       } catch (error) {
         // A 409 means expired or already completed; the refreshed payment tells which.
-        if (isPaymentStateConflict(error as Error)) {
+        if (isPaymentStateConflict(error)) {
           await queryClient
             .fetchQuery({ ...fakePspPaymentQuery(token), staleTime: 0 })
             .catch(() => undefined);

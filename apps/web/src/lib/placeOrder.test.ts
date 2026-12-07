@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { components } from '@/api/schema';
 import { jsonResponse, stubFetch } from '@/test/fetchStub';
 import { placeOrder } from './placeOrder';
+import { present } from '@/lib/present';
 
 type Cart = components['schemas']['Cart'];
 
@@ -36,7 +37,7 @@ describe('placeOrder', () => {
 
     const result = await placeOrder(cart, noWait);
 
-    const request = fetchMock.mock.calls[0]?.[0] as Request;
+    const request = present(fetchMock.mock.calls[0], 'the checkout request')[0];
     expect(result).toEqual({ kind: 'placed', order });
     expect(request.headers.get('Idempotency-Key')).toMatch(/^[0-9a-f-]{36}$/);
     expect(await request.json()).toEqual({ cartVersion: 4, expectedTotalMinor: 2500 });

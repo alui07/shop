@@ -9,6 +9,7 @@ import {
   type Responder,
 } from '@/test/fetchStub';
 import { renderApp } from '@/test/renderApp';
+import { present } from '@/lib/present';
 
 afterEach(() => {
   cleanup();
@@ -69,13 +70,13 @@ describe('admin products', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Admin products');
     expect(document.title).toBe('Admin products | Shop');
     expect(rows).toHaveLength(3);
-    const first = within(rows[1] as HTMLElement);
+    const first = within(present(rows[1], 'a product row'));
     expect(first.getByText('Oak chair')).toBeTruthy();
     expect(first.getByText('oak-chair')).toBeTruthy();
     expect(first.getByText('Chairs')).toBeTruthy();
     expect(first.getByText('€129.99')).toBeTruthy();
     expect(first.getByText('Active')).toBeTruthy();
-    expect(within(rows[2] as HTMLElement).getByText('Inactive')).toBeTruthy();
+    expect(within(present(rows[2], 'a product row')).getByText('Inactive')).toBeTruthy();
   });
 
   it('shows a loading message first', async () => {

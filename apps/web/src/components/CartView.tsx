@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useRef } from 'react';
 import { cartQuery, putCartLine, removeCartLine } from '@/api/cart';
-import type { ProblemError } from '@/api/problemError';
+import { toProblemError } from '@/api/problemError';
 import type { components } from '@/api/schema';
 import { Button } from '@/components/ui/button';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
@@ -95,7 +95,7 @@ export function CartView() {
       {change.error && (
         <p role="alert">
           {failureMessage(
-            change.error as ProblemError,
+            toProblemError(change.error),
             'The cart could not be changed. Try again.',
           )}
         </p>

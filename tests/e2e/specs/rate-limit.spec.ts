@@ -1,6 +1,7 @@
 import { apiFetch, csrfTokenOf } from './support/auth';
 import { registerAndVerify } from './support/registration';
 import { expect, test } from './support/test';
+import assert from 'node:assert';
 
 // The account is registered here and used by no other spec, so exhausting its cart-write budget cannot affect them.
 // Exact counts are covered by RateLimitIT; this proves the wiring end to end, whichever of the API or Envoy limits first.
@@ -36,8 +37,8 @@ test('a flood of cart writes from one account is answered with 429, Retry-After 
       }
     }
 
-    expect(limited, `no 429 within ${maxWrites} writes`).toBeDefined();
-    const refused = limited as NonNullable<typeof limited>;
+    assert.ok(limited, `no 429 within ${maxWrites} writes`);
+    const refused = limited;
     expect(successes).toBeGreaterThanOrEqual(minSuccessesBeforeLimit);
     expect(refused.contentType).toContain('application/problem+json');
     expect(JSON.parse(refused.body)).toMatchObject({ type: rateLimitedType, status: 429 });

@@ -1,4 +1,4 @@
-import { SORT_OPTIONS, type CatalogSearch, type SortValue } from '@/lib/catalogSearch';
+import { SORT_OPTIONS, type CatalogSearch } from '@/lib/catalogSearch';
 import { LabeledSelect, type SelectOption } from './LabeledSelect';
 import { SearchForm } from './SearchForm';
 
@@ -35,7 +35,7 @@ export function CatalogFilters({
         label="Sort by"
         value={search.sort ?? (search.q ? 'relevance' : 'name')}
         options={SORT_OPTIONS}
-        onChange={(sort) => onChange({ sort: sort as SortValue })}
+        onChange={(sort) => onChange({ sort })}
       />
     </div>
   );

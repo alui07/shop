@@ -11,6 +11,8 @@ import { registerAndVerify, openAccountEmailForm, signInWithAccount } from './su
 import { resetShopper } from './support/shopper';
 import { createStockedProduct, uniqueWombat } from './support/stockedProduct';
 import { expect, test } from './support/test';
+import { parseBody, z } from './support/json';
+import assert from 'node:assert';
 
 // Runs in its own project after checkout (see playwright.config.ts): it buys as customer and as a
 // freshly registered user, and pays on the fake provider page. It buys only a product it creates.
@@ -46,8 +48,9 @@ async function addOneAndPlaceOrder(page: Page): Promise<string> {
 
 function orderIdOf(page: Page): string {
   const match = /\/orders\/([0-9a-f-]{36})$/.exec(page.url());
-  expect(match, page.url()).not.toBeNull();
-  return (match as RegExpExecArray)[1] as string;
+  const orderId = match?.[1];
+  assert.ok(orderId, `no order id in ${page.url()}`);
+  return orderId;
 }
 
 async function payNow(page: Page): Promise<void> {
@@ -62,7 +65,10 @@ async function payNow(page: Page): Promise<void> {
 async function orderOf(page: Page, orderId: string) {
   const response = await apiFetch(page, `/api/orders/${orderId}`);
   expect(response.status).toBe(200);
-  return JSON.parse(response.body) as { status: string; paymentStatus: string | null };
+  return parseBody(
+    z.object({ status: z.string(), paymentStatus: z.string().nullable() }),
+    response.body,
+  );
 }
 
 test.beforeAll(async ({ browser }) => {

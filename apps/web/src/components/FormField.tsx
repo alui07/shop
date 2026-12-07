@@ -16,7 +16,18 @@ export interface ControlProps {
 
 /** Schema issues arrive as objects and server messages as strings. */
 export function errorMessage(error: unknown): string {
-  return typeof error === 'string' ? error : (error as { message: string }).message;
+  if (typeof error === 'string') {
+    return error;
+  }
+  if (
+    typeof error === 'object' &&
+    error !== null &&
+    'message' in error &&
+    typeof error.message === 'string'
+  ) {
+    return error.message;
+  }
+  return String(error);
 }
 
 export function FieldFrame({

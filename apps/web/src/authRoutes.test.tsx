@@ -10,6 +10,7 @@ import {
 } from '@/test/fixtures';
 import { jsonResponse, problemResponse, stubFetch } from '@/test/fetchStub';
 import { renderApp } from '@/test/renderApp';
+import { present } from '@/lib/present';
 
 const assign = vi.fn();
 
@@ -126,9 +127,9 @@ describe('sign out', () => {
     fireEvent.click(button);
 
     await waitFor(() => expect(assign).toHaveBeenCalledWith('http://idp.test/logout'));
-    const [url, init] = vi.mocked(fetch).mock.calls[0] as unknown as [string, RequestInit];
+    const [url, init] = present(vi.mocked(fetch).mock.calls[0], 'the sign-out request');
     expect(url).toBe('/logout');
-    expect(init.headers).toMatchObject({ 'X-XSRF-TOKEN': 'tok' });
+    expect(init?.headers).toMatchObject({ 'X-XSRF-TOKEN': 'tok' });
   });
 
   it('reports a failure, refreshes the session and can be retried', async () => {

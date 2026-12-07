@@ -1,4 +1,6 @@
 import { expect } from './test';
+import { z } from './json';
+import assert from 'node:assert';
 
 export interface MailMessage {
   id: string;
@@ -7,9 +9,15 @@ export interface MailMessage {
   text: string;
 }
 
-interface SearchBody {
-  messages: { ID: string; Subject: string; To: { Address: string }[] }[];
-}
+const searchBodySchema = z.object({
+  messages: z.array(
+    z.object({
+      ID: z.string(),
+      Subject: z.string(),
+      To: z.array(z.object({ Address: z.string() })),
+    }),
+  ),
+});
 
 function mailpitUrl(): string {
   const url = process.env.E2E_MAILPIT_URL;
@@ -19,21 +27,25 @@ function mailpitUrl(): string {
   return url;
 }
 
-async function getJson<T>(path: string): Promise<T> {
+async function getJson<Schema extends z.ZodType>(
+  schema: Schema,
+  path: string,
+): Promise<z.infer<Schema>> {
   const response = await fetch(`${mailpitUrl()}${path}`);
   expect(response.status, path).toBe(200);
-  return (await response.json()) as T;
+  return schema.parse(await response.json());
 }
 
 // Mailpit keeps every message until it restarts, so callers search by something unique to their
 // own run (an order id prefix, a fresh address) and never assume the box is empty.
 export async function searchMail(query: string): Promise<MailMessage[]> {
-  const found = await getJson<SearchBody>(
+  const found = await getJson(
+    searchBodySchema,
     `/api/v1/search?query=${encodeURIComponent(query)}&limit=50`,
   );
   return Promise.all(
     found.messages.map(async (summary) => {
-      const full = await getJson<{ Text: string }>(`/api/v1/message/${summary.ID}`);
+      const full = await getJson(z.object({ Text: z.string() }), `/api/v1/message/${summary.ID}`);
       return {
         id: summary.ID,
         subject: summary.Subject,
@@ -97,6 +109,6 @@ export async function expectNoOrderMail(orderId: string, recipient: string): Pro
 
 export function linkIn(message: MailMessage, pattern: RegExp): string {
   const link = pattern.exec(message.text)?.[0];
-  expect(link, `link ${pattern} in "${message.subject}"`).toBeTruthy();
-  return link as string;
+  assert.ok(link, `link ${pattern} in "${message.subject}"`);
+  return link;
 }
