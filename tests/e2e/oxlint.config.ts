@@ -7,7 +7,6 @@ export default defineConfig({
   ignorePatterns: [...cloudflare.ignorePatterns, 'reports/**'],
   // Temporary: newly failing preset rules, evaluated one per commit.
   rules: {
-    'no-console': 'off',
     'react/rules-of-hooks': 'off',
   },
   overrides: [
@@ -36,6 +35,17 @@ export default defineConfig({
     {
       files: ['cluster/**/*.js'],
       globals: { __ENV: 'readonly' },
+    },
+    // Cleanup failures are logged, not thrown, so they never hide the error that ended a test. CI keeps no
+    // HTML report, so the console is where they show. make cluster-e2e greps the k6 script's printed markers.
+    {
+      files: [
+        'specs/admin-writes.spec.ts',
+        'specs/checkout.spec.ts',
+        'specs/payment.spec.ts',
+        'cluster/limits-test.js',
+      ],
+      rules: { 'no-console': 'off' },
     },
   ],
 });
