@@ -38,12 +38,11 @@ test('a flood of cart writes from one account is answered with 429, Retry-After 
     }
 
     assert.ok(limited, `no 429 within ${maxWrites} writes`);
-    const refused = limited;
     expect(successes).toBeGreaterThanOrEqual(minSuccessesBeforeLimit);
-    expect(refused.contentType).toContain('application/problem+json');
-    expect(JSON.parse(refused.body)).toMatchObject({ type: rateLimitedType, status: 429 });
-    expect(refused.headers['retry-after']).toMatch(/^\d+$/);
-    const retryAfter = Number(refused.headers['retry-after']);
+    expect(limited.contentType).toContain('application/problem+json');
+    expect(JSON.parse(limited.body)).toMatchObject({ type: rateLimitedType, status: 429 });
+    expect(limited.headers['retry-after']).toMatch(/^\d+$/);
+    const retryAfter = Number(limited.headers['retry-after']);
     expect(retryAfter).toBeGreaterThanOrEqual(1);
 
     // The bucket refills greedily (one token a second), so the first click can land after a refill and succeed.
