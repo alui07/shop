@@ -8,7 +8,7 @@ type Cart = components['schemas']['Cart'];
 type Order = components['schemas']['Order'];
 
 const TYPE_PREFIX = 'tag:shop.dev,2026:';
-const CART_CHANGED_TYPES = [`${TYPE_PREFIX}cart-changed`, `${TYPE_PREFIX}price-changed`];
+const CART_CHANGED_TYPES = new Set([`${TYPE_PREFIX}cart-changed`, `${TYPE_PREFIX}price-changed`]);
 const OUT_OF_STOCK_TYPE = `${TYPE_PREFIX}out-of-stock`;
 const RESERVATION_LIMIT_TYPE = `${TYPE_PREFIX}reservation-limit`;
 const TOO_MANY_PENDING_TYPE = `${TYPE_PREFIX}too-many-pending-orders`;
@@ -64,7 +64,7 @@ export async function placeOrder(
   const { type, errors } = outcome.problem;
   const slugs = errors.map((error) => error.field);
   if (outcome.status === 409 && type !== undefined) {
-    if (CART_CHANGED_TYPES.includes(type)) {
+    if (CART_CHANGED_TYPES.has(type)) {
       dropIdempotencyKey(cart.version);
       return { kind: 'cart-changed' };
     }
