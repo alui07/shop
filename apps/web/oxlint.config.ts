@@ -13,7 +13,6 @@ export default defineConfig({
   ],
   // Temporary: newly failing preset rules, evaluated one per commit.
   rules: {
-    'quality/no-object-parameters': 'off',
     'quality/no-unknown-returns': 'off',
   },
   overrides: [
