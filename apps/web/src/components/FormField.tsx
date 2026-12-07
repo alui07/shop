@@ -92,7 +92,7 @@ export function FormAlert({
 
 export async function submitAndFocus(
   event: FormEvent<HTMLFormElement>,
-  form: { handleSubmit: () => Promise<unknown>; state: { isSubmitSuccessful: boolean } },
+  form: { handleSubmit: () => Promise<void>; state: { isSubmitSuccessful: boolean } },
 ): Promise<void> {
   event.preventDefault();
   const element = event.currentTarget;

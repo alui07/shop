@@ -11,10 +11,6 @@ export default defineConfig({
     'src/routeTree.gen.ts',
     'src/api/schema.d.ts',
   ],
-  // Temporary: newly failing preset rules, evaluated one per commit.
-  rules: {
-    'quality/no-unknown-returns': 'off',
-  },
   overrides: [
     {
       files: ['src/**/*.{ts,tsx}'],
