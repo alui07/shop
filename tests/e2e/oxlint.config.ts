@@ -5,10 +5,6 @@ export default defineConfig({
   extends: [cloudflare],
   env: cloudflare.env,
   ignorePatterns: [...cloudflare.ignorePatterns, 'reports/**'],
-  // Temporary: newly failing preset rules, evaluated one per commit.
-  rules: {
-    'react/rules-of-hooks': 'off',
-  },
   overrides: [
     {
       files: ['specs/**/*.ts'],
@@ -30,7 +26,11 @@ export default defineConfig({
     },
     {
       files: ['specs/support/test.ts'],
-      rules: { 'no-restricted-imports': 'off' },
+      rules: {
+        'no-restricted-imports': 'off',
+        // Playwright fixtures hand their value to a callback named `use`, which the rule takes for React's use().
+        'react/rules-of-hooks': 'off',
+      },
     },
     {
       files: ['cluster/**/*.js'],
