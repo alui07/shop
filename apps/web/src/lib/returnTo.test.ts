@@ -30,11 +30,11 @@ describe('saveReturnTo', () => {
   });
 });
 
-describe('takeReturnTo', () => {
-  function stored(value: string) {
-    window.sessionStorage.setItem(KEY, value);
-  }
+function stored(value: string) {
+  window.sessionStorage.setItem(KEY, value);
+}
 
+describe('takeReturnTo', () => {
   it('returns nothing when nothing was saved', () => {
     expect(takeReturnTo(true)).toBeNull();
   });
@@ -62,7 +62,7 @@ describe('takeReturnTo', () => {
   it.each([
     ['another origin', 'https://evil.example/admin'],
     ['a protocol-relative URL', '//evil.example/admin'],
-    ['a backslash URL', '/\\evil.example/admin'],
+    ['a backslash URL', String.raw`/\evil.example/admin`],
     ['a malformed URL', 'http://['],
     ['an overlong value', `/${'a'.repeat(2000)}`],
   ])('rejects %s', (_name, value) => {

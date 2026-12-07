@@ -1,5 +1,7 @@
-import { SORT_OPTIONS, type CatalogSearch, type SortValue } from '@/lib/catalogSearch';
-import { LabeledSelect, type SelectOption } from './LabeledSelect';
+import { SORT_OPTIONS } from '@/lib/catalogSearch';
+import type { CatalogSearch } from '@/lib/catalogSearch';
+import { LabeledSelect } from './LabeledSelect';
+import type { SelectOption } from './LabeledSelect';
 import { SearchForm } from './SearchForm';
 
 const ALL_CATEGORIES = 'All categories';
@@ -10,10 +12,10 @@ export function CatalogFilters({
   onChange,
 }: {
   search: CatalogSearch;
-  categories: readonly { slug: string; name: string }[];
+  categories: ReadonlyArray<{ slug: string; name: string }>;
   onChange: (change: Partial<CatalogSearch>) => void;
 }) {
-  const categoryOptions: SelectOption[] = [
+  const categoryOptions: Array<SelectOption> = [
     { value: '', label: ALL_CATEGORIES },
     ...categories.map(({ slug, name }) => ({ value: slug, label: name })),
   ];
@@ -35,7 +37,7 @@ export function CatalogFilters({
         label="Sort by"
         value={search.sort ?? (search.q ? 'relevance' : 'name')}
         options={SORT_OPTIONS}
-        onChange={(sort) => onChange({ sort: sort as SortValue })}
+        onChange={(sort) => onChange({ sort })}
       />
     </div>
   );

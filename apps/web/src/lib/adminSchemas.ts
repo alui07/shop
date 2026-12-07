@@ -15,7 +15,12 @@ const LAST_BLANK_CODE_UNIT = 0x20;
 
 /** Matches the server's rule: at least one character above U+0020 (U+00A0 counts, as it does for Hibernate). */
 function hasVisibleCharacter(value: string): boolean {
-  return [...value].some((character) => character.charCodeAt(0) > LAST_BLANK_CODE_UNIT);
+  for (const character of value) {
+    if (character.charCodeAt(0) > LAST_BLANK_CODE_UNIT) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /** Converts a validated euro string such as "12.3" to minor units without floating point. */

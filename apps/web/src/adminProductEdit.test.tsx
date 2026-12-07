@@ -5,10 +5,48 @@ import { adminProduct } from '@/test/fixtures';
 import { jsonResponse, urlsRequested } from '@/test/fetchStub';
 import { renderApp } from '@/test/renderApp';
 
+const noop = () => {};
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
 });
+
+async function savedWhileLocked(button: string, label: string, typed: string, saved: string) {
+  let release: () => void = noop;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let served = adminProduct(7, 'Oak chair');
+  stubAdminApi({
+    '/api/admin/products/7': async (_url, request) => {
+      if (request.method === 'PUT') {
+        await gate;
+        served = { ...served, version: 4, price: { amountMinor: 1500, currency: 'EUR' } };
+      }
+      return jsonResponse(served);
+    },
+    '/api/admin/products/7/stock': async () => {
+      await gate;
+      served = { ...served, stock: { ...served.stock, onHand: 9, version: 8 } };
+      return jsonResponse(served);
+    },
+  });
+  renderApp('/admin/products/7');
+  await screen.findByLabelText(label);
+  type(label, typed);
+  fireEvent.click(screen.getByRole('button', { name: button }));
+  const input = () => screen.getByLabelText<HTMLInputElement>(label);
+
+  await waitFor(() => expect(input().matches(':disabled')).toBe(true));
+  release();
+  expect(await screen.findByRole('status')).toBeTruthy();
+
+  expect(input().matches(':disabled')).toBe(false);
+  expect(input().value).toBe(saved);
+  type(label, '16.50');
+  expect(input().value).toBe('16.50');
+}
 
 describe('edit product page', () => {
   it('fills the form from the product and locks the slug', async () => {
@@ -16,16 +54,16 @@ describe('edit product page', () => {
     renderApp('/admin/products/7');
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Edit product' })).toBeTruthy();
-    expect(((await screen.findByLabelText('Name')) as HTMLInputElement).value).toBe('Oak chair');
-    expect((screen.getByLabelText('Slug') as HTMLInputElement).value).toBe('oak-chair');
-    expect((screen.getByLabelText('Slug') as HTMLInputElement).readOnly).toBe(true);
-    expect((screen.getByLabelText('Description') as HTMLTextAreaElement).value).toBe(
+    expect((await screen.findByLabelText<HTMLInputElement>('Name')).value).toBe('Oak chair');
+    expect(screen.getByLabelText<HTMLInputElement>('Slug').value).toBe('oak-chair');
+    expect(screen.getByLabelText<HTMLInputElement>('Slug').readOnly).toBe(true);
+    expect(screen.getByLabelText<HTMLTextAreaElement>('Description').value).toBe(
       'Oak chair description',
     );
-    expect((screen.getByLabelText('Price (EUR)') as HTMLInputElement).value).toBe('129.99');
-    expect((screen.getByLabelText('Category') as HTMLSelectElement).value).toBe('chairs');
-    expect((screen.getByLabelText('Active') as HTMLInputElement).checked).toBe(true);
-    expect((screen.getByLabelText('On hand') as HTMLInputElement).value).toBe('5');
+    expect(screen.getByLabelText<HTMLInputElement>('Price (EUR)').value).toBe('129.99');
+    expect(screen.getByLabelText<HTMLSelectElement>('Category').value).toBe('chairs');
+    expect(screen.getByLabelText<HTMLInputElement>('Active').checked).toBe(true);
+    expect(screen.getByLabelText<HTMLInputElement>('On hand').value).toBe('5');
     expect(screen.getByText('Reserved: 2')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Save changes' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Save stock' })).toBeTruthy();
@@ -34,7 +72,7 @@ describe('edit product page', () => {
   });
 
   it('shows a loading message first', async () => {
-    stubAdminApi({ '/api/admin/products/7': () => new Promise<Response>(() => undefined) });
+    stubAdminApi({ '/api/admin/products/7': () => new Promise<Response>(() => {}) });
     renderApp('/admin/products/7');
 
     expect((await screen.findByRole('status')).textContent).toBe('Loading product');
@@ -89,7 +127,9 @@ describe('edit product page', () => {
     let served = adminProduct(7, 'Oak chair');
     const fetchMock = stubAdminApi({
       '/api/admin/products/7': (_url, request) => {
-        if (request.method === 'PUT') served = { ...served, version: served.version + 1 };
+        if (request.method === 'PUT') {
+          served = { ...served, version: served.version + 1 };
+        }
         return jsonResponse(served);
       },
     });
@@ -110,7 +150,7 @@ describe('edit product page', () => {
     expect(bodies[0]).toEqual({
       name: 'Oak chair 2',
       description: 'Oak chair description',
-      priceMinor: 12999,
+      priceMinor: 12_999,
       categorySlug: 'chairs',
       active: true,
       version: 3,
@@ -213,7 +253,7 @@ describe('edit product page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Reload' }));
 
     await waitFor(() =>
-      expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe(
+      expect(screen.getByLabelText<HTMLInputElement>('Name').value).toBe(
         'Oak chair from elsewhere',
       ),
     );
@@ -255,7 +295,7 @@ describe('edit product page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Reload' }));
 
     await waitFor(() =>
-      expect((screen.getByLabelText('On hand') as HTMLInputElement).value).toBe('11'),
+      expect(screen.getByLabelText<HTMLInputElement>('On hand').value).toBe('11'),
     );
   });
 
@@ -289,40 +329,6 @@ describe('edit product page', () => {
   });
 
   describe('while a save is in flight', () => {
-    async function savedWhileLocked(button: string, label: string, typed: string, saved: string) {
-      let release: () => void = () => undefined;
-      const gate = new Promise<void>((resolve) => (release = resolve));
-      let served = adminProduct(7, 'Oak chair');
-      stubAdminApi({
-        '/api/admin/products/7': async (_url, request) => {
-          if (request.method === 'PUT') {
-            await gate;
-            served = { ...served, version: 4, price: { amountMinor: 1500, currency: 'EUR' } };
-          }
-          return jsonResponse(served);
-        },
-        '/api/admin/products/7/stock': async () => {
-          await gate;
-          served = { ...served, stock: { ...served.stock, onHand: 9, version: 8 } };
-          return jsonResponse(served);
-        },
-      });
-      renderApp('/admin/products/7');
-      await screen.findByLabelText(label);
-      type(label, typed);
-      fireEvent.click(screen.getByRole('button', { name: button }));
-      const input = () => screen.getByLabelText(label) as HTMLInputElement;
-
-      await waitFor(() => expect(input().matches(':disabled')).toBe(true));
-      release();
-      expect(await screen.findByRole('status')).toBeTruthy();
-
-      expect(input().matches(':disabled')).toBe(false);
-      expect(input().value).toBe(saved);
-      type(label, '16.50');
-      expect(input().value).toBe('16.50');
-    }
-
     it('locks the product inputs until the saved values are back in the form', async () => {
       await savedWhileLocked('Save changes', 'Price (EUR)', '15', '15.00');
     });

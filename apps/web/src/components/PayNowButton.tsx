@@ -10,7 +10,9 @@ const NOT_PAYABLE_MESSAGE = 'This order can no longer be paid.';
 const START_FAILED_MESSAGE = 'The payment could not be started. Try again.';
 
 function startFailedText(error: Error): string {
-  if (!(error instanceof ProblemError)) return START_FAILED_MESSAGE;
+  if (!(error instanceof ProblemError)) {
+    return START_FAILED_MESSAGE;
+  }
   return error.status === 409 ? NOT_PAYABLE_MESSAGE : failureMessage(error, START_FAILED_MESSAGE);
 }
 
@@ -20,7 +22,9 @@ export function PayNowButton({ orderId }: { orderId: string }) {
     mutationFn: async () => {
       const { redirectUrl } = await startPayment(orderId);
       const token = paymentTokenFrom(redirectUrl);
-      if (token === null) throw new Error('Unexpected payment page address');
+      if (token === null) {
+        throw new Error('Unexpected payment page address');
+      }
       return token;
     },
     onSuccess: (token) => navigate({ to: '/fake-psp/$token', params: { token } }),
@@ -33,7 +37,9 @@ export function PayNowButton({ orderId }: { orderId: string }) {
         aria-disabled={start.isPending || undefined}
         className="aria-disabled:pointer-events-none aria-disabled:opacity-50"
         onClick={() => {
-          if (!start.isPending) start.mutate();
+          if (!start.isPending) {
+            start.mutate();
+          }
         }}
       >
         Pay now

@@ -62,7 +62,7 @@ test('the anonymous admin page has no accessibility violations', async ({ page }
 });
 
 // The admin write pages. Read-only: nothing is saved, and no seed product is edited.
-async function openAdminWritePages(page: Page): Promise<string[]> {
+async function openAdminWritePages(page: Page): Promise<Array<string>> {
   const oakDesk = await findAdminProductBySlug(page, 'oak-desk');
   const paths = ['/admin/products/new', '/admin/audit', `/admin/products/${oakDesk.id}`];
   for (const path of paths) {

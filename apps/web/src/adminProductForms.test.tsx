@@ -49,8 +49,8 @@ describe('new product page', () => {
       expect(screen.getByLabelText(label)).toBeTruthy();
     }
     expect(screen.getByRole('button', { name: 'Create product' })).toBeTruthy();
-    expect((screen.getByLabelText('Slug') as HTMLInputElement).readOnly).toBe(false);
-    expect((screen.getByLabelText('Active') as HTMLInputElement).checked).toBe(false);
+    expect(screen.getByLabelText<HTMLInputElement>('Slug').readOnly).toBe(false);
+    expect(screen.getByLabelText<HTMLInputElement>('Active').checked).toBe(false);
     expect(document.title).toBe('New product | Shop');
     expect(
       within(screen.getByLabelText('Category'))
@@ -60,7 +60,7 @@ describe('new product page', () => {
   });
 
   it('waits for the categories', async () => {
-    stubAdminApi({ '/api/categories': () => new Promise<Response>(() => undefined) });
+    stubAdminApi({ '/api/categories': () => new Promise<Response>(() => {}) });
     renderApp('/admin/products/new');
 
     expect((await screen.findByRole('status')).textContent).toBe('Loading categories');
@@ -203,9 +203,13 @@ describe('new product page', () => {
     let attempt = 0;
     stubAdminApi({
       '/api/admin/products': (_url, request) => {
-        if (request.method !== 'POST') return jsonResponse(adminProductPage([]));
+        if (request.method !== 'POST') {
+          return jsonResponse(adminProductPage([]));
+        }
         attempt += 1;
-        if (attempt === 1) return new Response('boom', { status: 500 });
+        if (attempt === 1) {
+          return new Response('boom', { status: 500 });
+        }
         throw new TypeError('offline');
       },
     });
@@ -244,7 +248,7 @@ describe('new product page', () => {
     const fetchMock = stubAdminApi({
       '/api/admin/products': (_url, request) =>
         request.method === 'POST'
-          ? new Promise<Response>(() => undefined)
+          ? new Promise<Response>(() => {})
           : jsonResponse(adminProductPage([])),
     });
     renderApp('/admin/products/new');

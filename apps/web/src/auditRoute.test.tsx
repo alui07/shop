@@ -1,14 +1,10 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { adminMe, anonymousMe, auditEvent, auditPage, customerMe } from '@/test/fixtures';
-import {
-  jsonResponse,
-  problemResponse,
-  stubFetch,
-  urlsRequested,
-  type Responder,
-} from '@/test/fetchStub';
+import { jsonResponse, problemResponse, stubFetch, urlsRequested } from '@/test/fetchStub';
+import type { Responder } from '@/test/fetchStub';
 import { renderApp } from '@/test/renderApp';
+import { present } from '@/lib/present';
 
 afterEach(() => {
   cleanup();
@@ -48,7 +44,7 @@ describe('audit log', () => {
     expect(document.title).toBe('Audit log | Shop');
     expect(screen.getByRole('columnheader', { name: 'Trace (unverified)' })).toBeTruthy();
     expect(rows).toHaveLength(3);
-    const first = within(rows[1] as HTMLElement);
+    const first = within(present(rows[1], 'an audit row'));
     expect(first.getByText('<b>Mallory</b>').tagName).toBe('BDI');
     expect(first.getByText('product.created')).toBeTruthy();
     expect(first.getByRole('link', { name: 'Product 9' }).getAttribute('href')).toBe(
@@ -59,13 +55,13 @@ describe('audit log', () => {
     const changes = first.getAllByRole('listitem').map((item) => item.textContent);
     expect(changes).toEqual(['name: (none) → Pine desk', 'active: true → false']);
     expect(first.getByText('Pine desk').tagName).toBe('BDI');
-    const second = within(rows[2] as HTMLElement);
+    const second = within(present(rows[2], 'an audit row'));
     expect(second.getByText('none')).toBeTruthy();
     expect(second.getByText('Oak chair').tagName).toBe('BDI');
   });
 
   it('shows a loading message first', async () => {
-    stubAudit(() => new Promise<Response>(() => undefined));
+    stubAudit(() => new Promise<Response>(() => {}));
     renderApp('/admin/audit');
 
     expect((await screen.findByRole('status')).textContent).toBe('Loading audit log');

@@ -28,7 +28,7 @@ Known limit: search matches whole words (after English stemming). There is no pr
 - The integration test `OpenApiContractIT` fetches the live document, normalises it and compares it with the committed file. The failure message says to run `make api-spec`. This runs in `make test`.
 - `make lint` runs `generate:api:check` in `apps/web`, which fails if `src/api/schema.d.ts` differs from what `openapi-typescript` generates from the committed document. It likewise runs `generate:routes:check` for the generated route tree.
 
-**`make generate`** rewrites everything in order: `api-spec` (runs only `OpenApiContractIT` with `UPDATE_OPENAPI=true`, no coverage gate), then `web-api-client` (regenerates `schema.d.ts`), then the route tree. Commit the results. Both generated files are excluded from Prettier and ESLint, since the staleness check compares raw generator output.
+**`make generate`** rewrites everything in order: `api-spec` (runs only `OpenApiContractIT` with `UPDATE_OPENAPI=true`, no coverage gate), then `web-api-client` (regenerates `schema.d.ts`), then the route tree. Commit the results. Both generated files are excluded from Prettier and Oxlint, since the staleness check compares raw generator output.
 
 **springdoc updates can change the spec.** A springdoc upgrade may reorder or reword the document. Renovate groups springdoc packages in their own pull request; that PR is expected to need `make generate` before `make test` and `make lint` pass. The same applies to updates of `openapi-typescript` and the TanStack Router packages, which can change the generated client or route tree and then fail the staleness checks in `make lint`.
 

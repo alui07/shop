@@ -1,14 +1,11 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { anonymousMe, cartLine, cartOf, customerMe, ORDER_ID, orderOf } from '@/test/fixtures';
-import {
-  jsonResponse,
-  problemResponse,
-  stubFetch,
-  urlsRequested,
-  type Responder,
-} from '@/test/fetchStub';
+import { jsonResponse, problemResponse, stubFetch, urlsRequested } from '@/test/fetchStub';
+import type { Responder } from '@/test/fetchStub';
 import { renderApp } from '@/test/renderApp';
+
+const noop = () => {};
 
 afterEach(() => {
   cleanup();
@@ -18,7 +15,11 @@ afterEach(() => {
 
 const cart = cartOf([cartLine('oak-chair', 'Oak chair', 2), cartLine('pine-chair', 'Pine chair')]);
 
-function problem(status: number, name: string, errors: { field: string; message: string }[] = []) {
+function problem(
+  status: number,
+  name: string,
+  errors: Array<{ field: string; message: string }> = [],
+) {
   return jsonResponse({ type: `tag:shop.dev,2026:${name}`, status, errors }, status);
 }
 
@@ -59,7 +60,7 @@ describe('checkout view', () => {
       .map(([call]) => call)
       .find((call) => call.url.endsWith('/api/checkout'));
     expect(request?.headers.get('Idempotency-Key')).toMatch(/^[0-9a-f-]{36}$/);
-    expect(await request?.clone().json()).toEqual({ cartVersion: 3, expectedTotalMinor: 15000 });
+    expect(await request?.clone().json()).toEqual({ cartVersion: 3, expectedTotalMinor: 15_000 });
     expect(sessionStorage.getItem('checkout:3')).toBeNull();
     expect(await screen.findByText('Awaiting payment')).toBeTruthy();
   });
@@ -150,12 +151,16 @@ describe('checkout view', () => {
 
   it('keeps focus where the user put it when the cart reloads after an alert', async () => {
     let cartCalls = 0;
-    let reloadCart: () => void = () => {};
-    const reloaded = new Promise<void>((resolve) => (reloadCart = resolve));
+    let reloadCart: () => void = noop;
+    const reloaded = new Promise<void>((resolve) => {
+      reloadCart = resolve;
+    });
     stubCheckout(
       () => problem(409, 'cart-changed'),
       async () => {
-        if (++cartCalls > 1) await reloaded;
+        if (++cartCalls > 1) {
+          await reloaded;
+        }
         return jsonResponse(cart);
       },
     );
@@ -168,7 +173,9 @@ describe('checkout view', () => {
     placeOrder.focus();
     reloadCart();
     await waitFor(() => expect(document.activeElement).toBe(placeOrder));
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 20);
+    });
 
     expect(document.activeElement).toBe(placeOrder);
     expect(alert.isConnected).toBe(true);
@@ -219,7 +226,7 @@ describe('checkout view', () => {
   it('shows a loading message', async () => {
     stubCheckout(
       () => jsonResponse(orderOf(), 201),
-      () => new Promise<Response>(() => undefined),
+      () => new Promise<Response>(() => {}),
     );
     renderApp('/checkout');
 

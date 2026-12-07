@@ -8,7 +8,7 @@ function Value({ value }: { value: string | null }) {
   return <bdi>{value ?? '(none)'}</bdi>;
 }
 
-export function AuditTable({ events }: { events: readonly AuditEvent[] }) {
+export function AuditTable({ events }: { events: ReadonlyArray<AuditEvent> }) {
   return (
     <table className="w-full text-left text-sm">
       <caption className="sr-only">Changes made by administrators, newest first</caption>

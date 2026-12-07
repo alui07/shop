@@ -16,8 +16,12 @@ export function AdminProductEditView({ id, justCreated }: { id: number; justCrea
   const [initiallySaved, setInitiallySaved] = useState(justCreated);
   const [generation, setGeneration] = useState(0);
 
-  if (error instanceof ApiError && error.status === 401) return <SignInPrompt />;
-  if (error instanceof ApiError && error.status === 403) return <NoAccessPanel />;
+  if (error instanceof ApiError && error.status === 401) {
+    return <SignInPrompt />;
+  }
+  if (error instanceof ApiError && error.status === 403) {
+    return <NoAccessPanel />;
+  }
   if (error instanceof ApiError && (error.status === 404 || error.status === 400)) {
     return <NotFoundPanel title="Product not found" message="This product does not exist." />;
   }

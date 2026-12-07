@@ -11,7 +11,7 @@ const valid = {
   version: 0,
 };
 
-function problemsOf(overrides: Record<string, unknown>) {
+function problemsOf(overrides: Partial<Record<keyof typeof valid, string | number | boolean>>) {
   const result = productFormSchema.safeParse({ ...valid, ...overrides });
   return result.success ? [] : result.error.issues.map((issue) => issue.path.join('.'));
 }

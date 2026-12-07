@@ -1,5 +1,6 @@
 import { apiFetch, csrfTokenOf, fetchMe, signIn } from './support/auth';
 import { expect, test } from './support/test';
+import { parseBody, z } from './support/json';
 
 const problemJson = 'application/problem+json';
 
@@ -33,7 +34,10 @@ test('a customer is 403 on the admin API and an admin is 200', async ({ page, br
     await signIn(adminPage, 'admin');
     const allowed = await apiFetch(adminPage, '/api/admin/products?q=oak');
     expect(allowed.status).toBe(200);
-    const body = JSON.parse(allowed.body) as { items: { slug: string }[] };
+    const body = parseBody(
+      z.object({ items: z.array(z.object({ slug: z.string() })) }),
+      allowed.body,
+    );
     expect(body.items.map((item) => item.slug)).toContain('oak-desk');
   } finally {
     await adminContext.close();
@@ -81,7 +85,7 @@ test('sign-out with the CSRF token answers the Keycloak logout URL and ends the 
 
   expect(response.status).toBe(200);
   expect(response.contentType).toContain('application/json');
-  const { redirectUrl } = JSON.parse(response.body) as { redirectUrl: string };
+  const { redirectUrl } = parseBody(z.object({ redirectUrl: z.string() }), response.body);
   const target = new URL(redirectUrl);
   expect(`${target.origin}${target.pathname}`).toBe(
     'http://localhost:8089/realms/shop/protocol/openid-connect/logout',

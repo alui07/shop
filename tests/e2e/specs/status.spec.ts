@@ -1,4 +1,5 @@
 import { expect, test } from './support/test';
+import { z } from './support/json';
 
 test('the status page shows the status and version served by the API', async ({
   page,
@@ -6,7 +7,7 @@ test('the status page shows the status and version served by the API', async ({
 }) => {
   const response = await request.get('/api/status');
   expect(response.ok()).toBe(true);
-  const { version } = (await response.json()) as { version: string };
+  const { version } = z.object({ version: z.string() }).parse(await response.json());
 
   await page.goto('/status');
 

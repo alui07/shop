@@ -18,7 +18,7 @@ function PageLink({
   return (
     <Link
       to={to}
-      search={(previous: object) => ({ ...previous, page: page === 1 ? undefined : page })}
+      search={(previous) => ({ ...previous, page: page === 1 ? undefined : page })}
       className={`${ITEM_CLASS} hover:bg-accent`}
       activeOptions={{ exact: true }}
     >

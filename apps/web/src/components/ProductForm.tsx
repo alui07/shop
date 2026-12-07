@@ -3,9 +3,9 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import {
   adminProductQuery,
-  type AdminProblemError,
   createProduct,
   refreshAfterSave,
+  toAdminProblemError,
   updateProduct,
 } from '@/api/admin';
 import { categoriesQuery } from '@/api/catalog';
@@ -22,6 +22,7 @@ import {
   toSubmitErrors,
 } from '@/lib/adminForms';
 import { productFormSchema } from '@/lib/adminSchemas';
+import { present } from '@/lib/present';
 import { FieldFrame, FormAlert, SELECT_CLASS, submitAndFocus, TEXTAREA_CLASS } from './FormField';
 import { LoadingMessage } from './LoadingMessage';
 
@@ -33,15 +34,19 @@ export type ProductFormProps =
 
 export function ProductForm(props: ProductFormProps) {
   const categories = useQuery(categoriesQuery);
-  if (categories.isPending) return <LoadingMessage text="Loading categories" />;
-  if (categories.isError) return <p role="alert">The categories could not be loaded.</p>;
+  if (categories.isPending) {
+    return <LoadingMessage text="Loading categories" />;
+  }
+  if (categories.isError) {
+    return <p role="alert">The categories could not be loaded.</p>;
+  }
   return <ProductFields {...props} categories={categories.data} />;
 }
 
 function ProductFields({
   categories,
   ...props
-}: ProductFormProps & { categories: components['schemas']['Category'][] }) {
+}: ProductFormProps & { categories: Array<components['schemas']['Category']> }) {
   const queryClient = useQueryClient();
   const saved = useRef<AdminProduct>(undefined);
   const [savedVisible, setSavedVisible] = useState(props.mode === 'edit' && props.initiallySaved);
@@ -61,7 +66,7 @@ function ProductFields({
               : await createProduct(toProductInput(value));
           return undefined;
         } catch (error) {
-          const failure = error as AdminProblemError;
+          const failure = toAdminProblemError(error);
           if (failure.status >= 500 && props.mode === 'edit') {
             void queryClient.invalidateQueries({
               queryKey: adminProductQuery(props.product.id).queryKey,
@@ -72,11 +77,14 @@ function ProductFields({
       },
     },
     onSubmit: ({ formApi }) => {
-      const product = saved.current as AdminProduct;
+      const product = present(saved.current, 'the saved product');
       refreshAfterSave(queryClient, product);
       formApi.reset(toProductFormValues(product), { keepDefaultValues: true });
-      if (props.mode === 'create') props.onCreated(product);
-      else setSavedVisible(true);
+      if (props.mode === 'create') {
+        props.onCreated(product);
+      } else {
+        setSavedVisible(true);
+      }
     },
   });
 

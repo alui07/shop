@@ -1,7 +1,7 @@
 import { useForm, useStore } from '@tanstack/react-form';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
-import { adminProductQuery, type AdminProblemError, refreshAfterSave, setStock } from '@/api/admin';
+import { adminProductQuery, refreshAfterSave, setStock, toAdminProblemError } from '@/api/admin';
 import type { components } from '@/api/schema';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -13,6 +13,7 @@ import {
   toSubmitErrors,
 } from '@/lib/adminForms';
 import { stockFormSchema } from '@/lib/adminSchemas';
+import { present } from '@/lib/present';
 import { FieldFrame, FormAlert, submitAndFocus } from './FormField';
 
 type AdminProduct = components['schemas']['AdminProduct'];
@@ -35,7 +36,7 @@ export function StockForm({ product, onReload }: { product: AdminProduct; onRelo
           saved.current = await setStock(product.id, toStockInput(value));
           return undefined;
         } catch (error) {
-          const failure = error as AdminProblemError;
+          const failure = toAdminProblemError(error);
           if (failure.status >= 500) {
             void queryClient.invalidateQueries({
               queryKey: adminProductQuery(product.id).queryKey,
@@ -46,7 +47,7 @@ export function StockForm({ product, onReload }: { product: AdminProduct; onRelo
       },
     },
     onSubmit: ({ formApi }) => {
-      const updated = saved.current as AdminProduct;
+      const updated = present(saved.current, 'the saved product');
       refreshAfterSave(queryClient, updated);
       formApi.reset(toStockFormValues(updated), { keepDefaultValues: true });
       setSavedVisible(true);

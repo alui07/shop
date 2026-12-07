@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { apiFetch, csrfTokenOf } from './support/auth';
 import { registerAndVerify } from './support/registration';
 import { expect, test } from './support/test';
+import { parseBody, z } from './support/json';
 
 // Each test registers its own account, so no other spec shares its cart or its cart-write budget.
 // copper-kettle is read by product.spec and catalog.spec and written by no other spec.
@@ -31,7 +32,10 @@ function addition(page: Page, csrfToken: string | null, key: string, quantity: n
 async function quantityInCart(page: Page): Promise<number> {
   const response = await apiFetch(page, '/api/cart');
   expect(response.status, response.body).toBe(200);
-  const cart = JSON.parse(response.body) as { lines: { productSlug: string; quantity: number }[] };
+  const cart = parseBody(
+    z.object({ lines: z.array(z.object({ productSlug: z.string(), quantity: z.number() })) }),
+    response.body,
+  );
   return cart.lines.find((line) => line.productSlug === slug)?.quantity ?? 0;
 }
 

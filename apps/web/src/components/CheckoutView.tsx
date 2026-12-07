@@ -3,13 +3,13 @@ import { useNavigate } from '@tanstack/react-router';
 import { useCallback, useState } from 'react';
 import { cartQuery } from '@/api/cart';
 import { orderQuery } from '@/api/orders';
-import type { ProblemError } from '@/api/problemError';
 import type { components } from '@/api/schema';
 import { Button } from '@/components/ui/button';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { failureMessage } from '@/lib/failureMessage';
 import { formatPrice } from '@/lib/price';
-import { placeOrder, type PlaceOrderResult } from '@/lib/placeOrder';
+import { placeOrder } from '@/lib/placeOrder';
+import type { PlaceOrderResult } from '@/lib/placeOrder';
 import { customerGate } from './customerGate';
 import { LoadingMessage } from './LoadingMessage';
 
@@ -24,11 +24,11 @@ const PLACE_FAILED_MESSAGE = 'The order could not be placed. Try again.';
 
 interface Problems {
   alert: string;
-  productNames: string[];
+  productNames: Array<string>;
 }
 
 function problemsOf(result: Exclude<PlaceOrderResult, { kind: 'placed' }>, cart: Cart): Problems {
-  const namesOf = (slugs: string[]) =>
+  const namesOf = (slugs: Array<string>) =>
     slugs.map((slug) => cart.lines.find((line) => line.productSlug === slug)?.name ?? slug);
   switch (result.kind) {
     case 'cart-changed':
@@ -41,7 +41,7 @@ function problemsOf(result: Exclude<PlaceOrderResult, { kind: 'placed' }>, cart:
       return { alert: RESERVATION_LIMIT_MESSAGE, productNames: namesOf(result.slugs) };
     case 'failed':
       return {
-        alert: failureMessage(result.error as ProblemError, PLACE_FAILED_MESSAGE),
+        alert: failureMessage(result.error, PLACE_FAILED_MESSAGE),
         productNames: [],
       };
   }
@@ -58,7 +58,9 @@ export function CheckoutView() {
   const focusWhenShown = useCallback((element: HTMLDivElement | null) => element?.focus(), []);
 
   const gate = customerGate(error);
-  if (gate) return gate;
+  if (gate) {
+    return gate;
+  }
 
   const handlePlace = async (current: Cart) => {
     setPlacing(true);
@@ -72,8 +74,9 @@ export function CheckoutView() {
       return;
     }
     setProblems(problemsOf(result, current));
-    if (result.kind !== 'failed')
+    if (result.kind !== 'failed') {
       void queryClient.invalidateQueries({ queryKey: cartQuery.queryKey });
+    }
     setPlacing(false);
   };
 

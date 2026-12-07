@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { apiFetch, csrfTokenOf } from './auth';
 import { e2eDescription, uniqueProductNames } from './admin';
 import { expect } from './test';
+import { parseBody, z } from './json';
 
 export const stockedUnitPriceMinor = 1250;
 
@@ -35,7 +36,10 @@ export async function createStockedProduct(
     },
   });
   expect(created.status, created.body).toBe(201);
-  const { id, stock } = JSON.parse(created.body) as { id: number; stock: { version: number } };
+  const { id, stock } = parseBody(
+    z.object({ id: z.number(), stock: z.object({ version: z.number() }) }),
+    created.body,
+  );
   const stocked = await apiFetch(adminPage, `/api/admin/products/${id}/stock`, {
     method: 'PUT',
     csrfToken,

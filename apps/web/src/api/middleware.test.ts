@@ -1,6 +1,25 @@
 import { QueryClient } from '@tanstack/react-query';
+import { createQuerySerializer, defaultBodySerializer, defaultPathSerializer } from 'openapi-fetch';
+import type { MiddlewareCallbackParams } from 'openapi-fetch';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApiMiddleware } from './middleware';
+
+function callbackParams(request: Request): MiddlewareCallbackParams {
+  return {
+    request,
+    schemaPath: new URL(request.url).pathname,
+    params: {},
+    id: 'test',
+    options: {
+      baseUrl: 'http://localhost',
+      parseAs: 'json',
+      querySerializer: createQuerySerializer(),
+      bodySerializer: defaultBodySerializer,
+      pathSerializer: defaultPathSerializer,
+      fetch: globalThis.fetch,
+    },
+  };
+}
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -13,7 +32,7 @@ function setCookies(value: string) {
 async function sendRequest(method: string) {
   const { onRequest } = createApiMiddleware(new QueryClient());
   const request = new Request('http://localhost/api/admin/products', { method });
-  await onRequest?.({ request } as Parameters<NonNullable<typeof onRequest>>[0]);
+  await onRequest?.(callbackParams(request));
   return request;
 }
 
@@ -37,19 +56,16 @@ describe('CSRF header', () => {
   });
 });
 
-describe('401 handling', () => {
-  async function respond(path: string, status: number) {
-    const queryClient = new QueryClient();
-    const invalidate = vi.spyOn(queryClient, 'invalidateQueries').mockResolvedValue();
-    const { onResponse } = createApiMiddleware(queryClient);
-    const request = new Request(`http://localhost${path}`);
-    await onResponse?.({
-      request,
-      response: new Response(null, { status }),
-    } as Parameters<NonNullable<typeof onResponse>>[0]);
-    return invalidate;
-  }
+async function respond(path: string, status: number) {
+  const queryClient = new QueryClient();
+  const invalidate = vi.spyOn(queryClient, 'invalidateQueries').mockResolvedValue();
+  const { onResponse } = createApiMiddleware(queryClient);
+  const request = new Request(`http://localhost${path}`);
+  await onResponse?.({ ...callbackParams(request), response: new Response(null, { status }) });
+  return invalidate;
+}
 
+describe('401 handling', () => {
   it('invalidates the session query', async () => {
     const invalidate = await respond('/api/admin/products', 401);
 

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { fetchStatus, type ApiStatus } from '@/api/status';
+import { fetchStatus } from '@/api/status';
+import type { ApiStatus } from '@/api/status';
 
 export type StatusState =
   { kind: 'loading' } | { kind: 'ok'; status: ApiStatus } | { kind: 'unavailable' };
@@ -16,7 +17,9 @@ export function useApiStatus(retryIntervalMs: number): StatusState {
         const status = await fetchStatus(controller.signal);
         setState({ kind: 'ok', status });
       } catch {
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted) {
+          return;
+        }
         setState({ kind: 'unavailable' });
         retryTimer = setTimeout(() => void load(), retryIntervalMs);
       }

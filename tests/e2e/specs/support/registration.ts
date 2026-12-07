@@ -2,6 +2,7 @@ import type { Browser, BrowserContext, Page } from '@playwright/test';
 import { fillKeycloakCredentials, signInLink, signOutButton } from './auth';
 import { linkIn, waitForMail } from './mailpit';
 import { expect, idpOrigin } from './test';
+import assert from 'node:assert';
 
 export interface NewAccount {
   email: string;
@@ -47,7 +48,8 @@ export async function verifyAndSetPassword(page: Page, account: NewAccount): Pro
 
 export async function verificationLinkFor(email: string): Promise<string> {
   const [message] = await waitForMail(`to:"${email}"`, (m) => m.recipients.includes(email));
-  const link = linkIn(message as NonNullable<typeof message>, /https?:\/\/\S+action-token\S*/);
+  assert.ok(message, `no verification mail for ${email}`);
+  const link = linkIn(message, /https?:\/\/\S+action-token\S*/);
   // Keycloak builds the link from its public hostname; the browser reaches that origin through the host mapping.
   const url = new URL(link);
   return `${idpOrigin}${url.pathname}${url.search}`;
