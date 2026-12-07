@@ -18,7 +18,6 @@ export default defineConfig({
     'quality/no-unknown-returns': 'off',
     'unicorn/prefer-set-has': 'off',
     'unicorn/prefer-string-raw': 'off',
-    'unicorn/prefer-top-level-await': 'off',
   },
   overrides: [
     {
@@ -40,6 +39,11 @@ export default defineConfig({
     {
       files: ['src/lib/zod.ts'],
       rules: { 'no-restricted-imports': 'off' },
+    },
+    // The rule is not type-aware: it reads zod's schema fallback `.catch(value)` as a promise chain.
+    {
+      files: ['src/lib/catalogSearch.ts', 'src/routes/admin.products.$id.tsx'],
+      rules: { 'unicorn/prefer-top-level-await': 'off' },
     },
     // Temporary: the preset re-enables this rule for TypeScript files.
     {
