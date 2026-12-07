@@ -5,6 +5,8 @@ import { jsonResponse, problemResponse, stubFetch } from '@/test/fetchStub';
 import type { Responder } from '@/test/fetchStub';
 import { renderApp } from '@/test/renderApp';
 
+const noop = () => {};
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -82,7 +84,7 @@ describe('product route', () => {
   });
 
   it('shows a loading message while the product is pending', async () => {
-    let release: () => void = () => undefined;
+    let release: () => void = noop;
     stubProduct(
       () =>
         new Promise((resolve) => {

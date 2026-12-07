@@ -6,6 +6,8 @@ import type { Responder } from '@/test/fetchStub';
 import { isReturnedFromPayment, RETURNED_FROM_PAYMENT } from '@/lib/paymentState';
 import { renderApp } from '@/test/renderApp';
 
+const noop = () => {};
+
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
@@ -93,7 +95,7 @@ describe('Pay now', () => {
   });
 
   it('ignores a second click while the payment starts', async () => {
-    let release: (response: Response) => void = () => undefined;
+    let release: (response: Response) => void = noop;
     const fetchMock = stubShop({
       [orderPath]: () => jsonResponse(orderOf()),
       [`${orderPath}/payment`]: () =>
@@ -148,15 +150,31 @@ describe('Pay now', () => {
   });
 });
 
-describe('fake provider page', () => {
-  function stubPayment(complete: Responder, payment: unknown = pspPayment) {
-    return stubShop({
-      [pspPath]: () => jsonResponse(payment),
-      [`${pspPath}/complete`]: complete,
-      [orderPath]: () => jsonResponse(orderOf({ status: 'PAID', paymentStatus: 'SUCCEEDED' })),
-    });
-  }
+function stubPayment(complete: Responder, payment: unknown = pspPayment) {
+  return stubShop({
+    [pspPath]: () => jsonResponse(payment),
+    [`${pspPath}/complete`]: complete,
+    [orderPath]: () => jsonResponse(orderOf({ status: 'PAID', paymentStatus: 'SUCCEEDED' })),
+  });
+}
 
+const conflict = () =>
+  new Response(
+    JSON.stringify({ type: 'tag:shop.dev,2026:payment-state', status: 409, title: 'x' }),
+    { status: 409, headers: { 'Content-Type': 'application/problem+json' } },
+  );
+
+function stubConflict(secondRead: Responder) {
+  let reads = 0;
+  stubShop({
+    [pspPath]: (url, request) =>
+      ++reads === 1 ? jsonResponse(pspPayment) : secondRead(url, request),
+    [`${pspPath}/complete`]: conflict,
+    [orderPath]: () => jsonResponse(orderOf({ status: 'PAID', paymentStatus: 'SUCCEEDED' })),
+  });
+}
+
+describe('fake provider page', () => {
   it('shows the amount, reference, expiry and the test banner', async () => {
     stubPayment(() => jsonResponse(pspPayment));
     renderApp('/fake-psp/tok_1');
@@ -205,7 +223,7 @@ describe('fake provider page', () => {
   });
 
   it('ignores a second click while completing', async () => {
-    let release: (response: Response) => void = () => undefined;
+    let release: (response: Response) => void = noop;
     const fetchMock = stubPayment(
       () =>
         new Promise<Response>((resolve) => {
@@ -242,22 +260,6 @@ describe('fake provider page', () => {
     expect(screen.getByRole('link', { name: 'Back to order' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Pay' })).toBeNull();
   });
-
-  const conflict = () =>
-    new Response(
-      JSON.stringify({ type: 'tag:shop.dev,2026:payment-state', status: 409, title: 'x' }),
-      { status: 409, headers: { 'Content-Type': 'application/problem+json' } },
-    );
-
-  function stubConflict(secondRead: Responder) {
-    let reads = 0;
-    stubShop({
-      [pspPath]: (url, request) =>
-        ++reads === 1 ? jsonResponse(pspPayment) : secondRead(url, request),
-      [`${pspPath}/complete`]: conflict,
-      [orderPath]: () => jsonResponse(orderOf({ status: 'PAID', paymentStatus: 'SUCCEEDED' })),
-    });
-  }
 
   it('says the payment is already completed when the refreshed payment is no longer pending', async () => {
     stubConflict(() => jsonResponse({ ...pspPayment, status: 'SUCCEEDED' }));
@@ -389,21 +391,21 @@ describe('fake provider page', () => {
   });
 });
 
+function renderReturning(responders: Record<string, Responder>) {
+  const fetchMock = stubShop(responders);
+  const router = renderApp('/');
+  return { fetchMock, router };
+}
+
+async function arrive(router: ReturnType<typeof renderApp>) {
+  await router.navigate({
+    to: '/orders/$id',
+    params: { id: ORDER_ID },
+    state: RETURNED_FROM_PAYMENT,
+  });
+}
+
 describe('waiting for the payment confirmation', () => {
-  function renderReturning(responders: Record<string, Responder>) {
-    const fetchMock = stubShop(responders);
-    const router = renderApp('/');
-    return { fetchMock, router };
-  }
-
-  async function arrive(router: ReturnType<typeof renderApp>) {
-    await router.navigate({
-      to: '/orders/$id',
-      params: { id: ORDER_ID },
-      state: RETURNED_FROM_PAYMENT,
-    });
-  }
-
   it.each(['PENDING_PAYMENT', 'EXPIRED'] as const)(
     'polls a %s order and shows the paid order with its late note',
     async (status) => {

@@ -30,11 +30,11 @@ describe('saveReturnTo', () => {
   });
 });
 
-describe('takeReturnTo', () => {
-  function stored(value: string) {
-    window.sessionStorage.setItem(KEY, value);
-  }
+function stored(value: string) {
+  window.sessionStorage.setItem(KEY, value);
+}
 
+describe('takeReturnTo', () => {
   it('returns nothing when nothing was saved', () => {
     expect(takeReturnTo(true)).toBeNull();
   });

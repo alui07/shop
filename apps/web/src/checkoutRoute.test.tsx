@@ -5,6 +5,8 @@ import { jsonResponse, problemResponse, stubFetch, urlsRequested } from '@/test/
 import type { Responder } from '@/test/fetchStub';
 import { renderApp } from '@/test/renderApp';
 
+const noop = () => {};
+
 afterEach(() => {
   cleanup();
   sessionStorage.clear();
@@ -149,7 +151,7 @@ describe('checkout view', () => {
 
   it('keeps focus where the user put it when the cart reloads after an alert', async () => {
     let cartCalls = 0;
-    let reloadCart: () => void = () => {};
+    let reloadCart: () => void = noop;
     const reloaded = new Promise<void>((resolve) => {
       reloadCart = resolve;
     });

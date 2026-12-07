@@ -14,6 +14,8 @@ import type { Responder } from '@/test/fetchStub';
 import { renderApp } from '@/test/renderApp';
 import { present } from '@/lib/present';
 
+const noop = () => {};
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -98,7 +100,7 @@ describe('cart view', () => {
   });
 
   it('keeps the line controls focusable but inert while a change is pending', async () => {
-    let finish: () => void = () => {};
+    let finish: () => void = noop;
     const gate = new Promise<void>((resolve) => {
       finish = resolve;
     });

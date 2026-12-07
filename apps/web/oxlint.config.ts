@@ -18,7 +18,6 @@ export default defineConfig({
     'quality/no-object-parameters': 'off',
     'quality/no-unknown-returns': 'off',
     'typescript/no-misused-spread': 'off',
-    'unicorn/consistent-function-scoping': 'off',
     'unicorn/prefer-set-has': 'off',
     'unicorn/prefer-string-raw': 'off',
     'unicorn/prefer-top-level-await': 'off',

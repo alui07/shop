@@ -6,6 +6,8 @@ import type { Responder } from '@/test/fetchStub';
 import { renderApp } from '@/test/renderApp';
 import { present } from '@/lib/present';
 
+const noop = () => {};
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -206,7 +208,7 @@ describe('catalog states', () => {
   });
 
   it('shows a loading message while products are pending', async () => {
-    let release: () => void = () => undefined;
+    let release: () => void = noop;
     stubCatalog(
       () =>
         new Promise((resolve) => {
@@ -241,19 +243,19 @@ describe('catalog states', () => {
   });
 });
 
-describe('pagination', () => {
-  const manyPages = () =>
-    stubCatalog((url) => {
-      const page = Number(url.searchParams.get('page') ?? 0) + 1;
-      return jsonResponse(
-        productPage([productSummary(`p${page}`, `Product ${page}`)], {
-          page: page - 1,
-          totalPages: 8,
-          totalItems: 96,
-        }),
-      );
-    });
+const manyPages = () =>
+  stubCatalog((url) => {
+    const page = Number(url.searchParams.get('page') ?? 0) + 1;
+    return jsonResponse(
+      productPage([productSummary(`p${page}`, `Product ${page}`)], {
+        page: page - 1,
+        totalPages: 8,
+        totalItems: 96,
+      }),
+    );
+  });
 
+describe('pagination', () => {
   it('marks the current page and offers Previous and Next', async () => {
     manyPages();
     renderApp('/?page=4');

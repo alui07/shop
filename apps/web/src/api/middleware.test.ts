@@ -56,16 +56,16 @@ describe('CSRF header', () => {
   });
 });
 
-describe('401 handling', () => {
-  async function respond(path: string, status: number) {
-    const queryClient = new QueryClient();
-    const invalidate = vi.spyOn(queryClient, 'invalidateQueries').mockResolvedValue();
-    const { onResponse } = createApiMiddleware(queryClient);
-    const request = new Request(`http://localhost${path}`);
-    await onResponse?.({ ...callbackParams(request), response: new Response(null, { status }) });
-    return invalidate;
-  }
+async function respond(path: string, status: number) {
+  const queryClient = new QueryClient();
+  const invalidate = vi.spyOn(queryClient, 'invalidateQueries').mockResolvedValue();
+  const { onResponse } = createApiMiddleware(queryClient);
+  const request = new Request(`http://localhost${path}`);
+  await onResponse?.({ ...callbackParams(request), response: new Response(null, { status }) });
+  return invalidate;
+}
 
+describe('401 handling', () => {
   it('invalidates the session query', async () => {
     const invalidate = await respond('/api/admin/products', 401);
 
