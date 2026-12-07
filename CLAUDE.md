@@ -12,30 +12,33 @@ Update `STATUS.md` at every step change (brief written, challenge done, implemen
 
 ## Process per slice
 
-All agents are Opus except the Sonnet implementers.
+Each slice runs through the global `agent-workflow` skill and ends with `git-handoff`. This repo sets these parameters:
 
-1. **Brief.** An agent reads the code, checks versions against registries and official docs, and writes `docs/plans/slice-N-brief.md`.
-2. **Design challenge.** One fresh challenger per slice, given only the brief and the code. For the high-risk slices (3: auth, sessions, CSRF, roles; 4: checkout, stock reservation, idempotency, payment webhooks; 6: supply chain, signing, GitOps) a second challenger runs independently with a security and failure-mode lens: threat model and trust boundaries, authorisation design, replay and concurrency, secrets handling, and what breaks or leaks when a dependency fails. Accepted findings from both are appended to the brief as amendments; the body is not rewritten.
-3. **Implementation.** Sonnet agents in parallel on non-overlapping files (api, web, deploy, e2e, docs). Each verifies with real commands in containers.
-4. **Integration.** The orchestrator runs `make ci`, plus `make cluster-up deploy cluster-e2e` whenever app, deploy or e2e code changes (CI runs it on every PR), and `make dev` where the slice changes the dev stack.
-5. **Review.** A fresh agent reviews the diff without the orchestrator's conclusions. Fix and resubmit until it approves. Slices 3, 4 and 6 add a second, security-only reviewer on the same diff (authentication and sessions, authorisation on every endpoint, input abuse, concurrency and replay, secrets, what an attacker can reach); both must approve.
-6. **Report.** Record each round's findings and resolutions in `STATUS.md`, report them to the owner, and give the git commands for the owner to run.
+- **Brief:** `docs/plans/slice-N-brief.md`.
+- **Second challenger and reviewer:** only on the high-risk slices, 3 (auth, sessions, CSRF, roles), 4 (checkout, stock reservation, idempotency, payment webhooks) and 6 (supply chain, signing, GitOps).
+  - The challenger's lens is threat model and trust boundaries, authorisation design, replay and concurrency, secrets handling, and what breaks or leaks when a dependency fails.
+  - The reviewer's lens is security only: authentication and sessions, authorisation on every endpoint, input abuse, concurrency and replay, secrets, and what an attacker can reach.
+- **Implementer split:** api, web, deploy, e2e, docs.
+- **Integration:**
+  - always `make ci`
+  - `make cluster-up deploy cluster-e2e` whenever app, deploy or e2e code changes (CI runs it on every PR)
+  - `make dev` where the slice changes the dev stack
+- **Records:** each review round's findings and resolutions go in `STATUS.md`.
 
 Why the second challenger and reviewer only on slices 3, 4 and 6 (decided 2026-11-17): agents with the same brief and lens mostly duplicate each other, while in slices 0 and 1 two reviewers with different focus each found real defects the other missed. A second agent earns its cost only with a different angle, on slices where a missed flaw is expensive.
 
 ## Rules for every agent prompt
 
-Put these in every agent prompt; agents do not see this file's context otherwise.
+Copy these into every agent prompt, after the base rules in `agent-workflow`. Agents don't see this file otherwise.
 
-- Run every tool through the `Makefile`; nothing is installed on the host. Never install system packages.
+- Run every tool through the `Makefile`.
 - If Docker fails with a permission error, the shell lacks the `docker` group: prefix with `sg docker -c "..."`.
-- No git commands except read-only `git status` and `git diff`. The owner runs all others (add, commit, branch, switch, stash, push, and so on).
 - Coverage gates are 100%: line and branch for the API; lines, branches, functions and statements for the web app. The only approved exclusions are `apps/web/src/routeTree.gen.ts` and `apps/web/src/components/ui/**`. Do not add an exclusion, ignore comment or lower threshold; stop and ask the owner.
 - pnpm enforces a 7-day release-age gate (`minimumReleaseAge` in each `pnpm-workspace.yaml`); pick versions at least 7 days old rather than disabling it.
 - Every image and tool version is pinned in `deploy/versions.mk` (mostly updated by Renovate). Add new pins there. Some pins are bumped by hand together, such as the `kindest/node` digest and the schema refs; read the comments in the file before changing one.
 - Never hand-edit generated files: `services/api/openapi/openapi.json`, `apps/web/src/api/schema.d.ts`, `apps/web/src/routeTree.gen.ts`. Run `make generate` after changing the API contract or routes; `make lint` fails when the client or route tree is stale; `make test` fails when `openapi.json` is stale.
-- Keep files under 500 lines. No working files, notes or test output in the repo root; reports go under `build/`.
-- Never commit or print secrets. The dev Postgres password in compose is local-only and the only exception.
+- Reports go under `build/`.
+- The dev Postgres password in compose is local-only and the only secret that may be committed.
 
 ## Commands
 
