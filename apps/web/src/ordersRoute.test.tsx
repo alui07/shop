@@ -82,7 +82,7 @@ describe('orders list', () => {
   });
 
   it('shows loading', async () => {
-    stubOrders({ '/api/orders': () => new Promise<Response>(() => undefined) });
+    stubOrders({ '/api/orders': () => new Promise<Response>(() => {}) });
     renderApp('/orders');
 
     expect(await screen.findByText('Loading orders')).toBeTruthy();
@@ -198,7 +198,7 @@ describe('order detail', () => {
   });
 
   it('shows loading', async () => {
-    stubOrders({ [path]: () => new Promise<Response>(() => undefined) });
+    stubOrders({ [path]: () => new Promise<Response>(() => {}) });
     renderApp(`/orders/${ORDER_ID}`);
 
     expect(await screen.findByText('Loading order')).toBeTruthy();

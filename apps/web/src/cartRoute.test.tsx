@@ -99,7 +99,9 @@ describe('cart view', () => {
 
   it('keeps the line controls focusable but inert while a change is pending', async () => {
     let finish: () => void = () => {};
-    const gate = new Promise<void>((resolve) => (finish = resolve));
+    const gate = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
     const put = vi.fn(async () => {
       await gate;
       return jsonResponse(cartOf([cartLine('oak-chair', 'Oak chair', 4)]));
@@ -206,7 +208,7 @@ describe('cart view', () => {
   });
 
   it('shows a loading message', async () => {
-    stubShop(customerMe, () => new Promise<Response>(() => undefined));
+    stubShop(customerMe, () => new Promise<Response>(() => {}));
     renderApp('/cart');
 
     expect(await screen.findByText('Loading cart')).toBeTruthy();

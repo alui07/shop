@@ -60,7 +60,7 @@ describe('new product page', () => {
   });
 
   it('waits for the categories', async () => {
-    stubAdminApi({ '/api/categories': () => new Promise<Response>(() => undefined) });
+    stubAdminApi({ '/api/categories': () => new Promise<Response>(() => {}) });
     renderApp('/admin/products/new');
 
     expect((await screen.findByRole('status')).textContent).toBe('Loading categories');
@@ -248,7 +248,7 @@ describe('new product page', () => {
     const fetchMock = stubAdminApi({
       '/api/admin/products': (_url, request) =>
         request.method === 'POST'
-          ? new Promise<Response>(() => undefined)
+          ? new Promise<Response>(() => {})
           : jsonResponse(adminProductPage([])),
     });
     renderApp('/admin/products/new');

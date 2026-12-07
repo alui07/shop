@@ -79,7 +79,9 @@ describe('StatusView', () => {
     const signal = fetchMock.mock.calls[0]?.[0].signal;
 
     unmount();
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 50);
+    });
 
     expect(signal?.aborted).toBe(true);
     expect(fetchMock).toHaveBeenCalledTimes(1);

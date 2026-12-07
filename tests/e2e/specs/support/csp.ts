@@ -59,7 +59,12 @@ export async function collectBrowserDiagnostics(page: Page): Promise<BrowserDiag
 // Violation reports travel through an asynchronous binding, so let the page go quiet before asserting.
 export async function settle(page: Page): Promise<void> {
   await page.waitForLoadState('networkidle');
-  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 250)));
+  await page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        setTimeout(resolve, 250);
+      }),
+  );
 }
 
 // Chromium ignores COOP on plain http outside localhost; the test stack is http://gateway:8080.

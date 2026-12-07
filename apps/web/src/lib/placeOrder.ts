@@ -24,7 +24,9 @@ export type PlaceOrderResult =
   | { kind: 'failed'; error: ProblemError };
 
 const sleep = (milliseconds: number) =>
-  new Promise<void>((resolve) => setTimeout(resolve, milliseconds));
+  new Promise<void>((resolve) => {
+    setTimeout(resolve, milliseconds);
+  });
 
 async function attempt(
   key: string,

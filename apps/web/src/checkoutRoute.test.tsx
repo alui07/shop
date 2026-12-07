@@ -150,7 +150,9 @@ describe('checkout view', () => {
   it('keeps focus where the user put it when the cart reloads after an alert', async () => {
     let cartCalls = 0;
     let reloadCart: () => void = () => {};
-    const reloaded = new Promise<void>((resolve) => (reloadCart = resolve));
+    const reloaded = new Promise<void>((resolve) => {
+      reloadCart = resolve;
+    });
     stubCheckout(
       () => problem(409, 'cart-changed'),
       async () => {
@@ -169,7 +171,9 @@ describe('checkout view', () => {
     placeOrder.focus();
     reloadCart();
     await waitFor(() => expect(document.activeElement).toBe(placeOrder));
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 20);
+    });
 
     expect(document.activeElement).toBe(placeOrder);
     expect(alert.isConnected).toBe(true);
@@ -220,7 +224,7 @@ describe('checkout view', () => {
   it('shows a loading message', async () => {
     stubCheckout(
       () => jsonResponse(orderOf(), 201),
-      () => new Promise<Response>(() => undefined),
+      () => new Promise<Response>(() => {}),
     );
     renderApp('/checkout');
 

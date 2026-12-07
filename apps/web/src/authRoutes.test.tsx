@@ -38,7 +38,7 @@ function stubShop(me: Response | (() => Response), extra: Parameters<typeof stub
 describe('header', () => {
   it('shows nothing about the session until it is known', async () => {
     stubFetch({
-      '/api/me': () => new Promise<Response>(() => undefined),
+      '/api/me': () => new Promise<Response>(() => {}),
       '/api/categories': () => jsonResponse(categories),
       '/api/products': () => jsonResponse(productPage([oakChair])),
     });

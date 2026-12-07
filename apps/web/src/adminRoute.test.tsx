@@ -25,7 +25,7 @@ const twoProducts = () =>
 
 describe('admin layout', () => {
   it('shows a loading message while the session is being read', async () => {
-    stubFetch({ '/api/me': () => new Promise<Response>(() => undefined) });
+    stubFetch({ '/api/me': () => new Promise<Response>(() => {}) });
     renderApp('/admin');
 
     expect((await screen.findByRole('status')).textContent).toBe('Loading');
@@ -75,7 +75,7 @@ describe('admin products', () => {
   });
 
   it('shows a loading message first', async () => {
-    stubAdmin(adminMe, () => new Promise<Response>(() => undefined));
+    stubAdmin(adminMe, () => new Promise<Response>(() => {}));
     renderApp('/admin');
 
     expect((await screen.findByRole('status')).textContent).toBe('Loading products');

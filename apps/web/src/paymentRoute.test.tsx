@@ -96,7 +96,10 @@ describe('Pay now', () => {
     let release: (response: Response) => void = () => undefined;
     const fetchMock = stubShop({
       [orderPath]: () => jsonResponse(orderOf()),
-      [`${orderPath}/payment`]: () => new Promise<Response>((resolve) => (release = resolve)),
+      [`${orderPath}/payment`]: () =>
+        new Promise<Response>((resolve) => {
+          release = resolve;
+        }),
     });
     renderApp(`/orders/${ORDER_ID}`);
 
@@ -203,7 +206,12 @@ describe('fake provider page', () => {
 
   it('ignores a second click while completing', async () => {
     let release: (response: Response) => void = () => undefined;
-    const fetchMock = stubPayment(() => new Promise<Response>((resolve) => (release = resolve)));
+    const fetchMock = stubPayment(
+      () =>
+        new Promise<Response>((resolve) => {
+          release = resolve;
+        }),
+    );
     renderApp('/fake-psp/tok_1');
 
     const pay = await screen.findByRole('button', { name: 'Pay' });
@@ -374,7 +382,7 @@ describe('fake provider page', () => {
   });
 
   it('shows loading', async () => {
-    stubShop({ [pspPath]: () => new Promise<Response>(() => undefined) });
+    stubShop({ [pspPath]: () => new Promise<Response>(() => {}) });
     renderApp('/fake-psp/tok_1');
 
     expect(await screen.findByText('Loading payment')).toBeTruthy();

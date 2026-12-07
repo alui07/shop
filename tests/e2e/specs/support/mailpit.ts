@@ -88,7 +88,9 @@ export function isOrderConfirmationFor(orderId: string, recipient: string) {
 const duplicateMailWindowMs = 3_000;
 
 async function waitForPossibleDuplicates(): Promise<void> {
-  await new Promise((resolve) => setTimeout(resolve, duplicateMailWindowMs));
+  await new Promise((resolve) => {
+    setTimeout(resolve, duplicateMailWindowMs);
+  });
 }
 
 export async function expectExactlyOneOrderMail(orderId: string, recipient: string): Promise<void> {

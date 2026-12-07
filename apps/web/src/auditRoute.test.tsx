@@ -61,7 +61,7 @@ describe('audit log', () => {
   });
 
   it('shows a loading message first', async () => {
-    stubAudit(() => new Promise<Response>(() => undefined));
+    stubAudit(() => new Promise<Response>(() => {}));
     renderApp('/admin/audit');
 
     expect((await screen.findByRole('status')).textContent).toBe('Loading audit log');

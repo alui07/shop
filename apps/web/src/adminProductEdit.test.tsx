@@ -34,7 +34,7 @@ describe('edit product page', () => {
   });
 
   it('shows a loading message first', async () => {
-    stubAdminApi({ '/api/admin/products/7': () => new Promise<Response>(() => undefined) });
+    stubAdminApi({ '/api/admin/products/7': () => new Promise<Response>(() => {}) });
     renderApp('/admin/products/7');
 
     expect((await screen.findByRole('status')).textContent).toBe('Loading product');
@@ -293,7 +293,9 @@ describe('edit product page', () => {
   describe('while a save is in flight', () => {
     async function savedWhileLocked(button: string, label: string, typed: string, saved: string) {
       let release: () => void = () => undefined;
-      const gate = new Promise<void>((resolve) => (release = resolve));
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
       let served = adminProduct(7, 'Oak chair');
       stubAdminApi({
         '/api/admin/products/7': async (_url, request) => {

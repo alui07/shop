@@ -66,7 +66,9 @@ test('the raw-path helper sends every mint path variant byte for byte', async ()
     received.push(incoming.url ?? '');
     outgoing.end();
   });
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  await new Promise<void>((resolve) => {
+    server.listen(0, '127.0.0.1', resolve);
+  });
   try {
     const address = server.address();
     assert.ok(

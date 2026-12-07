@@ -111,7 +111,9 @@ describe('catalog route', () => {
     await screen.findAllByRole('article');
 
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'lamp' } });
-    await new Promise((resolve) => setTimeout(resolve, 400));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 400);
+    });
 
     expect(productQueries(fetchMock)).toHaveLength(1);
   });

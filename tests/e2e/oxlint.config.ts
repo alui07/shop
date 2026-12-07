@@ -8,7 +8,6 @@ export default defineConfig({
   // Temporary: newly failing preset rules, evaluated one per commit.
   rules: {
     'no-console': 'off',
-    'no-promise-executor-return': 'off',
     'quality/no-chained-type-assertions': 'off',
     'quality/no-known-value-widening': 'off',
     'quality/no-unsafe-dictionary-type': 'off',
