@@ -16,7 +16,7 @@ export async function productNames(page: Page): Promise<Array<string>> {
 export async function productPrices(page: Page): Promise<Array<number>> {
   const labels = await productCards(page).getByTestId('price').allInnerTexts();
   expect(labels.length).toBeGreaterThan(0);
-  return labels.map((label) => Number(label.replace(/[^\d.]/g, '')));
+  return labels.map((label) => Number(label.replaceAll(/[^\d.]/g, '')));
 }
 
 export async function openCatalog(page: Page, query = ''): Promise<void> {

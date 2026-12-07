@@ -9,7 +9,6 @@ export default defineConfig({
   rules: {
     'no-console': 'off',
     'react/rules-of-hooks': 'off',
-    'unicorn/prefer-string-replace-all': 'off',
   },
   overrides: [
     {
