@@ -13,7 +13,6 @@ export default defineConfig({
   ],
   // Temporary: newly failing preset rules, evaluated one per commit.
   rules: {
-    'import/consistent-type-specifier-style': 'off',
     'import/no-namespace': 'off',
     'no-promise-executor-return': 'off',
     'quality/no-chained-type-assertions': 'off',

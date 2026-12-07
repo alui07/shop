@@ -12,13 +12,8 @@ import {
   oakChairDetail,
   productPage,
 } from '@/test/fixtures';
-import {
-  jsonResponse,
-  problemResponse,
-  stubFetch,
-  urlsRequested,
-  type Responder,
-} from '@/test/fetchStub';
+import { jsonResponse, problemResponse, stubFetch, urlsRequested } from '@/test/fetchStub';
+import type { Responder } from '@/test/fetchStub';
 import { renderApp } from '@/test/renderApp';
 
 const ADDITIONS = '/api/cart/lines/oak-chair/additions';

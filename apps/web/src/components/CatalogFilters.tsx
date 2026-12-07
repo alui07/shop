@@ -1,5 +1,7 @@
-import { SORT_OPTIONS, type CatalogSearch } from '@/lib/catalogSearch';
-import { LabeledSelect, type SelectOption } from './LabeledSelect';
+import { SORT_OPTIONS } from '@/lib/catalogSearch';
+import type { CatalogSearch } from '@/lib/catalogSearch';
+import { LabeledSelect } from './LabeledSelect';
+import type { SelectOption } from './LabeledSelect';
 import { SearchForm } from './SearchForm';
 
 const ALL_CATEGORIES = 'All categories';

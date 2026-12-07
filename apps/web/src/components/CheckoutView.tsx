@@ -9,7 +9,8 @@ import { Button } from '@/components/ui/button';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { failureMessage } from '@/lib/failureMessage';
 import { formatPrice } from '@/lib/price';
-import { placeOrder, type PlaceOrderResult } from '@/lib/placeOrder';
+import { placeOrder } from '@/lib/placeOrder';
+import type { PlaceOrderResult } from '@/lib/placeOrder';
 import { customerGate } from './customerGate';
 import { LoadingMessage } from './LoadingMessage';
 

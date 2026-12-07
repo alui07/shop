@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { fetchStatus, type ApiStatus } from '@/api/status';
+import { fetchStatus } from '@/api/status';
+import type { ApiStatus } from '@/api/status';
 
 export type StatusState =
   { kind: 'loading' } | { kind: 'ok'; status: ApiStatus } | { kind: 'unavailable' };

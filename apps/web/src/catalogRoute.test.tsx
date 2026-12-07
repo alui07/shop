@@ -1,13 +1,8 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { categories, oakChair, pineChair, productPage, productSummary } from '@/test/fixtures';
-import {
-  jsonResponse,
-  problemResponse,
-  stubFetch,
-  urlsRequested,
-  type Responder,
-} from '@/test/fetchStub';
+import { jsonResponse, problemResponse, stubFetch, urlsRequested } from '@/test/fetchStub';
+import type { Responder } from '@/test/fetchStub';
 import { renderApp } from '@/test/renderApp';
 import { present } from '@/lib/present';
 

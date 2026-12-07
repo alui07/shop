@@ -9,13 +9,8 @@ import {
   oakChair,
   productPage,
 } from '@/test/fixtures';
-import {
-  jsonResponse,
-  problemResponse,
-  stubFetch,
-  urlsRequested,
-  type Responder,
-} from '@/test/fetchStub';
+import { jsonResponse, problemResponse, stubFetch, urlsRequested } from '@/test/fetchStub';
+import type { Responder } from '@/test/fetchStub';
 import { renderApp } from '@/test/renderApp';
 import { present } from '@/lib/present';
 

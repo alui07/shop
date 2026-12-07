@@ -1,10 +1,6 @@
 import { QueryClient } from '@tanstack/react-query';
-import {
-  createQuerySerializer,
-  defaultBodySerializer,
-  defaultPathSerializer,
-  type MiddlewareCallbackParams,
-} from 'openapi-fetch';
+import { createQuerySerializer, defaultBodySerializer, defaultPathSerializer } from 'openapi-fetch';
+import type { MiddlewareCallbackParams } from 'openapi-fetch';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApiMiddleware } from './middleware';
 

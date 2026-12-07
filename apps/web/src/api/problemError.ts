@@ -1,4 +1,5 @@
-import { problemSchema, type Problem } from '@/lib/problem';
+import { problemSchema } from '@/lib/problem';
+import type { Problem } from '@/lib/problem';
 
 /** A rejected write; `status` is 0 when the request never got an answer. */
 export class ProblemError extends Error {

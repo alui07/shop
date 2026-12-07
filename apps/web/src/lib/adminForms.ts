@@ -5,9 +5,8 @@ import {
   VERSION_CONFLICT_TYPE,
   minorToPrice,
   priceToMinor,
-  type ProductFormValues,
-  type StockFormValues,
 } from '@/lib/adminSchemas';
+import type { ProductFormValues, StockFormValues } from '@/lib/adminSchemas';
 import { tooManyAttemptsMessage } from '@/lib/failureMessage';
 import type { Problem } from '@/lib/problem';
 

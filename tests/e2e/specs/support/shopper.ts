@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
-import { apiFetch, csrfTokenOf, type Role } from './auth';
+import { apiFetch, csrfTokenOf } from './auth';
+import type { Role } from './auth';
 import { expect } from './test';
 import { parseBody, z } from './json';
 

@@ -1,6 +1,7 @@
 import { fireEvent, screen } from '@testing-library/react';
 import { adminMe, adminProduct, adminProductPage, categories } from '@/test/fixtures';
-import { jsonResponse, stubFetch, type Responder } from '@/test/fetchStub';
+import { jsonResponse, stubFetch } from '@/test/fetchStub';
+import type { Responder } from '@/test/fetchStub';
 import { z } from '@/lib/zod';
 
 export const VALIDATION = 'tag:shop.dev,2026:validation';

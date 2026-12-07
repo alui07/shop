@@ -1,5 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query';
-import { createRouter, type RouterHistory } from '@tanstack/react-router';
+import { createRouter } from '@tanstack/react-router';
+import type { RouterHistory } from '@tanstack/react-router';
 import { ErrorPanel } from '@/components/ErrorPanel';
 import { NotFoundPanel } from '@/components/NotFoundPanel';
 import { parseSearch, stringifySearch } from '@/lib/searchParams';

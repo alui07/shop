@@ -7,7 +7,6 @@ export default defineConfig({
   ignorePatterns: [...cloudflare.ignorePatterns, 'reports/**'],
   // Temporary: newly failing preset rules, evaluated one per commit.
   rules: {
-    'import/consistent-type-specifier-style': 'off',
     'no-console': 'off',
     'no-promise-executor-return': 'off',
     'quality/no-chained-type-assertions': 'off',
