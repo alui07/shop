@@ -18,14 +18,8 @@ tree_dir=${4:-}
 status=0
 fail() { printf '%s\n' "gitops-guard: $1" >&2; status=1; }
 
-repo_root=$(pwd -P)
-safe_path() {
-	case "$2" in
-	'' | /* | .. | ../* | */.. | */../*) printf '%s\n' "gitops-guard: $1 must be a repo-relative path without '..', got '$2'" >&2; exit 1 ;;
-	esac
-	lexical=$repo_root/$(printf '%s\n' "$2" | sed -e 's|//\{1,\}|/|g' -e 's|^\(\./\)*||' -e 's|/\{1,\}$||' -e 's|/\./|/|g')
-	[ "$(realpath -- "$2" 2>/dev/null)" = "$lexical" ] || { printf '%s\n' "gitops-guard: $1 '$2' resolves through a symbolic link or does not exist" >&2; exit 1; }
-}
+guard_name=gitops-guard
+. make/tree-paths.sh
 safe_path "the k8s directory" "$k8s_dir"
 safe_path "the versions file" "$VERSIONS_FILE"
 safe_path "the base versions file" "$BASE_VERSIONS_FILE"
@@ -37,17 +31,8 @@ done
 [ -z "$overlay_file" ] || safe_path "the overlay file" "$overlay_file"
 [ -z "$tree_dir" ] || safe_path "the tree directory" "$tree_dir"
 [ -d "$k8s_dir/base" ] && [ -d "$k8s_dir/components" ] && [ -d "$k8s_dir/overlays/gitops" ] || { printf '%s\n' "gitops-guard: $k8s_dir lacks base, components or overlays/gitops" >&2; exit 1; }
-for tree in "$k8s_dir/base" "$k8s_dir/components" "$k8s_dir/overlays" ${tree_dir:+"$tree_dir"}; do
-	link=$(find "$tree" -type l | head -n 1)
-	[ -z "$link" ] || { printf '%s\n' "gitops-guard: symbolic link in the tree: $link" >&2; exit 1; }
-done
-case "$stage" in
-build/gitops-guard/?*) ;;
-*) printf '%s\n' "gitops-guard: staging directory must be under build/gitops-guard/, got '$stage'" >&2; exit 1 ;;
-esac
-case "$stage" in
-*/.. | */../* | */./* | */.) printf '%s\n' "gitops-guard: staging directory must not hold '.' or '..' segments: '$stage'" >&2; exit 1 ;;
-esac
+reject_symlinks "$k8s_dir/base" "$k8s_dir/components" "$k8s_dir/overlays" ${tree_dir:+"$tree_dir"}
+safe_stage build/gitops-guard "$stage"
 [ ! -d "$stage" ] || rm -rf -- "$stage"
 mkdir -p "$stage/k8s"
 cp -R "$k8s_dir/base" "$k8s_dir/components" "$k8s_dir/overlays" "$stage/k8s/"

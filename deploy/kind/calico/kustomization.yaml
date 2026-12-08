@@ -1,9 +1,19 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
+# The one place Calico is pinned (Renovate is off for it): bump the manifest commit and the three images' newTag and digest together by hand.
+# The manifest commit is the release tag's commit; digests are the manifest lists on quay.io. make calico-pins-check parses this file.
 resources:
-  # renovate: datasource=github-tags depName=projectcalico/calico
-  # v3.32.3
-  - https://raw.githubusercontent.com/projectcalico/calico/128558a0f74d75c41d8584cfce9fdb50644e9e9a/manifests/calico.yaml
+  - https://raw.githubusercontent.com/projectcalico/calico/edf78704a2c852da907d38bca19de94e5b69893a/manifests/calico.yaml
+images:
+  - name: quay.io/calico/node
+    newTag: v3.32.4
+    digest: sha256:3487797085dbb163652640249d5e9e8d1fe85f3d87e53e839586741684a21da0
+  - name: quay.io/calico/cni
+    newTag: v3.32.4
+    digest: sha256:a7fb275dccb6638c6dc7c16466c808a2839434f29f7e86f999a5a715e6da4809
+  - name: quay.io/calico/kube-controllers
+    newTag: v3.32.4
+    digest: sha256:6f95752c620858ae76c48f0a078788b7481fe3ab5a8be5140836621beb9d8b06
 patches:
   - target:
       kind: DaemonSet

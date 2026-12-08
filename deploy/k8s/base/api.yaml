@@ -24,7 +24,7 @@ spec:
     spec:
       automountServiceAccountToken: false
       enableServiceLinks: false
-      terminationGracePeriodSeconds: 40
+      terminationGracePeriodSeconds: 65
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001

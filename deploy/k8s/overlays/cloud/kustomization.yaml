@@ -1,0 +1,328 @@
+# A render-only template of the shop on a managed cloud; make deploy refuses it. The images name GHCR repositories without digests:
+# make k8s-cloud-guard renders it with the gitops overlay's digests and keeps those bytes in build/cloud-guard/cloud.yaml.
+# Every value below that names a host, address or provider is a template value (docs/cloud-guide.md lists them).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: shop
+resources:
+  - ../../base
+  - certificate.yaml
+  - db-ca.yaml
+  - envoy-proxy.yaml
+  - external-secrets.yaml
+  - network-policies-cloud.yaml
+  - secret-store.yaml
+images:
+  - name: shop-api
+    newName: ghcr.io/alui07/shop/api
+  - name: shop-web
+    newName: ghcr.io/alui07/shop/web
+  - name: shop-keycloak
+    newName: ghcr.io/alui07/shop/keycloak
+patches:
+  # Managed Postgres and cache replace the in-cluster ones, so their clusters, workloads and policies go (this removes base's only 0.0.0.0/0 rules).
+  - patch: |-
+      $patch: delete
+      apiVersion: postgresql.cnpg.io/v1
+      kind: Cluster
+      metadata:
+        name: shop-db
+  - patch: |-
+      $patch: delete
+      apiVersion: postgresql.cnpg.io/v1
+      kind: Cluster
+      metadata:
+        name: keycloak-db
+  - patch: |-
+      $patch: delete
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: valkey
+  - patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: valkey
+  - patch: |-
+      $patch: delete
+      apiVersion: networking.k8s.io/v1
+      kind: NetworkPolicy
+      metadata:
+        name: api-to-db
+  - patch: |-
+      $patch: delete
+      apiVersion: networking.k8s.io/v1
+      kind: NetworkPolicy
+      metadata:
+        name: db-ingress
+  - patch: |-
+      $patch: delete
+      apiVersion: networking.k8s.io/v1
+      kind: NetworkPolicy
+      metadata:
+        name: db-egress
+  - patch: |-
+      $patch: delete
+      apiVersion: networking.k8s.io/v1
+      kind: NetworkPolicy
+      metadata:
+        name: api-to-valkey
+  - patch: |-
+      $patch: delete
+      apiVersion: networking.k8s.io/v1
+      kind: NetworkPolicy
+      metadata:
+        name: valkey-ingress
+  - patch: |-
+      $patch: delete
+      apiVersion: networking.k8s.io/v1
+      kind: NetworkPolicy
+      metadata:
+        name: keycloak-to-db
+  - patch: |-
+      $patch: delete
+      apiVersion: networking.k8s.io/v1
+      kind: NetworkPolicy
+      metadata:
+        name: keycloak-db-ingress
+  - patch: |-
+      $patch: delete
+      apiVersion: networking.k8s.io/v1
+      kind: NetworkPolicy
+      metadata:
+        name: keycloak-db-egress
+  # Admission (6b) verifies only namespaces that opt in.
+  - patch: |-
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: shop
+        labels:
+          policy.sigstore.dev/include: "true"
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: api
+      spec:
+        template:
+          spec:
+            containers:
+              - name: api
+                env:
+                  - name: SPRING_DATASOURCE_URL
+                    value: jdbc:postgresql://shop-db.example.internal:5432/shop?sslmode=verify-full&sslrootcert=/etc/shop/db-ca/ca.crt
+                  - name: SPRING_DATA_REDIS_HOST
+                    value: cache.example.internal
+                  - name: SPRING_DATA_REDIS_SSL_ENABLED
+                    value: 'true'
+                  - name: SPRING_MAIL_HOST
+                    value: smtp.example.com
+                  - name: SPRING_MAIL_PORT
+                    value: '587'
+                  - name: SPRING_MAIL_USERNAME
+                    valueFrom:
+                      secretKeyRef:
+                        name: shop-mail
+                        key: SMTP_USERNAME
+                  - name: SPRING_MAIL_PASSWORD
+                    valueFrom:
+                      secretKeyRef:
+                        name: shop-mail
+                        key: SMTP_PASSWORD
+                  - name: SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH
+                    value: 'true'
+                  - name: SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE
+                    value: 'true'
+                  - name: SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_REQUIRED
+                    value: 'true'
+                  - name: SHOP_MAIL_FROM
+                    value: orders@example.com
+                  - name: SHOP_PUBLIC_ORIGIN
+                    value: https://shop.example.com
+                  - name: SHOP_AUTH_ISSUER
+                    value: https://id.example.com/realms/shop
+                  - name: SHOP_AUTH_INTERNAL_REALM_URL
+                    value: http://keycloak:8080/realms/shop
+                  # Startup fails until a real provider exists (P19): the property accepts only the fake one.
+                  - name: SHOP_PAYMENT_PROVIDER
+                    value: real
+                  - name: SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES
+                    value: 10.32.0.0/14
+                volumeMounts:
+                  - name: db-ca
+                    mountPath: /etc/shop/db-ca
+                    readOnly: true
+            volumes:
+              - name: db-ca
+                configMap:
+                  name: db-ca
+  # --override false imports the realm only when it is absent: --override true would delete customers and signing keys on every restart.
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: keycloak
+      spec:
+        template:
+          spec:
+            initContainers:
+              - name: import
+                command:
+                  - bash
+                  - -c
+                  - ': "${SHOP_AUTH_CLIENT_SECRET:?}" "${SHOP_PUBLIC_ORIGIN:?}" "${SHOP_SMTP_HOST:?}"; unset username email firstName lastName; exec /opt/keycloak/bin/kc.sh import --file /opt/keycloak/data/import/shop-realm.json --override false --optimized'
+                env:
+                  - name: BASH_ENV
+                    value: ''
+                  - name: KC_DB_URL
+                    value: jdbc:postgresql://keycloak-db.example.internal:5432/keycloak?sslmode=verify-full&sslrootcert=/etc/shop/db-ca/ca.crt
+                  - name: SHOP_PUBLIC_ORIGIN
+                    value: https://shop.example.com
+                  - name: SHOP_ACCESS_TOKEN_LIFESPAN
+                    value: '300'
+                  - name: SHOP_SSL_REQUIRED
+                    value: all
+                  - name: SHOP_SMTP_HOST
+                    value: smtp.example.com
+                  - name: SHOP_SMTP_PORT
+                    value: '587'
+                  - name: SHOP_SMTP_FROM
+                    value: orders@example.com
+                  - name: SHOP_SMTP_AUTH
+                    value: 'true'
+                  - name: SHOP_SMTP_STARTTLS
+                    value: 'true'
+                  - name: SHOP_SMTP_USER
+                    valueFrom:
+                      secretKeyRef:
+                        name: shop-mail
+                        key: SMTP_USERNAME
+                  - name: SHOP_SMTP_PASSWORD
+                    valueFrom:
+                      secretKeyRef:
+                        name: shop-mail
+                        key: SMTP_PASSWORD
+                volumeMounts:
+                  - name: db-ca
+                    mountPath: /etc/shop/db-ca
+                    readOnly: true
+            containers:
+              - name: keycloak
+                env:
+                  - name: KC_DB_URL
+                    value: jdbc:postgresql://keycloak-db.example.internal:5432/keycloak?sslmode=verify-full&sslrootcert=/etc/shop/db-ca/ca.crt
+                  - name: KC_HOSTNAME
+                    value: https://id.example.com
+                  - name: KC_PROXY_HEADERS
+                    value: xforwarded
+                  - name: KC_PROXY_TRUSTED_ADDRESSES
+                    value: 10.32.0.0/14
+                volumeMounts:
+                  - name: db-ca
+                    mountPath: /etc/shop/db-ca
+                    readOnly: true
+            volumes:
+              - name: db-ca
+                configMap:
+                  name: db-ca
+  # HTTPS only, one listener per hostname, both with the certificate of shop-tls.
+  - target:
+      kind: Gateway
+      name: shop
+    patch: |-
+      - op: test
+        path: /spec/listeners/0/name
+        value: http
+      - op: test
+        path: /spec/listeners/1/name
+        value: idp
+      - op: replace
+        path: /spec/listeners
+        value:
+          - name: https
+            protocol: HTTPS
+            port: 443
+            hostname: shop.example.com
+            tls:
+              mode: Terminate
+              certificateRefs:
+                - kind: Secret
+                  name: shop-tls
+            allowedRoutes:
+              namespaces:
+                from: Same
+          - name: idp
+            protocol: HTTPS
+            port: 443
+            hostname: id.example.com
+            tls:
+              mode: Terminate
+              certificateRefs:
+                - kind: Secret
+                  name: shop-tls
+            allowedRoutes:
+              namespaces:
+                from: Same
+      - op: add
+        path: /spec/infrastructure
+        value:
+          parametersRef:
+            group: gateway.envoyproxy.io
+            kind: EnvoyProxy
+            name: shop-proxy
+  - target:
+      kind: HTTPRoute
+      name: shop
+    patch: |-
+      - op: test
+        path: /spec/parentRefs/0/sectionName
+        value: http
+      - op: replace
+        path: /spec/parentRefs/0/sectionName
+        value: https
+      - op: add
+        path: /spec/hostnames
+        value: [shop.example.com]
+      - op: test
+        path: /spec/rules/1/backendRefs/0/name
+        value: api
+      - op: add
+        path: /spec/rules/1/filters/-
+        value:
+          type: ResponseHeaderModifier
+          responseHeaderModifier:
+            set:
+              - name: Strict-Transport-Security
+                value: max-age=31536000; includeSubDomains
+      - op: test
+        path: /spec/rules/2/backendRefs/0/name
+        value: web
+      - op: add
+        path: /spec/rules/2/filters
+        value:
+          - type: ResponseHeaderModifier
+            responseHeaderModifier:
+              set:
+                - name: Strict-Transport-Security
+                  value: max-age=31536000; includeSubDomains
+  - target:
+      kind: HTTPRoute
+      name: keycloak
+    patch: |-
+      - op: add
+        path: /spec/hostnames
+        value: [id.example.com]
+      - op: test
+        path: /spec/rules/1/backendRefs/0/name
+        value: keycloak
+      - op: add
+        path: /spec/rules/1/filters/-
+        value:
+          type: ResponseHeaderModifier
+          responseHeaderModifier:
+            set:
+              - name: Strict-Transport-Security
+                value: max-age=31536000; includeSubDomains

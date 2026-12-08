@@ -60,6 +60,11 @@
       "allowedVersions": "<19"
     },
     {
+      "description": "Calico is pinned by hand in deploy/kind/calico/kustomization.yaml: set the manifest URL to the commit of the new release tag, and every images newTag and digest (manifest list on quay.io) to that release, then run make calico-pins-check and make cluster-down cluster-up",
+      "matchPackageNames": ["projectcalico/calico", "quay.io/calico/**"],
+      "enabled": false
+    },
+    {
       "description": "The digests of the shop images in deploy/k8s/overlays/gitops are written only by the bump-digests and open-digest-pr jobs after cosign and attestation verification; the bot must never touch them",
       "matchPackageNames": ["ghcr.io/alui07/shop/**"],
       "enabled": false
@@ -76,7 +81,7 @@
     },
     {
       "description": "Cluster-breaking updates stay out of the general non-major PR; the cluster-e2e job gates them. A bump of helm.sh/helm/v4 (HELM_VERSION, used by k8s-tools to render the Argo CD chart) can change the rendered settings: run make argocd-config-update and review the diff of deploy/gitops/argocd-config.expected.yaml",
-      "matchPackageNames": ["sigs.k8s.io/kind", "helm.sh/helm/v4", "docker.io/envoyproxy/gateway-helm", "cloudnative-pg", "metrics-server", "registry.k8s.io/metrics-server/metrics-server", "ghcr.io/cloudnative-pg/postgresql", "ghcr.io/cloudnative-pg/cloudnative-pg", "projectcalico/calico", "registry.k8s.io/kubectl", "ghcr.io/yannh/kubeconform", "quay.io/keycloak/keycloak"],
+      "matchPackageNames": ["sigs.k8s.io/kind", "helm.sh/helm/v4", "docker.io/envoyproxy/gateway-helm", "cloudnative-pg", "metrics-server", "registry.k8s.io/metrics-server/metrics-server", "docker.io/envoyproxy/gateway", "ghcr.io/cloudnative-pg/postgresql", "ghcr.io/cloudnative-pg/cloudnative-pg", "registry.k8s.io/kubectl", "ghcr.io/yannh/kubeconform", "quay.io/keycloak/keycloak"],
       "groupName": "cluster platform"
     }
   ],
@@ -92,12 +97,6 @@
       "customType": "regex",
       "managerFilePatterns": ["/^deploy/(k8s|kind)/.+\\.ya?ml$/"],
       "matchStrings": ["[ \\t]*# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\n[ \\t]*imageName: (?:[\\w./-]+:)?(?<currentValue>[^@\\s]+)(?:@(?<currentDigest>sha256:[a-f0-9]+))?"]
-    },
-    {
-      "description": "Calico release named in the version comment under the renovate annotation; the commit SHA in the URL is updated together with it",
-      "customType": "regex",
-      "managerFilePatterns": ["/^deploy/kind/calico/kustomization\\.yaml$/"],
-      "matchStrings": ["# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\n\\s*# (?<currentValue>v\\d+\\.\\d+\\.\\d+)\\n\\s*- \\S+/calico/(?<currentDigest>[a-f0-9]{40})/manifests"]
     }
   ]
 }

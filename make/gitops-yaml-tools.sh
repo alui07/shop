@@ -3,8 +3,9 @@
 # check-tree sees the tooling at /tools (current directory), the staged k8s tree at /stage and the trust files at /trust, and nothing else of the repository (T22).
 # Usage: gitops-yaml-tools.sh yaml-json <in.yaml> | check <route|project|application> <in.yaml> | values-json <values.yaml>
 #        | check-tree <stage> <trust dir> <valkey image> <mailpit image> | check-kustomization <stage> <file>
+#        | check-cloud <stage> <out dir> <realm file> <gitops overlay file> | cloud-render-check <context dir> <render json>   (make/cloud-guard.sh)
 # Standard output: for yaml-json, check and values-json the first line is the JSON (a v1 List of the documents, or the merged values); the following lines are "ERR <reason>" and, for project, "WL <group><TAB><kind>".
-# For check-tree every line is "ERR <reason>" (none: the tree passed).
+# For check-tree, check-cloud and cloud-render-check every line is "ERR <reason>" (none: the input passed).
 set -u
 die() { echo "gitops-yaml: $1" >&2; exit 1; }
 
@@ -66,7 +67,7 @@ parse_into() {
 # run_jq <label> <program> [jq options]: the program over $scratch/json; prints its output lines, or an ERR line when jq fails.
 run_jq() {
 	label=$1; program=$2; shift 2
-	if jq -r -f "$program" "$@" "$scratch/json" > "$scratch/jq.out" 2> "$scratch/err"; then cat "$scratch/jq.out"; else report_stderr "$label" "$scratch/err"; fi
+	if jq -r -L make -f "$program" "$@" "$scratch/json" > "$scratch/jq.out" 2> "$scratch/err"; then cat "$scratch/jq.out"; else report_stderr "$label" "$scratch/err"; fi
 }
 
 check_kustomization() {
@@ -183,6 +184,114 @@ check_tree() {
 	run_jq render make/gitops-render.jq --arg valkey "$valkey" --arg mailpit "$mailpit" --argjson shop "$shop" --argjson cnpg "$cnpg" --argjson whitelist "$whitelist"
 }
 
+# The stage-only wrapper kustomization of the cloud guard (D84, E6): the three shop repositories of the cloud overlay with the digests of the gitops overlay. Digests are read the way verify-images reads them (overlay-lib)
+# and must equal the parsed reading. Prints the wrapper as JSON on one line, or ERR lines (and returns 1).
+cloud_wrapper() {
+	file=$1
+	if ! parse_into parse_single_document "$file" "gitops overlay"; then return 1; fi
+	api=$(shop_digest "$file" api); web=$(shop_digest "$file" web); keycloak=$(shop_digest "$file" keycloak)
+	jq -c --arg api "$api" --arg web "$web" --arg keycloak "$keycloak" '
+		def digest: test("\\Asha256:[0-9a-f]{64}\\z") and (. != "sha256:" + ("0" * 64));
+		{api: $api, web: $web, keycloak: $keycloak} as $text
+		| (.items[0].images | if type == "array" then . else [] end | map(select(type == "object")) | map({key: (.name | tostring | ltrimstr("shop-")), value: .digest}) | from_entries) as $parsed
+		| if ($text | to_entries | all(.value | digest)) and ($text == ($parsed | {api, web, keycloak})) then
+			{apiVersion: "kustomize.config.k8s.io/v1beta1", kind: "Kustomization", resources: ["../cloud"],
+			 images: [{name: "ghcr.io/alui07/shop/api", digest: $api}, {name: "ghcr.io/alui07/shop/web", digest: $web}, {name: "ghcr.io/alui07/shop/keycloak", digest: $keycloak}]}
+		  else "ERR the gitops overlay digests are missing, zero, malformed, or read differently as text and as parsed YAML" end' "$scratch/json" > "$scratch/wrapper.out" 2> "$scratch/err" || { report_stderr "gitops overlay" "$scratch/err"; return 1; }
+	case "$(cat "$scratch/wrapper.out")" in
+	'"ERR '*) sed 's/^"//; s/"$//' "$scratch/wrapper.out"; return 1 ;;
+	esac
+	cat "$scratch/wrapper.out"
+}
+
+# The cloud guard in one container (stage read-only at <stage>, results in <out dir>): renders the base and the cloud overlay with the digests filled in, parses both (Helm plus the kyaml count), checks the committed
+# cloud kustomization and the folder, and runs make/cloud-render.jq. Leaves render.yaml, render.json, base.json, shop.json, realm.json and kustomization.json in <out dir>.
+# With mode update it writes expected.json (make/cloud-expected.jq over the render) after the render is parsed, and runs no check.
+check_calico() {
+	scratch=$(mktemp -d) || die "cannot create a scratch directory"
+	trap 'rm -rf -- "$scratch"' EXIT
+	parse_into parse_single_document "$1" "calico kustomization" || return 0
+	run_jq calico make/calico-pins.jq
+}
+
+check_cloud() {
+	stage=$1; out=$2; realm=$3; gitops=$4; mode=${5:-check}
+	scratch=$(mktemp -d) || die "cannot create a scratch directory"
+	trap 'rm -rf -- "$scratch"' EXIT
+	. deploy/k8s-tools/overlay-lib.sh
+	cloud_dir=$stage/k8s/overlays/cloud
+	[ -f "$cloud_dir/kustomization.yaml" ] || { echo "ERR overlays/cloud/kustomization.yaml does not exist"; return 0; }
+	# E6: the folder holds YAML files only, so no generator input, script or nested overlay joins the render unseen.
+	find "$cloud_dir" -mindepth 1 \( ! -type f -o ! -name '[a-z]*.yaml' \) | sed "s|^$cloud_dir/||" | tr -c 'A-Za-z0-9 .,:_/@()=+[]\n-' '?' | sed 's|^|ERR overlays/cloud holds something that is not a regular .yaml file: |'
+	tree=$scratch/tree
+	cp -R "$stage/k8s" "$tree"
+	mkdir -p "$tree/overlays/cloud-checked"
+	wrapper=$(cloud_wrapper "$gitops") || { printf '%s\n' "$wrapper"; return 0; }
+	printf '%s\n' "$wrapper" > "$tree/overlays/cloud-checked/kustomization.yaml"
+	printf '%s\n' "$wrapper" | jq -c '.images | map({key: (.name | ltrimstr("ghcr.io/alui07/shop/")), value: "\(.name)@\(.digest)"}) | from_entries' > "$out/shop.json"
+	if ! kubectl kustomize "$tree/base" > "$scratch/base.yaml" 2> "$scratch/err"; then report_stderr "kustomize failed on the base" "$scratch/err"; return 0; fi
+	parse_into parse_documents "$scratch/base.yaml" "base" || return 0
+	cp "$scratch/json" "$out/base.json"
+	parse_into parse_single_document "$cloud_dir/kustomization.yaml" "cloud kustomization" || return 0
+	jq -c '.items[0]' "$scratch/json" > "$out/kustomization.json"
+	if ! kubectl kustomize "$tree/overlays/cloud-checked" > "$out/render.yaml" 2> "$scratch/err"; then
+		report_stderr "kustomize failed on the cloud overlay" "$scratch/err"
+		rm -f "$out/render.yaml"
+		printf '{"items": []}\n' > "$out/render.json"
+		printf '{}\n' > "$out/realm.json"
+		cloud_render_check "$out" "$out/render.json" true
+		return 0
+	fi
+	parse_into parse_documents "$out/render.yaml" "cloud render" || return 0
+	cp "$scratch/json" "$out/render.json"
+	if [ "$mode" = update ]; then write_expected "$out/expected.json"; return 0; fi
+	read_realm "$realm" "$out/render.json" "$out/realm.json" || return 0
+	cloud_render_check "$out" "$out/render.json"
+}
+
+# E35: the expected file is written only after the program ran and its output is a JSON object (an ERR line or a jq error never reaches the committed file).
+write_expected() {
+	if ! jq -L make -f make/cloud-expected.jq "$scratch/json" > "$scratch/expected.json" 2> "$scratch/err"; then report_stderr "expected file" "$scratch/err"; return 0; fi
+	if ! jq -e 'type == "object"' "$scratch/expected.json" > /dev/null 2>&1; then echo "ERR the expected file program did not print a JSON object"; return 0; fi
+	cp "$scratch/expected.json" "$1"
+}
+
+# E32: reads the realm the way Keycloak does. Keycloak replaces ${NAME:default} in the raw file bytes with the environment of the import container, and only then parses the JSON, so this reads the raw text:
+# it refuses \u escapes (they hide a placeholder from the byte-level replacer), resolves each placeholder with the import container's env (a secretKeyRef value stands in as a fixed word; an unset name without
+# a default stays as written, as in Keycloak), and walks the resolved text with jq --stream, which reports duplicate keys that a plain parse resolves silently. Writes {exact, placeholders, escape, duplicates, resolved}.
+# Prints ERR lines when the file is not JSON.
+read_realm() {
+	realm=$1; render=$2; target=$3
+	jq -c '[.items[]? | select(.kind == "Deployment" and .metadata.name == "keycloak") | .spec.template.spec.initContainers[]? | select(.name == "import") | .env[]? | select(type == "object" and (.name | type) == "string")
+		| {key: .name, value: (if (.value | type) == "string" then .value elif has("valueFrom") then "secret-value" else "" end)}] | from_entries' "$render" > "$scratch/import-env.json" 2> "$scratch/err" || { report_stderr "cloud render" "$scratch/err"; return 1; }
+	jq -Rs 'test("\\\\u")' "$realm" > "$scratch/escape.json" 2> "$scratch/err" || { report_stderr "realm file" "$scratch/err"; return 1; }
+	jq -Rs '[scan("\\$\\{([^}]*)\\}") | .[0]] | unique' "$realm" > "$scratch/placeholders.json" 2> "$scratch/err" || { report_stderr "realm file" "$scratch/err"; return 1; }
+	jq -Rrs --slurpfile env "$scratch/import-env.json" 'gsub("\\$\\{(?<n>[A-Za-z0-9_]+)(:(?<d>[^${}\\\\]*))?\\}"; if $env[0][.n] != null then $env[0][.n] else (.d // "${\(.n)}") end)' "$realm" > "$scratch/resolved.json" 2> "$scratch/err" || { report_stderr "realm file" "$scratch/err"; return 1; }
+	# A key path is a duplicate when it starts a second time. The position is the container the next event sits in: after a leaf, the leaf's parent (so a repeated key whose value is an empty container or an object starts again);
+	# after a closing event, whose path is the last key of the closed container, the parent of that container. Closing events start no key.
+	jq -c -n --stream 'def common($a; $b): ([$a, $b] | map(length) | min) as $m | ([range(0; $m) | select($a[.] != $b[.])] | first) // $m;
+		reduce inputs as $event ({seen: {}, position: [], duplicates: []};
+			$event[0] as $path | .seen as $seen
+			| if ($event | length) == 1 then .position = $path[:-2]
+			else
+				([range(common($path; .position) + 1; ($path | length) + 1) | $path[:.]]) as $started
+				| .duplicates += ([$started[] | select($seen[tojson])] | map(tojson))
+				| .seen += ($started | map({key: tojson, value: true}) | from_entries)
+				| .position = $path[:-1] end)
+		| .duplicates | unique' "$scratch/resolved.json" > "$scratch/duplicates.json" 2> "$scratch/err" || { report_stderr "realm file" "$scratch/err"; return 1; }
+	jq -c '{sslRequired, smtpServer}' "$realm" > "$scratch/exact.json" 2> "$scratch/err" || { report_stderr "realm file" "$scratch/err"; return 1; }
+	jq -c '{sslRequired, smtpServer, users: has("users"), credentials: ([.. | objects | select(has("credentials"))] | length > 0)}' "$scratch/resolved.json" > "$scratch/resolved-fields.json" 2> "$scratch/err" || { report_stderr "realm file" "$scratch/err"; return 1; }
+	jq -c -n --slurpfile exact "$scratch/exact.json" --slurpfile placeholders "$scratch/placeholders.json" --slurpfile escape "$scratch/escape.json" --slurpfile duplicates "$scratch/duplicates.json" --slurpfile resolved "$scratch/resolved-fields.json" \
+		'{exact: $exact[0], placeholders: $placeholders[0], escape: $escape[0], duplicates: $duplicates[0], resolved: $resolved[0]}' > "$target"
+}
+
+# make/cloud-render.jq over <render json> with the context files of <context dir> (the files check_cloud leaves).
+cloud_render_check() {
+	if [ -z "${scratch:-}" ]; then scratch=$(mktemp -d) || die "cannot create a scratch directory"; trap 'rm -rf -- "$scratch"' EXIT; fi
+	cp "$2" "$scratch/json"
+	run_jq cloud make/cloud-render.jq --argjson only "${3:-false}" --slurpfile base "$1/base.json" --slurpfile shop "$1/shop.json" --slurpfile realm "$1/realm.json" --slurpfile envoy make/cloud-envoyproxy.expected.json --slurpfile expected make/cloud-render.expected.json --slurpfile kustomization "$1/kustomization.json"
+}
+
 command=${1:-}
 case "$command" in
 yaml-json)
@@ -208,5 +317,14 @@ check-tree)
 check-kustomization)
 	[ $# -eq 3 ] || die "usage: check-kustomization <stage> <file>"
 	check_kustomization "$2" "$3" ;;
+check-cloud)
+	[ $# -ge 5 ] && [ $# -le 6 ] || die "usage: check-cloud <stage> <out dir> <realm file> <gitops overlay file> [update]"
+	check_cloud "$2" "$3" "$4" "$5" "${6:-check}" ;;
+check-calico)
+	[ $# -eq 2 ] || die "usage: check-calico <kustomization file>"
+	check_calico "$2" ;;
+cloud-render-check)
+	[ $# -eq 3 ] || die "usage: cloud-render-check <context dir> <render json>"
+	cloud_render_check "$2" "$3" ;;
 *) die "unknown command '$command'" ;;
 esac

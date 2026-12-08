@@ -1,0 +1,1813 @@
+{
+  "deployments": [
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "labels": {
+          "app.kubernetes.io/name": "api",
+          "app.kubernetes.io/part-of": "shop"
+        },
+        "name": "api",
+        "namespace": "shop"
+      },
+      "spec": {
+        "revisionHistoryLimit": 3,
+        "selector": {
+          "matchLabels": {
+            "app.kubernetes.io/name": "api",
+            "app.kubernetes.io/part-of": "shop"
+          }
+        },
+        "strategy": {
+          "rollingUpdate": {
+            "maxSurge": 1,
+            "maxUnavailable": 0
+          },
+          "type": "RollingUpdate"
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app.kubernetes.io/name": "api",
+              "app.kubernetes.io/part-of": "shop"
+            }
+          },
+          "spec": {
+            "automountServiceAccountToken": false,
+            "containers": [
+              {
+                "lifecycle": {
+                  "preStop": {
+                    "sleep": {
+                      "seconds": 10
+                    }
+                  }
+                },
+                "livenessProbe": {
+                  "failureThreshold": 3,
+                  "httpGet": {
+                    "path": "/actuator/health/liveness",
+                    "port": "management"
+                  },
+                  "periodSeconds": 10,
+                  "timeoutSeconds": 2
+                },
+                "name": "api",
+                "ports": [
+                  {
+                    "containerPort": 8080,
+                    "name": "http"
+                  },
+                  {
+                    "containerPort": 8081,
+                    "name": "management"
+                  }
+                ],
+                "readinessProbe": {
+                  "failureThreshold": 3,
+                  "httpGet": {
+                    "path": "/actuator/health/readiness",
+                    "port": "management"
+                  },
+                  "periodSeconds": 5,
+                  "timeoutSeconds": 2
+                },
+                "resources": {
+                  "limits": {
+                    "cpu": "2",
+                    "memory": "768Mi"
+                  },
+                  "requests": {
+                    "cpu": "250m",
+                    "memory": "512Mi"
+                  }
+                },
+                "securityContext": {
+                  "allowPrivilegeEscalation": false,
+                  "capabilities": {
+                    "drop": [
+                      "ALL"
+                    ]
+                  },
+                  "readOnlyRootFilesystem": true
+                },
+                "startupProbe": {
+                  "failureThreshold": 90,
+                  "httpGet": {
+                    "path": "/actuator/health/liveness",
+                    "port": "management"
+                  },
+                  "periodSeconds": 2,
+                  "timeoutSeconds": 2
+                },
+                "volumeMounts": [
+                  {
+                    "mountPath": "/etc/shop/db-ca",
+                    "name": "db-ca",
+                    "readOnly": true
+                  },
+                  {
+                    "mountPath": "/tmp",
+                    "name": "tmp"
+                  }
+                ]
+              }
+            ],
+            "enableServiceLinks": false,
+            "securityContext": {
+              "runAsGroup": 10001,
+              "runAsNonRoot": true,
+              "runAsUser": 10001,
+              "seccompProfile": {
+                "type": "RuntimeDefault"
+              }
+            },
+            "terminationGracePeriodSeconds": 65,
+            "volumes": [
+              {
+                "configMap": {
+                  "name": "db-ca"
+                },
+                "name": "db-ca"
+              },
+              {
+                "emptyDir": {
+                  "sizeLimit": "128Mi"
+                },
+                "name": "tmp"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "labels": {
+          "app.kubernetes.io/name": "keycloak",
+          "app.kubernetes.io/part-of": "shop"
+        },
+        "name": "keycloak",
+        "namespace": "shop"
+      },
+      "spec": {
+        "replicas": 1,
+        "revisionHistoryLimit": 3,
+        "selector": {
+          "matchLabels": {
+            "app.kubernetes.io/name": "keycloak",
+            "app.kubernetes.io/part-of": "shop"
+          }
+        },
+        "strategy": {
+          "type": "Recreate"
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app.kubernetes.io/name": "keycloak",
+              "app.kubernetes.io/part-of": "shop"
+            }
+          },
+          "spec": {
+            "automountServiceAccountToken": false,
+            "containers": [
+              {
+                "command": [
+                  "bash",
+                  "-c",
+                  ": \"${KC_DB_PASSWORD:?}\" \"${KC_HOSTNAME:?}\"; exec /opt/keycloak/bin/kc.sh start --optimized"
+                ],
+                "livenessProbe": {
+                  "failureThreshold": 3,
+                  "httpGet": {
+                    "path": "/health/live",
+                    "port": "management"
+                  },
+                  "periodSeconds": 10,
+                  "timeoutSeconds": 3
+                },
+                "name": "keycloak",
+                "ports": [
+                  {
+                    "containerPort": 8080,
+                    "name": "http"
+                  },
+                  {
+                    "containerPort": 9000,
+                    "name": "management"
+                  }
+                ],
+                "readinessProbe": {
+                  "failureThreshold": 3,
+                  "httpGet": {
+                    "path": "/health/ready",
+                    "port": "management"
+                  },
+                  "periodSeconds": 5,
+                  "timeoutSeconds": 3
+                },
+                "resources": {
+                  "limits": {
+                    "cpu": "2",
+                    "memory": "1Gi"
+                  },
+                  "requests": {
+                    "cpu": "250m",
+                    "memory": "768Mi"
+                  }
+                },
+                "securityContext": {
+                  "allowPrivilegeEscalation": false,
+                  "capabilities": {
+                    "drop": [
+                      "ALL"
+                    ]
+                  },
+                  "readOnlyRootFilesystem": true
+                },
+                "startupProbe": {
+                  "failureThreshold": 48,
+                  "httpGet": {
+                    "path": "/health/started",
+                    "port": "management"
+                  },
+                  "periodSeconds": 5,
+                  "timeoutSeconds": 3
+                },
+                "volumeMounts": [
+                  {
+                    "mountPath": "/etc/shop/db-ca",
+                    "name": "db-ca",
+                    "readOnly": true
+                  },
+                  {
+                    "mountPath": "/tmp",
+                    "name": "tmp"
+                  },
+                  {
+                    "mountPath": "/opt/keycloak/data/tmp",
+                    "name": "data-tmp"
+                  }
+                ]
+              }
+            ],
+            "enableServiceLinks": false,
+            "initContainers": [
+              {
+                "command": [
+                  "bash",
+                  "-c",
+                  ": \"${SHOP_AUTH_CLIENT_SECRET:?}\" \"${SHOP_PUBLIC_ORIGIN:?}\" \"${SHOP_SMTP_HOST:?}\"; unset username email firstName lastName; exec /opt/keycloak/bin/kc.sh import --file /opt/keycloak/data/import/shop-realm.json --override false --optimized"
+                ],
+                "name": "import",
+                "resources": {
+                  "limits": {
+                    "cpu": "2",
+                    "memory": "1Gi"
+                  },
+                  "requests": {
+                    "cpu": "250m",
+                    "memory": "768Mi"
+                  }
+                },
+                "securityContext": {
+                  "allowPrivilegeEscalation": false,
+                  "capabilities": {
+                    "drop": [
+                      "ALL"
+                    ]
+                  },
+                  "readOnlyRootFilesystem": true
+                },
+                "volumeMounts": [
+                  {
+                    "mountPath": "/etc/shop/db-ca",
+                    "name": "db-ca",
+                    "readOnly": true
+                  },
+                  {
+                    "mountPath": "/tmp",
+                    "name": "tmp"
+                  },
+                  {
+                    "mountPath": "/opt/keycloak/data/tmp",
+                    "name": "data-tmp"
+                  }
+                ]
+              }
+            ],
+            "securityContext": {
+              "runAsGroup": 0,
+              "runAsNonRoot": true,
+              "runAsUser": 1000,
+              "seccompProfile": {
+                "type": "RuntimeDefault"
+              }
+            },
+            "terminationGracePeriodSeconds": 40,
+            "volumes": [
+              {
+                "configMap": {
+                  "name": "db-ca"
+                },
+                "name": "db-ca"
+              },
+              {
+                "emptyDir": {
+                  "sizeLimit": "128Mi"
+                },
+                "name": "tmp"
+              },
+              {
+                "emptyDir": {
+                  "sizeLimit": "128Mi"
+                },
+                "name": "data-tmp"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "labels": {
+          "app.kubernetes.io/name": "web",
+          "app.kubernetes.io/part-of": "shop"
+        },
+        "name": "web",
+        "namespace": "shop"
+      },
+      "spec": {
+        "replicas": 2,
+        "revisionHistoryLimit": 3,
+        "selector": {
+          "matchLabels": {
+            "app.kubernetes.io/name": "web",
+            "app.kubernetes.io/part-of": "shop"
+          }
+        },
+        "strategy": {
+          "rollingUpdate": {
+            "maxSurge": 1,
+            "maxUnavailable": 0
+          },
+          "type": "RollingUpdate"
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app.kubernetes.io/name": "web",
+              "app.kubernetes.io/part-of": "shop"
+            }
+          },
+          "spec": {
+            "automountServiceAccountToken": false,
+            "containers": [
+              {
+                "lifecycle": {
+                  "preStop": {
+                    "sleep": {
+                      "seconds": 10
+                    }
+                  }
+                },
+                "livenessProbe": {
+                  "httpGet": {
+                    "path": "/",
+                    "port": "http"
+                  },
+                  "periodSeconds": 10
+                },
+                "name": "web",
+                "ports": [
+                  {
+                    "containerPort": 8080,
+                    "name": "http"
+                  }
+                ],
+                "readinessProbe": {
+                  "httpGet": {
+                    "path": "/",
+                    "port": "http"
+                  },
+                  "periodSeconds": 5
+                },
+                "resources": {
+                  "limits": {
+                    "cpu": "200m",
+                    "memory": "128Mi"
+                  },
+                  "requests": {
+                    "cpu": "10m",
+                    "memory": "32Mi"
+                  }
+                },
+                "securityContext": {
+                  "allowPrivilegeEscalation": false,
+                  "capabilities": {
+                    "drop": [
+                      "ALL"
+                    ]
+                  },
+                  "readOnlyRootFilesystem": true
+                },
+                "volumeMounts": [
+                  {
+                    "mountPath": "/tmp",
+                    "name": "tmp"
+                  }
+                ]
+              }
+            ],
+            "enableServiceLinks": false,
+            "securityContext": {
+              "runAsGroup": 101,
+              "runAsNonRoot": true,
+              "runAsUser": 101,
+              "seccompProfile": {
+                "type": "RuntimeDefault"
+              }
+            },
+            "terminationGracePeriodSeconds": 30,
+            "volumes": [
+              {
+                "emptyDir": {
+                  "sizeLimit": "64Mi"
+                },
+                "name": "tmp"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "trafficPolicies": [
+    {
+      "apiVersion": "gateway.envoyproxy.io/v1alpha1",
+      "kind": "ClientTrafficPolicy",
+      "metadata": {
+        "labels": {
+          "app.kubernetes.io/part-of": "shop"
+        },
+        "name": "shop",
+        "namespace": "shop"
+      },
+      "spec": {
+        "clientIPDetection": {
+          "xForwardedFor": {
+            "numTrustedHops": 0
+          }
+        },
+        "headers": {
+          "disableRateLimitHeaders": true,
+          "earlyRequestHeaders": {
+            "remove": [
+              "X-Forwarded-For",
+              "X-Real-IP",
+              "Forwarded",
+              "x-envoy-original-path",
+              "X-Forwarded-Port",
+              "X-Forwarded-Prefix"
+            ]
+          }
+        },
+        "targetRefs": [
+          {
+            "group": "gateway.networking.k8s.io",
+            "kind": "Gateway",
+            "name": "shop"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "gateway.envoyproxy.io/v1alpha1",
+      "kind": "BackendTrafficPolicy",
+      "metadata": {
+        "labels": {
+          "app.kubernetes.io/part-of": "shop"
+        },
+        "name": "keycloak",
+        "namespace": "shop"
+      },
+      "spec": {
+        "rateLimit": {
+          "local": {
+            "rules": [
+              {
+                "clientSelectors": [
+                  {
+                    "sourceCIDR": {
+                      "type": "Distinct",
+                      "value": "0.0.0.0/0"
+                    }
+                  }
+                ],
+                "limit": {
+                  "requests": 150,
+                  "unit": "Second"
+                }
+              },
+              {
+                "clientSelectors": [
+                  {
+                    "methods": [
+                      {
+                        "value": "POST"
+                      }
+                    ],
+                    "path": {
+                      "type": "PathPrefix",
+                      "value": "/realms/shop/login-actions/"
+                    },
+                    "sourceCIDR": {
+                      "type": "Distinct",
+                      "value": "0.0.0.0/0"
+                    }
+                  }
+                ],
+                "limit": {
+                  "requests": 125,
+                  "unit": "Minute"
+                }
+              }
+            ]
+          },
+          "type": "Local"
+        },
+        "requestBuffer": {
+          "limit": "64Ki",
+          "mode": "BufferAndLimit"
+        },
+        "responseOverride": [
+          {
+            "match": {
+              "statusCodes": [
+                {
+                  "type": "Value",
+                  "value": 429
+                }
+              ]
+            },
+            "response": {
+              "body": {
+                "inline": "Too many requests; try again later",
+                "type": "Inline"
+              },
+              "contentType": "text/plain",
+              "header": {
+                "add": [
+                  {
+                    "name": "Retry-After",
+                    "value": "60"
+                  }
+                ]
+              },
+              "statusCode": 429
+            },
+            "source": "Local"
+          },
+          {
+            "match": {
+              "statusCodes": [
+                {
+                  "type": "Value",
+                  "value": 413
+                }
+              ]
+            },
+            "response": {
+              "body": {
+                "inline": "Request body too large",
+                "type": "Inline"
+              },
+              "contentType": "text/plain",
+              "statusCode": 413
+            },
+            "source": "Local"
+          }
+        ],
+        "targetRefs": [
+          {
+            "group": "gateway.networking.k8s.io",
+            "kind": "HTTPRoute",
+            "name": "keycloak"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "gateway.envoyproxy.io/v1alpha1",
+      "kind": "BackendTrafficPolicy",
+      "metadata": {
+        "labels": {
+          "app.kubernetes.io/part-of": "shop"
+        },
+        "name": "shop",
+        "namespace": "shop"
+      },
+      "spec": {
+        "rateLimit": {
+          "local": {
+            "rules": [
+              {
+                "clientSelectors": [
+                  {
+                    "path": {
+                      "type": "PathPrefix",
+                      "value": "/api"
+                    },
+                    "sourceCIDR": {
+                      "type": "Distinct",
+                      "value": "0.0.0.0/0"
+                    }
+                  }
+                ],
+                "limit": {
+                  "requests": 200,
+                  "unit": "Second"
+                }
+              },
+              {
+                "clientSelectors": [
+                  {
+                    "path": {
+                      "type": "PathPrefix",
+                      "value": "/oauth2/"
+                    },
+                    "sourceCIDR": {
+                      "type": "Distinct",
+                      "value": "0.0.0.0/0"
+                    }
+                  }
+                ],
+                "limit": {
+                  "requests": 200,
+                  "unit": "Second"
+                }
+              },
+              {
+                "clientSelectors": [
+                  {
+                    "path": {
+                      "type": "PathPrefix",
+                      "value": "/login/oauth2/"
+                    },
+                    "sourceCIDR": {
+                      "type": "Distinct",
+                      "value": "0.0.0.0/0"
+                    }
+                  }
+                ],
+                "limit": {
+                  "requests": 200,
+                  "unit": "Second"
+                }
+              },
+              {
+                "clientSelectors": [
+                  {
+                    "path": {
+                      "type": "PathPrefix",
+                      "value": "/logout"
+                    },
+                    "sourceCIDR": {
+                      "type": "Distinct",
+                      "value": "0.0.0.0/0"
+                    }
+                  }
+                ],
+                "limit": {
+                  "requests": 200,
+                  "unit": "Second"
+                }
+              },
+              {
+                "clientSelectors": [
+                  {
+                    "path": {
+                      "type": "PathPrefix",
+                      "value": "/oauth2/authorization/"
+                    },
+                    "sourceCIDR": {
+                      "type": "Distinct",
+                      "value": "0.0.0.0/0"
+                    }
+                  }
+                ],
+                "limit": {
+                  "requests": 125,
+                  "unit": "Minute"
+                }
+              },
+              {
+                "clientSelectors": [
+                  {
+                    "methods": [
+                      {
+                        "value": "POST"
+                      }
+                    ],
+                    "path": {
+                      "type": "PathPrefix",
+                      "value": "/api/checkout"
+                    },
+                    "sourceCIDR": {
+                      "type": "Distinct",
+                      "value": "0.0.0.0/0"
+                    }
+                  }
+                ],
+                "limit": {
+                  "requests": 30,
+                  "unit": "Minute"
+                }
+              },
+              {
+                "clientSelectors": [
+                  {
+                    "methods": [
+                      {
+                        "value": "POST"
+                      }
+                    ],
+                    "path": {
+                      "type": "PathPrefix",
+                      "value": "/api/payments/webhook"
+                    },
+                    "sourceCIDR": {
+                      "type": "Distinct",
+                      "value": "0.0.0.0/0"
+                    }
+                  }
+                ],
+                "limit": {
+                  "requests": 20,
+                  "unit": "Second"
+                }
+              }
+            ]
+          },
+          "type": "Local"
+        },
+        "requestBuffer": {
+          "limit": "64Ki",
+          "mode": "BufferAndLimit"
+        },
+        "responseOverride": [
+          {
+            "match": {
+              "statusCodes": [
+                {
+                  "type": "Value",
+                  "value": 429
+                }
+              ]
+            },
+            "response": {
+              "body": {
+                "inline": "{\"type\":\"tag:shop.dev,2026:rate-limited\",\"title\":\"Too Many Requests\",\"status\":429,\"detail\":\"Too many requests; try again later\",\"errors\":[]}",
+                "type": "Inline"
+              },
+              "contentType": "application/problem+json",
+              "header": {
+                "add": [
+                  {
+                    "name": "Retry-After",
+                    "value": "60"
+                  }
+                ]
+              },
+              "statusCode": 429
+            },
+            "source": "Local"
+          },
+          {
+            "match": {
+              "statusCodes": [
+                {
+                  "type": "Value",
+                  "value": 413
+                }
+              ]
+            },
+            "response": {
+              "body": {
+                "inline": "{\"type\":\"tag:shop.dev,2026:body-too-large\",\"title\":\"Content Too Large\",\"status\":413,\"detail\":\"The request body is too large\",\"errors\":[]}",
+                "type": "Inline"
+              },
+              "contentType": "application/problem+json",
+              "statusCode": 413
+            },
+            "source": "Local"
+          }
+        ],
+        "targetRefs": [
+          {
+            "group": "gateway.networking.k8s.io",
+            "kind": "HTTPRoute",
+            "name": "shop"
+          }
+        ]
+      }
+    }
+  ],
+  "networkPolicies": [
+    {
+      "apiVersion": "networking.k8s.io/v1",
+      "kind": "NetworkPolicy",
+      "metadata": {
+        "name": "allow-dns",
+        "namespace": "shop"
+      },
+      "spec": {
+        "egress": [
+          {
+            "ports": [
+              {
+                "port": 53,
+                "protocol": "UDP"
+              },
+              {
+                "port": 53,
+                "protocol": "TCP"
+              }
+            ],
+            "to": [
+              {
+                "namespaceSelector": {
+                  "matchLabels": {
+                    "kubernetes.io/metadata.name": "kube-system"
+                  }
+                },
+                "podSelector": {
+                  "matchLabels": {
+                    "k8s-app": "kube-dns"
+                  }
+                }
+              }
+            ]
+          }
+        ],
+        "podSelector": {},
+        "policyTypes": [
+          "Egress"
+        ]
+      }
+    },
+    {
+      "apiVersion": "networking.k8s.io/v1",
+      "kind": "NetworkPolicy",
+      "metadata": {
+        "name": "api-from-gateway",
+        "namespace": "shop"
+      },
+      "spec": {
+        "ingress": [
+          {
+            "from": [
+              {
+                "namespaceSelector": {
+                  "matchLabels": {
+                    "kubernetes.io/metadata.name": "envoy-gateway-system"
+                  }
+                },
+                "podSelector": {
+                  "matchLabels": {
+                    "gateway.envoyproxy.io/owning-gateway-name": "shop",
+                    "gateway.envoyproxy.io/owning-gateway-namespace": "shop"
+                  }
+                }
+              }
+            ],
+            "ports": [
+              {
+                "port": 8080,
+                "protocol": "TCP"
+              }
+            ]
+          }
+        ],
+        "podSelector": {
+          "matchLabels": {
+            "app.kubernetes.io/name": "api"
+          }
+        },
+        "policyTypes": [
+          "Ingress"
+        ]
+      }
+    },
+    {
+      "apiVersion": "networking.k8s.io/v1",
+      "kind": "NetworkPolicy",
+      "metadata": {
+        "name": "api-from-keycloak",
+        "namespace": "shop"
+      },
+      "spec": {
+        "ingress": [
+          {
+            "from": [
+              {
+                "podSelector": {
+                  "matchLabels": {
+                    "app.kubernetes.io/name": "keycloak"
+                  }
+                }
+              }
+            ],
+            "ports": [
+              {
+                "port": 8080,
+                "protocol": "TCP"
+              }
+            ]
+          }
+        ],
+        "podSelector": {
+          "matchLabels": {
+            "app.kubernetes.io/name": "api"
+          }
+        },
+        "policyTypes": [
+          "Ingress"
+        ]
+      }
+    },
+    {
+      "apiVersion": "networking.k8s.io/v1",
+      "kind": "NetworkPolicy",
+      "metadata": {
+        "name": "api-to-keycloak",
+        "namespace": "shop"
+      },
+      "spec": {
+        "egress": [
+          {
+            "ports": [
+              {
+                "port": 8080,
+                "protocol": "TCP"
+              }
+            ],
+            "to": [
+              {
+                "podSelector": {
+                  "matchLabels": {
+                    "app.kubernetes.io/name": "keycloak"
+                  }
+                }
+              }
+            ]
+          }
+        ],
+        "podSelector": {
+          "matchLabels": {
+            "app.kubernetes.io/name": "api"
+          }
+        },
+        "policyTypes": [
+          "Egress"
+        ]
+      }
+    },
+    {
+      "apiVersion": "networking.k8s.io/v1",
+      "kind": "NetworkPolicy",
+      "metadata": {
+        "name": "default-deny",
+        "namespace": "shop"
+      },
+      "spec": {
+        "podSelector": {},
+        "policyTypes": [
+          "Ingress",
+          "Egress"
+        ]
+      }
+    },
+    {
+      "apiVersion": "networking.k8s.io/v1",
+      "kind": "NetworkPolicy",
+      "metadata": {
+        "name": "keycloak-ingress",
+        "namespace": "shop"
+      },
+      "spec": {
+        "ingress": [
+          {
+            "from": [
+              {
+                "namespaceSelector": {
+                  "matchLabels": {
+                    "kubernetes.io/metadata.name": "envoy-gateway-system"
+                  }
+                },
+                "podSelector": {
+                  "matchLabels": {
+                    "gateway.envoyproxy.io/owning-gateway-name": "shop",
+                    "gateway.envoyproxy.io/owning-gateway-namespace": "shop"
+                  }
+                }
+              },
+              {
+                "podSelector": {
+                  "matchLabels": {
+                    "app.kubernetes.io/name": "api"
+                  }
+                }
+              }
+            ],
+            "ports": [
+              {
+                "port": 8080,
+                "protocol": "TCP"
+              }
+            ]
+          }
+        ],
+        "podSelector": {
+          "matchLabels": {
+            "app.kubernetes.io/name": "keycloak"
+          }
+        },
+        "policyTypes": [
+          "Ingress"
+        ]
+      }
+    },
+    {
+      "apiVersion": "networking.k8s.io/v1",
+      "kind": "NetworkPolicy",
+      "metadata": {
+        "name": "keycloak-to-api",
+        "namespace": "shop"
+      },
+      "spec": {
+        "egress": [
+          {
+            "ports": [
+              {
+                "port": 8080,
+                "protocol": "TCP"
+              }
+            ],
+            "to": [
+              {
+                "podSelector": {
+                  "matchLabels": {
+                    "app.kubernetes.io/name": "api"
+                  }
+                }
+              }
+            ]
+          }
+        ],
+        "podSelector": {
+          "matchLabels": {
+            "app.kubernetes.io/name": "keycloak"
+          }
+        },
+        "policyTypes": [
+          "Egress"
+        ]
+      }
+    },
+    {
+      "apiVersion": "networking.k8s.io/v1",
+      "kind": "NetworkPolicy",
+      "metadata": {
+        "name": "web-from-gateway",
+        "namespace": "shop"
+      },
+      "spec": {
+        "ingress": [
+          {
+            "from": [
+              {
+                "namespaceSelector": {
+                  "matchLabels": {
+                    "kubernetes.io/metadata.name": "envoy-gateway-system"
+                  }
+                },
+                "podSelector": {
+                  "matchLabels": {
+                    "gateway.envoyproxy.io/owning-gateway-name": "shop",
+                    "gateway.envoyproxy.io/owning-gateway-namespace": "shop"
+                  }
+                }
+              }
+            ],
+            "ports": [
+              {
+                "port": 8080,
+                "protocol": "TCP"
+              }
+            ]
+          }
+        ],
+        "podSelector": {
+          "matchLabels": {
+            "app.kubernetes.io/name": "web"
+          }
+        },
+        "policyTypes": [
+          "Ingress"
+        ]
+      }
+    }
+  ],
+  "externalSecrets": [
+    {
+      "apiVersion": "external-secrets.io/v1",
+      "kind": "ExternalSecret",
+      "metadata": {
+        "name": "keycloak-db-app",
+        "namespace": "shop"
+      },
+      "spec": {
+        "data": [
+          {
+            "remoteRef": {
+              "key": "shop/keycloak-db-app/username"
+            },
+            "secretKey": "username"
+          },
+          {
+            "remoteRef": {
+              "key": "shop/keycloak-db-app/password"
+            },
+            "secretKey": "password"
+          }
+        ],
+        "refreshInterval": "1h",
+        "secretStoreRef": {
+          "kind": "SecretStore",
+          "name": "cloud"
+        },
+        "target": {
+          "creationPolicy": "Owner",
+          "name": "keycloak-db-app"
+        }
+      }
+    },
+    {
+      "apiVersion": "external-secrets.io/v1",
+      "kind": "ExternalSecret",
+      "metadata": {
+        "name": "shop-auth",
+        "namespace": "shop"
+      },
+      "spec": {
+        "data": [
+          {
+            "remoteRef": {
+              "key": "shop/auth/client-secret"
+            },
+            "secretKey": "SHOP_AUTH_CLIENT_SECRET"
+          }
+        ],
+        "refreshInterval": "1h",
+        "secretStoreRef": {
+          "kind": "SecretStore",
+          "name": "cloud"
+        },
+        "target": {
+          "creationPolicy": "Owner",
+          "name": "shop-auth"
+        }
+      }
+    },
+    {
+      "apiVersion": "external-secrets.io/v1",
+      "kind": "ExternalSecret",
+      "metadata": {
+        "name": "shop-db-app",
+        "namespace": "shop"
+      },
+      "spec": {
+        "data": [
+          {
+            "remoteRef": {
+              "key": "shop/db-app/username"
+            },
+            "secretKey": "username"
+          },
+          {
+            "remoteRef": {
+              "key": "shop/db-app/password"
+            },
+            "secretKey": "password"
+          }
+        ],
+        "refreshInterval": "1h",
+        "secretStoreRef": {
+          "kind": "SecretStore",
+          "name": "cloud"
+        },
+        "target": {
+          "creationPolicy": "Owner",
+          "name": "shop-db-app"
+        }
+      }
+    },
+    {
+      "apiVersion": "external-secrets.io/v1",
+      "kind": "ExternalSecret",
+      "metadata": {
+        "name": "shop-mail",
+        "namespace": "shop"
+      },
+      "spec": {
+        "data": [
+          {
+            "remoteRef": {
+              "key": "shop/mail/username"
+            },
+            "secretKey": "SMTP_USERNAME"
+          },
+          {
+            "remoteRef": {
+              "key": "shop/mail/password"
+            },
+            "secretKey": "SMTP_PASSWORD"
+          }
+        ],
+        "refreshInterval": "1h",
+        "secretStoreRef": {
+          "kind": "SecretStore",
+          "name": "cloud"
+        },
+        "target": {
+          "creationPolicy": "Owner",
+          "name": "shop-mail"
+        }
+      }
+    },
+    {
+      "apiVersion": "external-secrets.io/v1",
+      "kind": "ExternalSecret",
+      "metadata": {
+        "name": "shop-payment",
+        "namespace": "shop"
+      },
+      "spec": {
+        "data": [
+          {
+            "remoteRef": {
+              "key": "shop/payment/webhook-secret"
+            },
+            "secretKey": "SHOP_PAYMENT_WEBHOOK_SECRET"
+          }
+        ],
+        "refreshInterval": "1h",
+        "secretStoreRef": {
+          "kind": "SecretStore",
+          "name": "cloud"
+        },
+        "target": {
+          "creationPolicy": "Owner",
+          "name": "shop-payment"
+        }
+      }
+    },
+    {
+      "apiVersion": "external-secrets.io/v1",
+      "kind": "ExternalSecret",
+      "metadata": {
+        "name": "valkey-auth",
+        "namespace": "shop"
+      },
+      "spec": {
+        "data": [
+          {
+            "remoteRef": {
+              "key": "shop/valkey-auth/password"
+            },
+            "secretKey": "VALKEY_PASSWORD"
+          }
+        ],
+        "refreshInterval": "1h",
+        "secretStoreRef": {
+          "kind": "SecretStore",
+          "name": "cloud"
+        },
+        "target": {
+          "creationPolicy": "Owner",
+          "name": "valkey-auth"
+        }
+      }
+    }
+  ],
+  "secretStore": [
+    {
+      "apiVersion": "external-secrets.io/v1",
+      "kind": "SecretStore",
+      "metadata": {
+        "name": "cloud",
+        "namespace": "shop"
+      },
+      "spec": {
+        "provider": {
+          "aws": {
+            "region": "eu-west-1",
+            "service": "SecretsManager"
+          }
+        }
+      }
+    }
+  ],
+  "namespaces": [
+    {
+      "apiVersion": "v1",
+      "kind": "Namespace",
+      "metadata": {
+        "labels": {
+          "pod-security.kubernetes.io/audit": "restricted",
+          "pod-security.kubernetes.io/audit-version": "v1.36",
+          "pod-security.kubernetes.io/enforce": "restricted",
+          "pod-security.kubernetes.io/enforce-version": "v1.36",
+          "pod-security.kubernetes.io/warn": "restricted",
+          "pod-security.kubernetes.io/warn-version": "v1.36",
+          "policy.sigstore.dev/include": "true"
+        },
+        "name": "shop"
+      }
+    }
+  ],
+  "gateways": [
+    {
+      "apiVersion": "gateway.networking.k8s.io/v1",
+      "kind": "Gateway",
+      "metadata": {
+        "labels": {
+          "app.kubernetes.io/part-of": "shop"
+        },
+        "name": "shop",
+        "namespace": "shop"
+      },
+      "spec": {
+        "gatewayClassName": "envoy-gateway",
+        "infrastructure": {
+          "parametersRef": {
+            "group": "gateway.envoyproxy.io",
+            "kind": "EnvoyProxy",
+            "name": "shop-proxy"
+          }
+        },
+        "listeners": [
+          {
+            "allowedRoutes": {
+              "namespaces": {
+                "from": "Same"
+              }
+            },
+            "hostname": "shop.example.com",
+            "name": "https",
+            "port": 443,
+            "protocol": "HTTPS",
+            "tls": {
+              "certificateRefs": [
+                {
+                  "kind": "Secret",
+                  "name": "shop-tls"
+                }
+              ],
+              "mode": "Terminate"
+            }
+          },
+          {
+            "allowedRoutes": {
+              "namespaces": {
+                "from": "Same"
+              }
+            },
+            "hostname": "id.example.com",
+            "name": "idp",
+            "port": 443,
+            "protocol": "HTTPS",
+            "tls": {
+              "certificateRefs": [
+                {
+                  "kind": "Secret",
+                  "name": "shop-tls"
+                }
+              ],
+              "mode": "Terminate"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "httpRoutes": [
+    {
+      "apiVersion": "gateway.networking.k8s.io/v1",
+      "kind": "HTTPRoute",
+      "metadata": {
+        "labels": {
+          "app.kubernetes.io/part-of": "shop"
+        },
+        "name": "keycloak",
+        "namespace": "shop"
+      },
+      "spec": {
+        "hostnames": [
+          "id.example.com"
+        ],
+        "parentRefs": [
+          {
+            "name": "shop",
+            "sectionName": "idp"
+          }
+        ],
+        "rules": [
+          {
+            "filters": [
+              {
+                "extensionRef": {
+                  "group": "gateway.envoyproxy.io",
+                  "kind": "HTTPRouteFilter",
+                  "name": "not-found"
+                },
+                "type": "ExtensionRef"
+              }
+            ],
+            "matches": [
+              {
+                "path": {
+                  "type": "PathPrefix",
+                  "value": "/realms/shop/clients-registrations"
+                }
+              }
+            ]
+          },
+          {
+            "backendRefs": [
+              {
+                "name": "keycloak",
+                "port": 8080
+              }
+            ],
+            "filters": [
+              {
+                "requestHeaderModifier": {
+                  "remove": [
+                    "X-Forwarded-Host"
+                  ]
+                },
+                "type": "RequestHeaderModifier"
+              },
+              {
+                "responseHeaderModifier": {
+                  "set": [
+                    {
+                      "name": "Strict-Transport-Security",
+                      "value": "max-age=31536000; includeSubDomains"
+                    }
+                  ]
+                },
+                "type": "ResponseHeaderModifier"
+              }
+            ],
+            "matches": [
+              {
+                "path": {
+                  "type": "PathPrefix",
+                  "value": "/realms/shop"
+                }
+              },
+              {
+                "path": {
+                  "type": "PathPrefix",
+                  "value": "/resources"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "gateway.networking.k8s.io/v1",
+      "kind": "HTTPRoute",
+      "metadata": {
+        "labels": {
+          "app.kubernetes.io/part-of": "shop"
+        },
+        "name": "shop",
+        "namespace": "shop"
+      },
+      "spec": {
+        "hostnames": [
+          "shop.example.com"
+        ],
+        "parentRefs": [
+          {
+            "name": "shop",
+            "sectionName": "https"
+          }
+        ],
+        "rules": [
+          {
+            "filters": [
+              {
+                "extensionRef": {
+                  "group": "gateway.envoyproxy.io",
+                  "kind": "HTTPRouteFilter",
+                  "name": "not-found"
+                },
+                "type": "ExtensionRef"
+              }
+            ],
+            "matches": [
+              {
+                "path": {
+                  "type": "PathPrefix",
+                  "value": "/api/loadtest"
+                }
+              }
+            ]
+          },
+          {
+            "backendRefs": [
+              {
+                "name": "api",
+                "port": 8080
+              }
+            ],
+            "filters": [
+              {
+                "requestHeaderModifier": {
+                  "remove": [
+                    "X-Forwarded-Host",
+                    "Shop-Loadtest-Token"
+                  ]
+                },
+                "type": "RequestHeaderModifier"
+              },
+              {
+                "responseHeaderModifier": {
+                  "set": [
+                    {
+                      "name": "Strict-Transport-Security",
+                      "value": "max-age=31536000; includeSubDomains"
+                    }
+                  ]
+                },
+                "type": "ResponseHeaderModifier"
+              }
+            ],
+            "matches": [
+              {
+                "path": {
+                  "type": "PathPrefix",
+                  "value": "/api"
+                }
+              },
+              {
+                "path": {
+                  "type": "PathPrefix",
+                  "value": "/oauth2/"
+                }
+              },
+              {
+                "path": {
+                  "type": "PathPrefix",
+                  "value": "/login/oauth2/"
+                }
+              },
+              {
+                "path": {
+                  "type": "Exact",
+                  "value": "/logout"
+                }
+              }
+            ]
+          },
+          {
+            "backendRefs": [
+              {
+                "name": "web",
+                "port": 8080
+              }
+            ],
+            "filters": [
+              {
+                "responseHeaderModifier": {
+                  "set": [
+                    {
+                      "name": "Strict-Transport-Security",
+                      "value": "max-age=31536000; includeSubDomains"
+                    }
+                  ]
+                },
+                "type": "ResponseHeaderModifier"
+              }
+            ],
+            "matches": [
+              {
+                "path": {
+                  "type": "PathPrefix",
+                  "value": "/"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "httpRouteFilters": [
+    {
+      "apiVersion": "gateway.envoyproxy.io/v1alpha1",
+      "kind": "HTTPRouteFilter",
+      "metadata": {
+        "labels": {
+          "app.kubernetes.io/part-of": "shop"
+        },
+        "name": "not-found",
+        "namespace": "shop"
+      },
+      "spec": {
+        "directResponse": {
+          "statusCode": 404
+        }
+      }
+    }
+  ],
+  "services": [
+    {
+      "apiVersion": "v1",
+      "kind": "Service",
+      "metadata": {
+        "labels": {
+          "app.kubernetes.io/name": "api",
+          "app.kubernetes.io/part-of": "shop"
+        },
+        "name": "api",
+        "namespace": "shop"
+      },
+      "spec": {
+        "ports": [
+          {
+            "name": "http",
+            "port": 8080,
+            "targetPort": "http"
+          }
+        ],
+        "selector": {
+          "app.kubernetes.io/name": "api",
+          "app.kubernetes.io/part-of": "shop"
+        }
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Service",
+      "metadata": {
+        "labels": {
+          "app.kubernetes.io/name": "keycloak",
+          "app.kubernetes.io/part-of": "shop"
+        },
+        "name": "keycloak",
+        "namespace": "shop"
+      },
+      "spec": {
+        "ports": [
+          {
+            "name": "http",
+            "port": 8080,
+            "targetPort": "http"
+          }
+        ],
+        "selector": {
+          "app.kubernetes.io/name": "keycloak",
+          "app.kubernetes.io/part-of": "shop"
+        }
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Service",
+      "metadata": {
+        "labels": {
+          "app.kubernetes.io/name": "web",
+          "app.kubernetes.io/part-of": "shop"
+        },
+        "name": "web",
+        "namespace": "shop"
+      },
+      "spec": {
+        "ports": [
+          {
+            "name": "http",
+            "port": 8080,
+            "targetPort": "http"
+          }
+        ],
+        "selector": {
+          "app.kubernetes.io/name": "web",
+          "app.kubernetes.io/part-of": "shop"
+        }
+      }
+    }
+  ],
+  "horizontalPodAutoscalers": [
+    {
+      "apiVersion": "autoscaling/v2",
+      "kind": "HorizontalPodAutoscaler",
+      "metadata": {
+        "labels": {
+          "app.kubernetes.io/name": "api",
+          "app.kubernetes.io/part-of": "shop"
+        },
+        "name": "api",
+        "namespace": "shop"
+      },
+      "spec": {
+        "behavior": {
+          "scaleDown": {
+            "stabilizationWindowSeconds": 120
+          },
+          "scaleUp": {
+            "stabilizationWindowSeconds": 60
+          }
+        },
+        "maxReplicas": 4,
+        "metrics": [
+          {
+            "resource": {
+              "name": "cpu",
+              "target": {
+                "averageUtilization": 60,
+                "type": "Utilization"
+              }
+            },
+            "type": "Resource"
+          }
+        ],
+        "minReplicas": 2,
+        "scaleTargetRef": {
+          "apiVersion": "apps/v1",
+          "kind": "Deployment",
+          "name": "api"
+        }
+      }
+    }
+  ],
+  "podDisruptionBudgets": [
+    {
+      "apiVersion": "policy/v1",
+      "kind": "PodDisruptionBudget",
+      "metadata": {
+        "labels": {
+          "app.kubernetes.io/name": "api",
+          "app.kubernetes.io/part-of": "shop"
+        },
+        "name": "api",
+        "namespace": "shop"
+      },
+      "spec": {
+        "maxUnavailable": 1,
+        "selector": {
+          "matchLabels": {
+            "app.kubernetes.io/name": "api",
+            "app.kubernetes.io/part-of": "shop"
+          }
+        }
+      }
+    },
+    {
+      "apiVersion": "policy/v1",
+      "kind": "PodDisruptionBudget",
+      "metadata": {
+        "labels": {
+          "app.kubernetes.io/name": "web",
+          "app.kubernetes.io/part-of": "shop"
+        },
+        "name": "web",
+        "namespace": "shop"
+      },
+      "spec": {
+        "maxUnavailable": 1,
+        "selector": {
+          "matchLabels": {
+            "app.kubernetes.io/name": "web",
+            "app.kubernetes.io/part-of": "shop"
+          }
+        }
+      }
+    }
+  ],
+  "other": []
+}

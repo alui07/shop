@@ -388,6 +388,23 @@ Run these on `make dev` (http://localhost:5173, Mailpit on http://localhost:8025
     4. Search the logs for `deadline` and `timed out`: `make kubectl ARGS="-n cosign-system logs deploy/policy-controller-webhook"` and `make kubectl ARGS="-n argocd logs deploy/argocd-application-controller"`.
   - Expected: every sample is `Synced Healthy` with an empty condition list, restart counts are unchanged, and the log searches find nothing (startup lines about `webhook-certs` and `ca-cert.pem` in the Argo CD controller log are normal). If a `ComparisonError` appears, check `cosign.webhookTimeoutSeconds` first.
 
+## Cloud overlay and obs policies (slice 6c)
+
+- [ ] **`obs` NetworkPolicies with the stack running**
+  - Why manual: CI has no obs stack (D92), and the Prometheus rule for the API-server proxy depends on the host-to-pod path, which bypasses Calico on single-node kind.
+  - Steps: `make cluster-down cluster-up deploy` (a fresh cluster, because Calico and Envoy Gateway are now pinned by digest), then `make obs-up deploy OVERLAY=obs`, `make obs-check`, `make obs-alerts`, `make cluster-e2e` and `make obs-memory`. Open http://grafana.localhost:8088 and open the "Shop API" dashboard.
+  - Expected: the obs block of the NetworkPolicy test passes; `obs-check` finds every metric; Grafana shows data from all three sources (metrics, logs, traces); `make cluster-pins-check` passes. If `obs-check` cannot reach Prometheus, the API-server-proxy rule is the first suspect.
+
+- [ ] **Cloud overlay renders and its guard bites**
+  - Why manual: nothing applies the overlay, so the only evidence is the guard.
+  - Steps: `make k8s-cloud-guard cloud-guard-test`. Open `build/cloud-guard/cloud.yaml` and read the Gateway listeners, the `ExternalSecret` list and the two egress policies once, against `docs/cloud-guide.md`.
+  - Expected: both targets pass; the render has no `Secret`, no `Mailpit` and no `:dev` image, and every shop image carries a digest.
+
+- [ ] **Before using the overlay for real**
+  - Why manual: the template values are placeholders (`docs/cloud-guide.md`, "Template values to replace").
+  - Steps: replace them, run `make k8s-cloud-guard`, then work through the guide's first-run checks on a staging cluster.
+  - Expected: every check passes; record the External Secrets and cert-manager versions you installed, with the date.
+
 ## Recurring
 
 - [ ] **Content Security Policy in browser dev tools, on the built image**

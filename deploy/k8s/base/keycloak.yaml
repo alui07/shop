@@ -37,7 +37,7 @@ spec:
           command:
             - bash
             - -c
-            - ': "${SHOP_AUTH_CLIENT_SECRET:?}" "${SHOP_PUBLIC_ORIGIN:?}"; exec /opt/keycloak/bin/kc.sh import --dir /opt/keycloak/data/import --override true --optimized'
+            - ': "${SHOP_AUTH_CLIENT_SECRET:?}" "${SHOP_PUBLIC_ORIGIN:?}" "${SHOP_SMTP_HOST:?}"; exec /opt/keycloak/bin/kc.sh import --dir /opt/keycloak/data/import --override true --optimized'
           env:
             - name: KC_DB_URL
               value: jdbc:postgresql://keycloak-db-rw:5432/keycloak
@@ -58,6 +58,16 @@ spec:
                 secretKeyRef:
                   name: shop-auth
                   key: SHOP_AUTH_CLIENT_SECRET
+            - name: SHOP_SSL_REQUIRED
+              value: external
+            - name: SHOP_SMTP_HOST
+              value: mailpit
+            - name: SHOP_SMTP_PORT
+              value: '1025'
+            - name: SHOP_SMTP_AUTH
+              value: 'false'
+            - name: SHOP_SMTP_STARTTLS
+              value: 'false'
             - name: JAVA_OPTS_KC_HEAP
               value: -XX:MaxRAMPercentage=65
           resources:

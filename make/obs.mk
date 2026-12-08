@@ -32,6 +32,7 @@ obs-up: secrets k8s-tools cache-dirs ## Install Prometheus, Loki, Tempo, an Open
 	@if [ -z "$(ALLOW_BOTH)" ] && [ -n "$$($(KUBECTL) get namespace argocd --ignore-not-found -o name)" ]; then \
 		echo "Argo CD is installed and the node cannot hold both stacks (memory): run make gitops-down first, or ALLOW_BOTH=1 to override" >&2; exit 1; fi
 	$(KUBECTL) create namespace $(OBS_NAMESPACE) --dry-run=client -o yaml | $(K8S_DOCKER) $(K8S_TOOLS_IMAGE) kubectl apply --server-side --field-manager=shop-deploy -f - > /dev/null
+	$(KUBECTL) apply --server-side --field-manager=shop-deploy -f deploy/observability/network-policies.yaml > /dev/null
 	@$(K8S_DOCKER) -v $(SECRETS_DIR):/secrets:ro $(K8S_TOOLS_IMAGE) sh -c ' \
 		set -e; . /secrets/shop.env; \
 		kubectl -n $(OBS_NAMESPACE) create secret generic grafana-admin --from-literal="admin-user=admin" --from-literal="admin-password=$$GRAFANA_ADMIN_PASSWORD" \
