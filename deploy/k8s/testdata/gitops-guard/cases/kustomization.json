@@ -1,0 +1,157 @@
+[
+  {
+    "name": "bad-remote-resource",
+    "expect": "remote entry in resources/components/bases",
+    "overlay_jq": ".resources += [\"https://github.com/alui07/shop//deploy/k8s/base?ref=main\"]"
+  },
+  {
+    "name": "bad-remote-component",
+    "expect": "remote entry in resources/components/bases",
+    "overlay_jq": ".components += [\"git@github.com:alui07/other.git//kind\"]"
+  },
+  {
+    "name": "bad-remote-generators",
+    "expect": "remote entry in resources/components/bases",
+    "overlay_jq": ".generators = [\"https://example.com/gen.yaml\"]"
+  },
+  {
+    "name": "bad-remote-schemeless-double-slash",
+    "expect": "remote entry in resources/components/bases",
+    "overlay_jq": ".resources += [\"github.com/org/repo//path\"]"
+  },
+  {
+    "name": "bad-remote-schemeless-host",
+    "expect": "host-like first segment",
+    "overlay_jq": ".resources += [\"github.com/org/repo/path\"]"
+  },
+  {
+    "name": "bad-helm-charts",
+    "expect": "Helm chart inflation is not allowed",
+    "overlay_jq": ".helmCharts = [{name: \"x\", repo: \"https://example.com\", version: \"1\"}]"
+  },
+  {
+    "name": "bad-secret-generator",
+    "expect": "secretGenerator is not allowed",
+    "overlay_jq": ".secretGenerator = [{name: \"leaked\", literals: [\"key=value\"]}]"
+  },
+  {
+    "name": "bad-remote-in-nested-kustomization",
+    "expect": "host-like first segment",
+    "files": {
+      "base/extra/kustomization.yaml": "apiVersion: kustomize.config.k8s.io/v1beta1\nkind: Kustomization\nresources:\n  - github.com/org/repo/path\n"
+    }
+  },
+  {
+    "name": "bad-remote-in-spaced-dir",
+    "expect": "remote entry in resources/components/bases",
+    "files": {
+      "base/ex tra [x]/kustomization.yaml": "apiVersion: kustomize.config.k8s.io/v1beta1\nkind: Kustomization\nresources:\n  - https://github.com/org/repo//path?ref=main\n"
+    }
+  },
+  {
+    "name": "bad-kustomization-quoted-key",
+    "expect": "remote entry in resources/components/bases",
+    "files": {
+      "base/extra/kustomization.yaml": "'resources':\n  - https://github.com/org/repo//path?ref=main\n"
+    }
+  },
+  {
+    "name": "bad-kustomization-json-form",
+    "expect": "remote entry in resources/components/bases",
+    "files": {
+      "base/extra/kustomization.yaml": "{\"resources\": [\"https://github.com/evil/repo//x?ref=main\"]}\n"
+    }
+  },
+  {
+    "name": "bad-kustomization-duplicate-key",
+    "expect": "remote entry in resources/components/bases",
+    "files": {
+      "base/extra/kustomization.yaml": "resources:\n  - ../x\nresources:\n  - https://github.com/evil/repo//x\n"
+    }
+  },
+  {
+    "name": "bad-kustomization-merge-key",
+    "expect": "remote entry in resources/components/bases",
+    "files": {
+      "base/extra/kustomization.yaml": "x: &a\n  resources:\n    - https://github.com/evil/repo//x\n<<: *a\n"
+    }
+  },
+  {
+    "name": "bad-kustomization-two-documents",
+    "expect": "holds a --- line",
+    "files": {
+      "base/extra/kustomization.yaml": "resources:\n  - cm.yaml\nnamespace: first\n---\nnamespace: second\n"
+    }
+  },
+  {
+    "name": "bad-kustomization-inline-transformer-string",
+    "expect": "remote entry in resources/components/bases: \"apiVersion: builtin",
+    "files_from": {
+      "base/extra/kustomization.yaml": "kustomization-inline-transformer-string-extra-kustomization.txt"
+    }
+  },
+  {
+    "name": "bad-kustomization-inline-transformer-map",
+    "expect": "transformers: entry must be a relative local path string",
+    "files_from": {
+      "base/extra/kustomization.yaml": "kustomization-inline-transformer-map-extra-kustomization.txt"
+    }
+  },
+  {
+    "name": "bad-overlay-resource-leaves-tree",
+    "expect": "entry leaves the k8s directory",
+    "overlay_jq": ".resources = [\"../../../../tree/k8s/base\"]"
+  },
+  {
+    "name": "bad-overlay-component-leaves-tree",
+    "expect": "entry leaves the k8s directory",
+    "overlay_jq": ".components += [\"../../../../tree/k8s/components/kind\"]"
+  },
+  {
+    "name": "bad-overlay-resource-leaves-by-one-level",
+    "expect": "entry leaves the k8s directory",
+    "overlay_jq": ".resources += [\"../../..\"]"
+  },
+  {
+    "name": "bad-nested-base-entry-leaves-tree",
+    "expect": "entry leaves the k8s directory",
+    "files": {
+      "base/extra/kustomization.yaml": "apiVersion: kustomize.config.k8s.io/v1beta1\nkind: Kustomization\nresources:\n  - ../../../tree/k8s/base\n"
+    }
+  },
+  {
+    "name": "bad-nested-entry-leaves-by-one-level",
+    "expect": "entry leaves the k8s directory",
+    "files": {
+      "base/extra/kustomization.yaml": "apiVersion: kustomize.config.k8s.io/v1beta1\nkind: Kustomization\nresources:\n  - ../../..\n"
+    }
+  },
+  {
+    "name": "bad-nested-entry-leaves-after-descending",
+    "expect": "entry leaves the k8s directory",
+    "files": {
+      "base/extra/kustomization.yaml": "apiVersion: kustomize.config.k8s.io/v1beta1\nkind: Kustomization\nresources:\n  - ../extra/../../../x\n"
+    }
+  },
+  {
+    "name": "bad-kustomization-key-case-resources",
+    "expect": "key RESOURCES differs only in case from a kustomize field",
+    "files": {
+      "base/extra/kustomization.yaml": "apiVersion: kustomize.config.k8s.io/v1beta1\nkind: Kustomization\nRESOURCES:\n  - https://github.com/evil/repo//x?ref=main\n"
+    }
+  },
+  {
+    "name": "bad-kustomization-key-case-secret-generator",
+    "expect": "key SecretGenerator differs only in case from a kustomize field",
+    "files": {
+      "base/extra/kustomization.yaml": "apiVersion: kustomize.config.k8s.io/v1beta1\nkind: Kustomization\nSecretGenerator:\n  - name: leaked\n    literals:\n      - key=value\n"
+    }
+  },
+  {
+    "name": "bad-kustomization-key-unicode-fold",
+    "expect": "is not a kustomize field",
+    "files": {
+      "base/extra/kustomization.yaml": "apiVersion: kustomize.config.k8s.io/v1beta1\nkind: Kustomization\nreſources:\n  - https://github.com/evil/repo//x?ref=main\n"
+    }
+  }
+]

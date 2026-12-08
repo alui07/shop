@@ -1,0 +1,71 @@
+[
+  {
+    "name": "bad-placeholder-annotation",
+    "expect": "the render still holds a placeholder",
+    "overlay_jq": "deployment_patch(\"api\"; \"spec:\\n  template:\\n    metadata:\\n      annotations:\\n        shop.dev/note: api-placeholder\\n\")"
+  },
+  {
+    "name": "bad-image-like-annotation-key",
+    "expect": "the render holds an image field the guard cannot bind",
+    "overlay_jq": "deployment_patch(\"api\"; \"spec:\\n  template:\\n    metadata:\\n      annotations:\\n        shop.dev/image-id: abc\\n\")"
+  },
+  {
+    "name": "bad-image-without-digest",
+    "expect": "image without a digest",
+    "overlay_jq": "deployment_patch(\"web\"; body(\"image-without-digest.txt\"))"
+  },
+  {
+    "name": "bad-unlisted-image",
+    "expect": "image outside the allowed registries and names",
+    "overlay_jq": "deployment_patch(\"web\"; body(\"unlisted-image.txt\"))"
+  },
+  {
+    "name": "bad-patch-swaps-api-digest",
+    "expect": "shop image is not one of the overlay's newName@digest values",
+    "overlay_jq": "deployment_patch(\"api\"; body(\"patch-swaps-api-digest.txt\"))"
+  },
+  {
+    "name": "bad-web-runs-api-digest",
+    "expect": "Deployment web container web: image ghcr.io/alui07/shop/api@sha256:",
+    "overlay_jq": ". as $overlay | deployment_patch(\"web\"; body(\"web-runs-api-digest.txt\") + $overlay.images[0].digest + \"\\n\")"
+  },
+  {
+    "name": "bad-api-image-is-mailpit",
+    "expect": "Deployment api container api: image axllent/mailpit:v1.33.1@sha256:",
+    "overlay_jq": ". as $overlay | $overlay.images[4] as $mailpit | deployment_patch(\"api\"; \"spec:\\n  template:\\n    spec:\\n      containers:\\n        - name: api\\n          image: \" + $mailpit.newName + \":\" + $mailpit.newTag + \"@\" + $mailpit.digest + \"\\n\")"
+  },
+  {
+    "name": "bad-missing-shop-digest",
+    "expect": "the overlay's web digest does not appear in the render",
+    "overlay_jq": "patch({kind: \"Deployment\", name: \"web\"}; \"$patch: delete\\napiVersion: apps/v1\\nkind: Deployment\\nmetadata:\\n  name: web\\n\")"
+  },
+  {
+    "name": "bad-envoy-container-image",
+    "expect": "unexpected workload with an image: EnvoyProxy shop-proxy",
+    "overlay_jq": "patch({kind: \"EnvoyProxy\", name: \"shop-proxy\"}; body(\"envoy-container-image.txt\"))"
+  },
+  {
+    "name": "bad-envoy-image-repository",
+    "expect": "the render holds an image field the guard cannot bind",
+    "overlay_jq": "patch({kind: \"EnvoyProxy\", name: \"shop-proxy\"}; body(\"envoy-image-repository.txt\"))"
+  },
+  {
+    "name": "bad-image-volume",
+    "expect": "the render holds an image: key without a scalar value",
+    "overlay_jq": "deployment_patch(\"keycloak\"; body(\"image-volume.txt\"))"
+  },
+  {
+    "name": "bad-reference-key",
+    "expect": "the render holds an image field the guard cannot bind",
+    "overlay_jq": "patch({kind: \"Deployment\", name: \"web\"}; body(\"reference-key.txt\"))"
+  },
+  {
+    "name": "bad-configmap-image-line",
+    "expect": "unexpected workload with an image: ConfigMap extra",
+    "overlay_jq": ".resources += [\"../../extra\"]",
+    "files": {
+      "extra/kustomization.yaml": "resources:\n  - configmap.yaml\n",
+      "extra/configmap.yaml": "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: extra\ndata:\n  manifest: |\n    containers:\n      - name: x\n        image: docker.io/evil/img:latest\n"
+    }
+  }
+]

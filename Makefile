@@ -157,7 +157,7 @@ api-stop: secrets ## Stop the API in the dev stack (to see the unavailable state
 api-start: secrets ## Start the API in the dev stack again
 	$(COMPOSE) start api
 
-lint: api-lint web-lint e2e-lint e2e-version-lock docker-lint workflow-lint compose-lint k8s-lint loadtest-lint prom-lint supply-chain-test gitops-guard-test gitops-route-test argocd-config-check argocd-config-check-test migration-lint migration-lint-test ## Spotless, Oxlint, tsc, Prettier, hadolint, actionlint, zizmor, compose config, kubeconform, k6 inspect
+lint: api-lint web-lint e2e-lint e2e-version-lock docker-lint workflow-lint compose-lint k8s-lint loadtest-lint prom-lint supply-chain-test gitops-guard-test gitops-project-test gitops-application-test gitops-route-test argocd-config-check argocd-config-check-test migration-lint migration-lint-test ## Spotless, Oxlint, tsc, Prettier, hadolint, actionlint, zizmor, compose config, kubeconform, k6 inspect
 
 test: api-test web-test ## Unit and integration tests for both apps; fails below 100% coverage
 

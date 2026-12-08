@@ -10,8 +10,9 @@ def sync_policy_expected: {
   syncOptions: ["ServerSideApply=true", "CreateNamespace=false"],
   retry: {limit: 10, backoff: {duration: "10s", factor: 2, maxDuration: "3m"}}
 };
+def show: if type == "string" and test("\\A[A-Za-z0-9._/:@=,+ -]*\\z") then . else tojson end;
 def at($path): try getpath($path) catch null;
-def only_keys($where; $allowed): if type == "object" then (keys - $allowed | .[] | "\($where) key not allowed: \(. | gsub("[\\n\\r]"; "?"))") else "\($where) must be a mapping" end;
+def only_keys($where; $allowed): if type == "object" then (keys - $allowed | .[] | "\($where) key not allowed: \(. | show)") else "\($where) must be a mapping" end;
 def want($path; $expected): if at($path) == $expected then empty else "\($path | join(".")) must be \($expected | if type == "string" then . else tojson end), found \(at($path) | tojson)" end;
 
 (.items // []) as $objects

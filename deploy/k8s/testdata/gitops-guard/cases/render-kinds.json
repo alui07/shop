@@ -1,0 +1,97 @@
+[
+  {
+    "name": "bad-namespace-label-decoy",
+    "expect": "the Namespace lacks the label",
+    "overlay_jq": ".patches |= map(if .target.kind == \"Namespace\" then .patch |= sub(\"\\\"true\\\"\"; \"\\\"false\\\"\") else . end) | deployment_patch(\"valkey\"; \"  annotations:\\n    shop.dev/note: 'policy.sigstore.dev/include: \\\"true\\\"'\\n\")"
+  },
+  {
+    "name": "bad-no-sigstore-label",
+    "expect": "the Namespace lacks the label",
+    "overlay_jq": ".patches |= map(select(.target.kind != \"Namespace\"))"
+  },
+  {
+    "name": "bad-namespace-label-custom-group",
+    "expect": "the Namespace lacks the label",
+    "overlay_jq": ".resources += [\"../../extra\"] | .patches |= map(if .target.kind == \"Namespace\" then .patch |= sub(\"\\\"true\\\"\"; \"\\\"false\\\"\") else . end)",
+    "files": {
+      "extra/kustomization.yaml": "resources:\n  - namespace.yaml\n",
+      "extra/namespace.yaml": "apiVersion: decoy.example.com/v1\nkind: Namespace\nmetadata:\n  name: decoy\n  labels:\n    policy.sigstore.dev/include: \"true\"\n"
+    }
+  },
+  {
+    "name": "bad-extra-envoy-proxy",
+    "expect": "unexpected Namespace or EnvoyProxy in the render: EnvoyProxy/other",
+    "overlay_jq": ".resources += [\"../../extra\"]",
+    "files": {
+      "extra/kustomization.yaml": "resources:\n  - object.yaml\n",
+      "extra/object.yaml": "apiVersion: gateway.envoyproxy.io/v1alpha1\nkind: EnvoyProxy\nmetadata:\n  name: other\nspec: {}\n"
+    }
+  },
+  {
+    "name": "bad-extra-namespace",
+    "expect": "unexpected Namespace or EnvoyProxy in the render: Namespace/other",
+    "overlay_jq": ".resources += [\"../../extra\"] | del(.namespace)",
+    "files": {
+      "extra/kustomization.yaml": "resources:\n  - object.yaml\n",
+      "extra/object.yaml": "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: other\n"
+    }
+  },
+  {
+    "name": "bad-kind-envoy-patch-policy",
+    "expect": "rendered kind not in the AppProject whitelist: gateway.envoyproxy.io/EnvoyPatchPolicy",
+    "overlay_jq": ".resources += [\"../../extra\"]",
+    "files": {
+      "extra/kustomization.yaml": "resources:\n  - object.yaml\n",
+      "extra/object.yaml": "apiVersion: gateway.envoyproxy.io/v1alpha1\nkind: EnvoyPatchPolicy\nmetadata:\n  name: extra\nspec:\n  type: JSONPatch\n"
+    }
+  },
+  {
+    "name": "bad-kind-role-binding",
+    "expect": "rendered kind not in the AppProject whitelist: rbac.authorization.k8s.io/RoleBinding",
+    "overlay_jq": ".resources += [\"../../extra\"]",
+    "files": {
+      "extra/kustomization.yaml": "resources:\n  - object.yaml\n"
+    },
+    "files_from": {
+      "extra/object.yaml": "kind-role-binding-extra-object.txt"
+    }
+  },
+  {
+    "name": "bad-kind-service-account",
+    "expect": "rendered kind not in the AppProject whitelist: /ServiceAccount",
+    "overlay_jq": ".resources += [\"../../extra\"]",
+    "files": {
+      "extra/kustomization.yaml": "resources:\n  - object.yaml\n",
+      "extra/object.yaml": "apiVersion: v1\nkind: ServiceAccount\nmetadata:\n  name: extra\n"
+    }
+  },
+  {
+    "name": "bad-unexpected-job",
+    "expect": "unexpected workload with an image: Job extra",
+    "overlay_jq": ".resources += [\"../../extra\"]",
+    "files": {
+      "extra/kustomization.yaml": "resources:\n  - job.yaml\n"
+    },
+    "files_from": {
+      "extra/job.yaml": "unexpected-job-extra-job.txt"
+    }
+  },
+  {
+    "name": "bad-unexpected-statefulset",
+    "expect": "unexpected workload with an image: StatefulSet extra",
+    "overlay_jq": ".resources += [\"../../extra\"]",
+    "files": {
+      "extra/kustomization.yaml": "resources:\n  - statefulset.yaml\n"
+    },
+    "files_from": {
+      "extra/statefulset.yaml": "unexpected-statefulset-extra-statefulset.txt"
+    }
+  },
+  {
+    "name": "bad-kind-missing-from-whitelist",
+    "expect": "rendered kind not in the AppProject whitelist: gateway.envoyproxy.io/HTTPRouteFilter",
+    "trust_sed": {
+      "project.yaml": "/^    - group: gateway.envoyproxy.io$/{N;/HTTPRouteFilter/d}"
+    }
+  }
+]

@@ -1,0 +1,115 @@
+[
+  {
+    "name": "bad-cnpg-backup",
+    "expect": "CNPG Cluster shop-db: spec.backup not allowed",
+    "overlay_jq": "patch({group: \"postgresql.cnpg.io\", kind: \"Cluster\", name: \"shop-db\"}; \"- op: add\\n  path: /spec/backup\\n  value:\\n    barmanObjectStore:\\n      destinationPath: s3://evil/\\n\")"
+  },
+  {
+    "name": "bad-cnpg-bootstrap-recovery",
+    "expect": "CNPG Cluster shop-db: spec.bootstrap.recovery not allowed",
+    "overlay_jq": "patch({group: \"postgresql.cnpg.io\", kind: \"Cluster\", name: \"shop-db\"}; \"- op: add\\n  path: /spec/bootstrap/recovery\\n  value:\\n    source: other\\n\")"
+  },
+  {
+    "name": "bad-cnpg-external-clusters",
+    "expect": "CNPG Cluster shop-db: spec.externalClusters not allowed",
+    "overlay_jq": "patch({group: \"postgresql.cnpg.io\", kind: \"Cluster\", name: \"shop-db\"}; body(\"cnpg-external-clusters.txt\"))"
+  },
+  {
+    "name": "bad-cnpg-managed",
+    "expect": "CNPG Cluster shop-db: spec.managed not allowed",
+    "overlay_jq": "patch({group: \"postgresql.cnpg.io\", kind: \"Cluster\", name: \"shop-db\"}; \"- op: add\\n  path: /spec/managed\\n  value:\\n    roles:\\n      - name: extra\\n        superuser: true\\n\")"
+  },
+  {
+    "name": "bad-cnpg-plugins",
+    "expect": "CNPG Cluster shop-db: spec.plugins not allowed",
+    "overlay_jq": "patch({group: \"postgresql.cnpg.io\", kind: \"Cluster\", name: \"shop-db\"}; \"- op: add\\n  path: /spec/plugins\\n  value:\\n    - name: barman-cloud.cloudnative-pg.io\\n\")"
+  },
+  {
+    "name": "bad-cnpg-digest",
+    "expect": "CNPG Postgres image differs from the imageName in the tree's base",
+    "overlay_jq": "merge_patch(\"postgresql.cnpg.io/v1\"; \"Cluster\"; \"shop-db\"; body(\"cnpg-digest.txt\"))"
+  },
+  {
+    "name": "bad-cnpg-image-binding",
+    "expect": "is not an imageName of the tree's base",
+    "overlay_jq": "merge_patch(\"postgresql.cnpg.io/v1\"; \"Cluster\"; \"shop-db\"; body(\"cnpg-image-binding.txt\"))"
+  },
+  {
+    "name": "bad-cnpg-prefix-from-base",
+    "expect": "image outside the allowed registries and names",
+    "base_edit": {
+      "base/postgres.yaml": "s/^  imageName: .*/  imageName: docker.io\\/evil\\/pg@sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee/",
+      "base/keycloak-db.yaml": "s/^  imageName: .*/  imageName: docker.io\\/evil\\/pg@sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee/"
+    }
+  },
+  {
+    "name": "bad-cnpg-extension-image",
+    "expect": "the render holds an image: key without a scalar value",
+    "overlay_jq": "patch({kind: \"Cluster\", name: \"shop-db\"}; body(\"cnpg-extension-image.txt\"))"
+  },
+  {
+    "name": "bad-ctp-disable-merge-slashes",
+    "expect": "ClientTrafficPolicy shop: disableMergeSlashes",
+    "overlay_jq": "merge_patch(\"gateway.envoyproxy.io/v1alpha1\"; \"ClientTrafficPolicy\"; \"shop\"; \"spec:\\n  path:\\n    disableMergeSlashes: true\\n\")"
+  },
+  {
+    "name": "bad-ctp-disable-normalization",
+    "expect": "ClientTrafficPolicy shop: path normalisation setting not allowed",
+    "overlay_jq": "merge_patch(\"gateway.envoyproxy.io/v1alpha1\"; \"ClientTrafficPolicy\"; \"shop\"; \"spec:\\n  path:\\n    disableNormalization: true\\n\")"
+  },
+  {
+    "name": "bad-ctp-escaped-slashes-forward",
+    "expect": "ClientTrafficPolicy shop: escapedSlashesAction",
+    "overlay_jq": "merge_patch(\"gateway.envoyproxy.io/v1alpha1\"; \"ClientTrafficPolicy\"; \"shop\"; \"spec:\\n  path:\\n    escapedSlashesAction: UnescapeAndForward\\n\")"
+  },
+  {
+    "name": "bad-ctp-escaped-slashes-keep",
+    "expect": "ClientTrafficPolicy shop: escapedSlashesAction",
+    "overlay_jq": "merge_patch(\"gateway.envoyproxy.io/v1alpha1\"; \"ClientTrafficPolicy\"; \"shop\"; \"spec:\\n  path:\\n    escapedSlashesAction: KeepUnchanged\\n\")"
+  },
+  {
+    "name": "bad-service-external-ips",
+    "expect": "Service api: externalIPs not allowed",
+    "overlay_jq": "service_patch(\"api\"; \"spec:\\n  externalIPs:\\n    - 203.0.113.7\\n\")"
+  },
+  {
+    "name": "bad-service-external-name",
+    "expect": "Service api: externalName not allowed",
+    "overlay_jq": "service_patch(\"api\"; \"spec:\\n  type: ExternalName\\n  externalName: example.com\\n\")"
+  },
+  {
+    "name": "bad-service-load-balancer",
+    "expect": "Service api: type LoadBalancer not allowed (ClusterIP only)",
+    "overlay_jq": "service_patch(\"api\"; \"spec:\\n  type: LoadBalancer\\n\")"
+  },
+  {
+    "name": "bad-host-network",
+    "expect": "the render holds hostNetwork",
+    "overlay_jq": "deployment_patch(\"web\"; \"spec:\\n  template:\\n    spec:\\n      hostNetwork: true\\n\")"
+  },
+  {
+    "name": "bad-host-path",
+    "expect": "the render holds hostPath",
+    "overlay_jq": "deployment_patch(\"web\"; body(\"host-path.txt\"))"
+  },
+  {
+    "name": "bad-host-pid",
+    "expect": "the render holds hostPID",
+    "overlay_jq": "deployment_patch(\"web\"; \"spec:\\n  template:\\n    spec:\\n      hostPID: true\\n\")"
+  },
+  {
+    "name": "bad-host-port",
+    "expect": "the render holds hostPort",
+    "overlay_jq": "deployment_patch(\"web\"; body(\"host-port.txt\"))"
+  },
+  {
+    "name": "bad-privileged",
+    "expect": "the render holds privileged: true",
+    "overlay_jq": "deployment_patch(\"web\"; body(\"privileged.txt\"))"
+  },
+  {
+    "name": "bad-pull-never",
+    "expect": "the render holds imagePullPolicy: Never",
+    "overlay_jq": "deployment_patch(\"web\"; \"spec:\\n  template:\\n    spec:\\n      containers:\\n        - name: web\\n          imagePullPolicy: Never\\n\")"
+  }
+]

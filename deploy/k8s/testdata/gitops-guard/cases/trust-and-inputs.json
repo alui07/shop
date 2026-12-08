@@ -1,0 +1,48 @@
+[
+  {
+    "name": "bad-project-flow-whitelist",
+    "expect": "rendered kind not in the AppProject whitelist",
+    "trust_sed": {
+      "project.yaml": "/^  namespaceResourceWhitelist:$/,$c\\  namespaceResourceWhitelist: [{group: apps, kind: Deployment}]"
+    }
+  },
+  {
+    "name": "bad-trust-project-source-repo",
+    "expect": "AppProject: sourceRepos must be exactly https://github.com/alui07/shop.git",
+    "trust_sed": {
+      "project.yaml": "s|alui07/shop.git|evil/shop.git|"
+    }
+  },
+  {
+    "name": "bad-trust-application-path",
+    "expect": "Application: spec.source.path must be deploy/k8s/overlays/gitops",
+    "trust_sed": {
+      "application.yaml": "s|path: deploy/k8s/overlays/gitops|path: deploy/k8s/overlays/local|"
+    }
+  },
+  {
+    "name": "bad-k8s-dir-absolute",
+    "expect": "repo-relative path without '..'",
+    "k8s_dir": "/etc"
+  },
+  {
+    "name": "bad-k8s-dir-dotdot",
+    "expect": "repo-relative path without '..'",
+    "k8s_dir": "../outside"
+  },
+  {
+    "name": "bad-symlink-k8s-dir",
+    "expect": "resolves through a symbolic link",
+    "k8s_dir": "build/gitops-guard-links/k8s"
+  },
+  {
+    "name": "bad-symlink-in-tree",
+    "expect": "symbolic link in the tree",
+    "k8s_dir": "build/gitops-guard-links/k8s-with-link"
+  },
+  {
+    "name": "bad-symlink-versions-file",
+    "expect": "the versions file 'build/gitops-guard-links/versions.mk' resolves through a symbolic link",
+    "versions_path": "build/gitops-guard-links/versions.mk"
+  }
+]

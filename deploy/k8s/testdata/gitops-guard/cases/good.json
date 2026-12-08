@@ -1,0 +1,38 @@
+[
+  {
+    "name": "good-real-overlay",
+    "expect": "pass"
+  },
+  {
+    "name": "good-real-digests",
+    "expect": "pass",
+    "overlay_jq": "."
+  },
+  {
+    "name": "good-rollback",
+    "expect": "pass",
+    "overlay_sed": "/^# source-commit: /{p;s/source-commit/rollback-to/}"
+  },
+  {
+    "name": "good-ctp-default-path",
+    "expect": "pass",
+    "overlay_jq": "merge_patch(\"gateway.envoyproxy.io/v1alpha1\"; \"ClientTrafficPolicy\"; \"shop\"; \"spec:\\n  path:\\n    escapedSlashesAction: UnescapeAndRedirect\\n    disableMergeSlashes: false\\n\")"
+  },
+  {
+    "name": "good-third-party-bump",
+    "expect": "pass",
+    "overlay_jq": ".images[3].digest = \"sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\"",
+    "versions_sed": "s/^\\(VALKEY_IMAGE := .*@sha256:\\).*$/\\1eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee/",
+    "base_edit": {
+      "base/postgres.yaml": "s/^\\(  imageName: .*@sha256:\\).*$/\\1eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee/",
+      "base/keycloak-db.yaml": "s/^\\(  imageName: .*@sha256:\\).*$/\\1eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee/"
+    }
+  },
+  {
+    "name": "good-project-flow-list",
+    "expect": "pass",
+    "trust_sed": {
+      "project.yaml": "/^  sourceRepos:$/,/^  destinations:$/{/^  destinations:$/!d};s/^  destinations:$/  sourceRepos: [https:\\/\\/github.com\\/alui07\\/shop.git]\\n  destinations:/"
+    }
+  }
+]

@@ -1,0 +1,77 @@
+[
+  {
+    "name": "bad-argocd-annotation-on-deployment",
+    "expect": "argocd.argoproj.io annotation not allowed: Deployment/api argocd.argoproj.io/sync-options: Prune=false,Delete=false",
+    "overlay_jq": "deployment_patch(\"api\"; \"  annotations:\\n    argocd.argoproj.io/sync-options: Prune=false,Delete=false\\n\")"
+  },
+  {
+    "name": "bad-argocd-compare-options",
+    "expect": "argocd.argoproj.io annotation not allowed: Cluster/shop-db argocd.argoproj.io/compare-options: IgnoreExtraneous",
+    "overlay_jq": "merge_patch(\"postgresql.cnpg.io/v1\"; \"Cluster\"; \"shop-db\"; \"  annotations:\\n    argocd.argoproj.io/compare-options: IgnoreExtraneous\\n\")"
+  },
+  {
+    "name": "bad-argocd-hook-annotation",
+    "expect": "argocd.argoproj.io annotation not allowed: Cluster/shop-db argocd.argoproj.io/hook: PreSync",
+    "overlay_jq": "merge_patch(\"postgresql.cnpg.io/v1\"; \"Cluster\"; \"shop-db\"; \"  annotations:\\n    argocd.argoproj.io/hook: PreSync\\n\")"
+  },
+  {
+    "name": "bad-argocd-sync-options-replace",
+    "expect": "argocd.argoproj.io annotation not allowed: Cluster/shop-db argocd.argoproj.io/sync-options: Replace=true",
+    "overlay_jq": "merge_patch(\"postgresql.cnpg.io/v1\"; \"Cluster\"; \"shop-db\"; \"  annotations:\\n    argocd.argoproj.io/sync-options: Replace=true\\n\")"
+  },
+  {
+    "name": "bad-cnpg-annotation-missing",
+    "expect": "CNPG Cluster shop-db lacks argocd.argoproj.io/sync-options: Prune=false,Delete=false",
+    "overlay_jq": ".patches |= map(if .target.name == \"^(shop|keycloak)-db$\" then .target.name = \"^keycloak-db$\" else . end)"
+  },
+  {
+    "name": "bad-argocd-source-file",
+    "expect": "Argo CD parameter override file: overlays/gitops/.argocd-source.yaml",
+    "files": {
+      "overlays/gitops/.argocd-source.yaml": "kustomize:\n  images: []\n"
+    }
+  },
+  {
+    "name": "bad-argocd-source-app-file",
+    "expect": "Argo CD parameter override file: overlays/gitops/.argocd-source-shop.yaml",
+    "files": {
+      "overlays/gitops/.argocd-source-shop.yaml": "kustomize:\n  images: []\n"
+    }
+  },
+  {
+    "name": "bad-argocd-source-file-in-base",
+    "expect": "Argo CD parameter override file: base/.argocd-source.yaml",
+    "files": {
+      "base/.argocd-source.yaml": "kustomize:\n  images: []\n"
+    }
+  },
+  {
+    "name": "bad-overlay-extra-file",
+    "expect": "unexpected file in overlays/gitops: extra.yaml",
+    "files": {
+      "overlays/gitops/extra.yaml": "{}\n"
+    }
+  },
+  {
+    "name": "bad-overlay-extra-dotfile",
+    "expect": "unexpected file in overlays/gitops: .hidden",
+    "files": {
+      "overlays/gitops/.hidden": "{}\n"
+    }
+  },
+  {
+    "name": "bad-helm-hook-deployment",
+    "expect": "helm.sh/ key not allowed",
+    "overlay_jq": "deployment_patch(\"api\"; \"  annotations:\\n    helm.sh/hook: pre-install\\n\")"
+  },
+  {
+    "name": "bad-render-name-with-control-text",
+    "expect": "ConfigMap/\"x\\nERR forged line \\u001b[31mRED\" helm.sh/x",
+    "base_edit": {
+      "base/kustomization.yaml": "s|^resources:|resources:\\n  - inject.yaml|"
+    },
+    "files": {
+      "base/inject.yaml": "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: \"x\\nERR forged line \\e[31mRED\"\ndata:\n  note: helm.sh/x\n"
+    }
+  }
+]

