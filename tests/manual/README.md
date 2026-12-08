@@ -290,6 +290,7 @@ Run these on `make dev` (http://localhost:5173, Mailpit on http://localhost:8025
     2. After `publish` succeeds: Your profile, Packages. For each of `shop/api`, `shop/web`, `shop/keycloak`: open the package, Package settings (right-hand side), check it is connected to `alui07/shop` (connect it there if not), then at the bottom under Danger Zone, Change visibility, Public, type the package name and confirm. This cannot be undone. New packages start private even in a public repository, and kind pulls anonymously.
     3. Open the digest pull request from branch `gitops/bump-images` (title "Deploy <source commit>", label `gitops`). Its `gitops-verify` check may have failed or been skipped while packages were private: re-run it (Actions, the failed run, Re-run failed jobs) now that they are public. It must be green.
     4. Locally, on the pull request's branch with `origin/main` fetched, run `make verify-images OVERLAY_FILE=deploy/k8s/overlays/gitops/kustomization.yaml` (a repo-relative path; needs network; prints no secrets). It must pass: signature, provenance and SBOM for all three images, one commit.
+       If the host Docker config has `credsStore: desktop.exe` (Docker Desktop on WSL), the cosign container cannot run that helper and the command fails on credentials. The packages are public, so no credentials are needed: `mkdir -p build/first-run/docker && echo '{}' > build/first-run/docker/config.json && DOCKER_CONFIG=$PWD/build/first-run/docker make verify-images OVERLAY_FILE=deploy/k8s/overlays/gitops/kustomization.yaml`.
     4b. Confirm the signing identity claims: `cosign verify` on one pushed digest (with `--certificate-identity https://github.com/alui07/shop/.github/workflows/supply-chain.yaml@refs/heads/main --certificate-oidc-issuer https://token.actions.githubusercontent.com --certificate-github-workflow-repository alui07/shop --certificate-github-workflow-ref refs/heads/main --certificate-github-workflow-trigger push`, using the pinned cosign image through `make`). `make verify-images` does this; if it fails on the ref or trigger, the reusable workflow's certificate carries different caller claims than assumed: record the actual values in ADR 0014 and fix the flags. Keep the repository flag: the certificate SAN is the same for any repository that calls the public workflow, so only the repository claim ties a signature to `alui07/shop` (A33).
     5. Check the diff: only the three `digest:` lines, `# source-commit:` and the removal of `# bootstrap`. Open the commit link and compare link in the description. Approve and merge as the owner. (The App cannot approve its own pull request.)
     6. Confirm the merge's `CI` run: `publish` is skipped or a no-op (only the gitops overlay changed), so no new pull request appears.
@@ -299,6 +300,93 @@ Run these on `make dev` (http://localhost:5173, Mailpit on http://localhost:8025
   - Why manual: it is an account setting.
   - Steps: open the App's settings, Private keys, generate a new key, replace secret `GITOPS_APP_PRIVATE_KEY` in environment `gitops-bot`, then delete the old key on the App page. Review the App page's key usage and the repository's recent branches and pull requests for anything the App opened that you did not expect. Close such pull requests.
   - Expected: only the new key is listed and `open-digest-pr` still works on the next `main` run.
+
+## Argo CD loop and release (slice 6b)
+
+- [ ] **Settings: "Require branches to be up to date before merging" on the `main` ruleset (D81, threat model R91, R94)**
+  - Why manual: repository setting. Without it, two pull requests that each add `V11__...sql` both pass `make migration-lint` and break Flyway on `main`, and `gitops-verify` can check a head that differs from the merge result.
+  - Steps: Settings, Rulesets, the `main` ruleset, "Require status checks to pass", tick "Require branches to be up to date before merging" (wording not checked against docs.github.com). Digest pull requests are force-updated on every publish, so this costs nothing there.
+  - How to check: open a pull request whose base is behind `main`; the merge button asks to update the branch first.
+  - Expected: a stale pull request cannot merge until updated and re-checked.
+
+- [ ] **Argo CD in kind, before the 6b merge (anonymous read-only, refusals, round trip)**
+  - Why manual: it needs a cluster, a browser and a person reading the UI. Not run in CI (memory).
+  - Steps:
+    1. `make cluster-up`. While the 6b files are uncommitted, `make gitops-up` refuses (the files it applies from the working tree have changes), so use `make gitops-up GITOPS_ALLOW_DIRTY=1`. This skips the clean-tree refusal, prints a warning with the dirty paths, and is for before the merge only (`GITOPS_TRUST_PATHS` is an `override` variable and cannot be set on the command line). Expect "Application shop: Synced Healthy" within 15 min and a memory line under 640 MiB (about 480 MiB measured). Then `make gitops-status`.
+    2. Anonymous read-only, through a port-forward (the route needs the merged overlay): `make kubectl ARGS="-n argocd port-forward svc/argocd-server 8080:80"` in another shell and open http://127.0.0.1:8080. The `shop` application and its resource tree show; sync, delete and pod logs are refused with 403 (UI: the action fails with "permission denied"); the resource tree has no Secret.
+    3. Refusals: `make deploy` fails with "run make gitops-down first"; `make obs-up` fails with "Argo CD is installed ... ALLOW_BOTH=1".
+    4. `make cluster-e2e` passes on the Argo-deployed stack.
+    5. `make gitops-down`, then `make deploy` works (the leftovers have the same values). On a cluster that ran `make deploy`, `make gitops-up` refuses ("make deploy applied this stack"); `make cluster-down cluster-up` first.
+  - Expected: all as listed. Note that `gitops-down` before 6b merges also deletes both CNPG Clusters, because `main`'s overlay does not yet carry the `Delete=false` annotation (a scratch cluster loses its data).
+
+- [ ] **After the 6b merge: checks that need the merged overlay and trust files**
+  - Why manual: before the merge `main`'s overlay has no `argocd` listener entry, so the route is `NotAllowedByListeners`, and the trust files are uncommitted.
+  - Steps:
+    1. `make gitops-up` without `GITOPS_ALLOW_DIRTY`. The real clean-tree check must pass (no output about uncommitted changes, no warning that the files differ from `origin/main`).
+    2. Route (M4, M43, M45, M48, Q1). Expected output per line: `200`, `200`, then `404` for lines 3 to 7, `404` for the encoded and odd paths, and `200` with exit status 28 for the two streams (`curl -m 25` ends by timeout while the stream is still open; a stream that closes before 25 s means the Envoy request timeout is back). Line 3 must be 404, not 200: the route rules must beat `PathPrefix /` (Q1).
+       ```
+       curl -s -o /dev/null -w '%{http_code}\n' -H 'Accept: text/html' http://argocd.localhost:8088/
+       curl -s -o /dev/null -w '%{http_code}\n' http://argocd.localhost:8088/api/v1/applications/shop/resource-tree
+       curl -s -o /dev/null -w '%{http_code}\n' 'http://argocd.localhost:8088/api/v1/applications/shop/manifests?revision=HEAD'
+       curl -s -o /dev/null -w '%{http_code}\n' http://argocd.localhost:8088/api/v1/applications/shop/revisions/HEAD/metadata
+       curl -s -o /dev/null -w '%{http_code}\n' -X POST -H 'Content-Type: application/grpc-web+proto' --data-binary '' http://argocd.localhost:8088/application.ApplicationService/GetManifests
+       curl -s -o /dev/null -w '%{http_code}\n' -X POST http://argocd.localhost:8088/api/v1/applications/shop/sync
+       curl -s -o /dev/null -w '%{http_code}\n' http://argocd.localhost:8088/api/v1/repositories
+       curl -s -L -o /dev/null -w '%{http_code}\n' --path-as-is 'http://argocd.localhost:8088/api/v1/applications/shop%2Fmanifests'
+       curl -s -L -o /dev/null -w '%{http_code}\n' --path-as-is 'http://argocd.localhost:8088/api/v1/applications/shop%2fmanifests'
+       curl -s -o /dev/null -w '%{http_code}\n' --path-as-is 'http://argocd.localhost:8088/api/v1/applications/%2e%2e/manifests'
+       curl -s -o /dev/null -w '%{http_code}\n' --path-as-is 'http://argocd.localhost:8088//api/v1/applications/shop/manifests'
+       curl -s -o /dev/null -w '%{http_code}\n' --path-as-is 'http://argocd.localhost:8088/api/v1/applications/shop/./manifests'
+       curl -s -m 25 -o /dev/null -w '%{http_code}\n' http://argocd.localhost:8088/api/v1/stream/applications
+       curl -s -m 25 -o /dev/null -w '%{http_code}\n' http://argocd.localhost:8088/api/v1/stream/applications/shop/resource-tree
+       ```
+       The two `-L` lines follow the gateway's 307 (it redirects an encoded path to the unescaped one, M45) and must end in 404 (without `-L` they show 307).
+       Also run `kubectl get httproute argocd -n argocd` through `make kubectl` and check it is `Accepted` by the `shop` Gateway, and open the UI: the application list, the resource tree and events work; the manifest, diff and revision pages may error (accepted, M43). The M4 result (anonymous render of any revision through a port-forward, no gateway) is in ADR 0014; the route is the only barrier, and a port-forward bypasses it.
+    3. A25: `make kubectl ARGS="-n shop get cluster.postgresql.cnpg.io shop-db -o jsonpath={.metadata.annotations}"` shows `argocd.argoproj.io/sync-options: Prune=false,Delete=false`; after `make gitops-down`, `make kubectl ARGS="-n shop get cluster.postgresql.cnpg.io"` still lists `shop-db` and `keycloak-db`.
+    4. Q3 round trip: `make gitops-down`, then `make deploy`. Both CNPG Clusters must stay (`make kubectl ARGS="-n shop get cluster.postgresql.cnpg.io"` lists `shop-db` and `keycloak-db`) and `make deploy` must finish without a server-side-apply field conflict on them (the Clusters keep `argocd-controller` managed fields and `deploy` re-applies them as `shop-deploy`; the rendered specs are equal apart from the annotation). Then `make cluster-down cluster-up` before the next `gitops-up`.
+    5. `ALLOW_BOTH=1`: with Argo CD installed, `make obs-up ALLOW_BOTH=1` proceeds (check the node's memory with `docker stats shop-control-plane --no-stream`; then `make obs-down`).
+  - Expected: all as listed.
+
+- [ ] **First real pull request through the Argo CD trust, route and settings step in `gitops-verify`**
+  - Why manual: the step runs the base's `make gitops-trust-check` and `make argocd-config-check` (with the head's four Argo CD pins, checked by `head-argocd-pins.sh` and resolved in the registry) on the head's `deploy/gitops/` files, `argocd-values.yaml` and `argocd-config.expected.yaml` (M50), then writes the base-to-head `argocd-config-diff` to the job summary. It runs only in the pull request context, and it is skipped with a notice while the base is a pre-6b tree, so the 6b pull request itself never runs it; the first real run is the first pull request after 6b merges. `supply-chain-test` does not cover it.
+  - Steps: open the next pull request after the 6b merge (a digest pull request qualifies) and read the `gitops-verify` log. If a local `make verify-images` fails on credentials (`credsStore: desktop.exe` on Docker Desktop for WSL), use the empty `DOCKER_CONFIG` workaround from the first-run steps above.
+  - Expected: the step runs (no skip notice), prints no `gitops-guard:` error and passes. Throwaway pull requests that loosen `project.yaml` (a `*` in `namespaceResourceWhitelist`), put `[^/]+` in the route, or add a line to `argocd-values.yaml` that changes a rendered ConfigMap without updating `argocd-config.expected.yaml`, put `{{` in the values (also as `\x7b\x7b`), lower an Argo CD pin below the base's, or give a pin a tag that does not match its digest, each fail that step. A pull request that changes the values and regenerates the expected file (`make argocd-config-update`) passes, and the job summary shows the expected-file diff the reviewer must approve.
+
+- [ ] **Argo CD demo: a merged digest pull request reaches the cluster (after the 6b merge)**
+  - Why manual: it needs a real digest pull request on GitHub.
+  - Steps: the 6b merge changes code, so `main` publishes and opens a digest pull request. With `make gitops-up` running, note `make gitops-status`. Merge the digest pull request as the owner. Within about 60 s `make gitops-status` shows the new revision `Synced`; wait up to 5 min for the rollout and for it to print "shop Deployments match the images Argo CD rendered; rollouts complete". Open http://argocd.localhost:8088: `Synced` and `Healthy`. Run `make gitops-down` and check both CNPG Clusters remain.
+  - Expected: the three shop images match the overlay's digests; the UI is read-only. Save evidence under `build/reports/slice-6b/demo/` and record the result in `docs/plans/STATUS.md`.
+
+- [ ] **The digest commit is signed and authored by the App (D80, R12)**
+  - Why manual: it needs a real pull request on GitHub.
+  - Steps: on the first digest pull request after 6b, open its Commits tab.
+  - Expected: the commit shows "Verified" and the App (`<app-slug>[bot]`) as author, not the owner. If not, `sign-commits` did not take effect: record it and fix forward.
+
+- [ ] **Bump Argo CD (chart and image together, by hand; M15)**
+  - Why manual: Renovate is disabled for `quay.io/argoproj/argocd` (quay.io gives no release dates for the 7-day age gate); the chart comes from Renovate in the "gitops platform" group.
+  - Steps: when Renovate proposes a new `ARGOCD_CHART_VERSION`, check it is at least 7 days old. Set `ARGOCD_IMAGE` in `deploy/versions.mk` to the chart's `appVersion` tag and its manifest-list digest (`docker buildx imagetools inspect quay.io/argoproj/argocd:<tag>` through a container). Set `ARGOCD_CHART_SHA256` to the `digest` of that version in the argo-helm `index.yaml` (Renovate cannot update it), and check `make argocd-chart` accepts it. Run `make argocd-config-update` and review the printed diff of `deploy/gitops/argocd-config.expected.yaml` (the render sha always changes; the ConfigMap data and object lines should not change unless the chart did; `argocd-config-check`, part of `make lint`, fails without this). Commit versions and expected file in the same pull request. Then `make cluster-up gitops-up gitops-status gitops-memory` and `make cluster-e2e`. A Renovate chart pull request needs the same update (digest by hand) before it merges; so do Redis image and `k8s-tools` Helm bumps, which also change the render.
+  - Expected: `Synced`/`Healthy`, images match, memory under 640 MiB. Check `argo-helm`'s release notes for changed defaults (reconciliation timeouts, RBAC, new components).
+
+## Admission (slice 6b)
+
+- [ ] **Admission on, then the break-glass (needs `make gitops-up`)**
+  - Why manual: it needs a cluster, time and network manipulation. Not run in CI.
+  - Steps:
+    1. `make gitops-up admission-up admission-check` (before the 6b merge add `GITOPS_ALLOW_DIRTY=1` to `gitops-up`). `admission-check` must pass: the api digest is admitted, a pod of a public image without a shop attestation, a wrong-repository policy and a wrong-subject policy are denied with the reason in the message, the pinned third-party images are admitted and an unlisted image is denied. `admission-up` refuses if namespace `shop` lacks `policy.sigstore.dev/include=true`.
+    2. Hard-refresh the Application and confirm `Synced`/`Healthy` with no pod restarts (criterion (e): see the next item).
+    3. GHCR outage (optional): give the policy-controller webhook pod a `hostAliases` entry that sends `ghcr.io` to 127.0.0.1. A dry-run Pod of an overlay image is then denied within a few seconds with a connection error, a pod of a pinned static image (Valkey) is still admitted, and after a hard refresh Argo CD shows `Unknown`/`ComparisonError` with `Healthy` health and running pods untouched. Remove the alias (restart the webhook, or `make admission-down admission-up`): `Synced`/`Healthy` returns within about a minute.
+    4. `make admission-down` (break-glass, about 3 min). Afterwards namespace `cosign-system`, the CRDs `clusterimagepolicies.policy.sigstore.dev` and `trustroots.policy.sigstore.dev`, and the webhook configurations `policy.sigstore.dev`, `validating.clusterimagepolicy.sigstore.dev` and `defaulting.clusterimagepolicy.sigstore.dev` are gone, and Argo CD is `Synced`/`Healthy`.
+    5. `make gitops-down` removes the `include` label from namespace `shop`, but it does not remove admission; run `make admission-down` before or after it.
+  - Expected: all as listed. The webhook timeout is 30 s (`deploy/admission/values.yaml`); the default of 10 s makes Argo CD's server-side diff fail because verifying keycloak's images takes about 11 s.
+
+- [ ] **Repeat criterion (e) after an Argo CD or policy-controller bump**
+  - Why manual: it needs 15 minutes of watching a live cluster; there is no make target.
+  - Steps:
+    1. `make cluster-up gitops-up admission-up admission-check`. Record `make kubectl ARGS="-n shop get pods"` (restart counts).
+    2. For 15 minutes, every 3 minutes: `make kubectl ARGS="-n argocd annotate --overwrite application/shop argocd.argoproj.io/refresh=hard"`; then, about every 30 seconds, `make kubectl ARGS="-n argocd get application shop -o jsonpath='{.status.sync.status} {.status.health.status} {.status.conditions[*].type}'"`.
+    3. After the 15 minutes, `make kubectl ARGS="-n shop get pods"` again.
+    4. Search the logs for `deadline` and `timed out`: `make kubectl ARGS="-n cosign-system logs deploy/policy-controller-webhook"` and `make kubectl ARGS="-n argocd logs deploy/argocd-application-controller"`.
+  - Expected: every sample is `Synced Healthy` with an empty condition list, restart counts are unchanged, and the log searches find nothing (startup lines about `webhook-certs` and `ca-cert.pem` in the Argo CD controller log are normal). If a `ComparisonError` appears, check `cosign.webhookTimeoutSeconds` first.
 
 ## Recurring
 

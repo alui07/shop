@@ -1,0 +1,4 @@
+apiVersion: v2
+name: yaml-probe
+description: Splits a YAML stream into documents with Helm's parser and prints them as one v1 List (make gitops-yaml-json). No network, no values.
+version: 0.0.1

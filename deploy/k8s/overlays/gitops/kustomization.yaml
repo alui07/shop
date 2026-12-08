@@ -39,3 +39,26 @@ patches:
         name: shop
         labels:
           policy.sigstore.dev/include: "true"
+  # The Argo CD UI route in the argocd namespace attaches to the http listener, so the listener admits that namespace.
+  - target:
+      kind: Gateway
+      name: shop
+    patch: |-
+      - op: test
+        path: /spec/listeners/0/name
+        value: http
+      - op: add
+        path: /spec/listeners/0/allowedRoutes/namespaces/selector/matchExpressions/0/values/-
+        value: argocd
+  # Argo CD must never prune or delete a database cluster: its storage is the only copy of the data.
+  - target:
+      group: postgresql.cnpg.io
+      kind: Cluster
+      name: ^(shop|keycloak)-db$
+    patch: |-
+      apiVersion: postgresql.cnpg.io/v1
+      kind: Cluster
+      metadata:
+        name: not-used-the-target-selects
+        annotations:
+          argocd.argoproj.io/sync-options: Prune=false,Delete=false

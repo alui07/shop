@@ -1,5 +1,5 @@
 #!/bin/sh
-# Prints the validated digests and commit to verify as KEY=value lines, or `SKIP_BOOTSTRAP=1`.
+# Prints the validated digests and commit to verify as KEY=value lines.
 #   resolve-digests.sh env FILE               digests.env as `make publish` wrote it
 #   resolve-digests.sh overlay HEAD [BASE]    the GitOps overlay of a pull request head, with the base overlay when there is one
 # Run in the k8s-tools container with the repository at /work. MAIN_REF (default origin/main) is the history a deployed commit must be on.
@@ -35,19 +35,7 @@ api=$(shop_digest "$head" api)
 web=$(shop_digest "$head" web)
 keycloak=$(shop_digest "$head" keycloak)
 
-all_zero=1
-for digest in "$api" "$web" "$keycloak"; do
-  [ "$digest" = "$ZERO_DIGEST" ] || all_zero=0
-done
-
-if has_marker "$head"; then
-  [ "$commit" = "$ZERO_COMMIT" ] && [ "$all_zero" = 1 ] || fail "$head: '# bootstrap' marker with a real digest or source-commit"
-  [ -n "$base" ] && has_marker "$base" || fail "$head: '# bootstrap' marker that the base overlay lacks"
-  echo "SKIP_BOOTSTRAP=1"
-  exit 0
-fi
-[ "$all_zero" = 0 ] || fail "$head: all-zero digests without the '# bootstrap' marker"
-[ "$commit" != "$ZERO_COMMIT" ] || fail "$head: source-commit is all zeros without the '# bootstrap' marker"
+assert_no_placeholders "$head"
 
 git cat-file -e "$commit^{commit}" 2>/dev/null || fail "source-commit $commit is not in this repository's history"
 git merge-base --is-ancestor "$commit" "$main_ref" 2>/dev/null || fail "source-commit $commit is not on $main_ref"
@@ -60,8 +48,8 @@ if [ -n "$base" ]; then
   assert_shop_shape "$base"
   base_commit=$(header_value "$base" source-commit)
   is_commit "$base_commit" || fail "$base: '# source-commit:' is missing or not 40 lowercase hex"
-  # A bootstrapped base has no deployed commit to descend from.
-  if [ "$base_commit" != "$ZERO_COMMIT" ] && [ -z "$rollback" ]; then
+  [ "$base_commit" != "$ZERO_COMMIT" ] || fail "$base: zero source-commit no longer allowed"
+  if [ -z "$rollback" ]; then
     git merge-base --is-ancestor "$base_commit" "$commit" 2>/dev/null \
       || fail "source-commit $commit does not descend from the base's $base_commit (a deliberate rollback needs '# rollback-to: $commit')"
   fi

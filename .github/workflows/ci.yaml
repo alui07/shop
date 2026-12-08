@@ -120,9 +120,13 @@ jobs:
     timeout-minutes: 35
     permissions:
       contents: read
+    env:
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Restore Maven and pnpm downloads
@@ -137,7 +141,24 @@ jobs:
           restore-keys: |
             deps-${{ runner.os }}-
 
-      - run: make cluster-up deploy cluster-e2e
+      - name: Choose the deploy mode
+        id: mode
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          mode=$(sh deploy/k8s-tools/cluster-e2e-mode.sh)
+          echo "::notice::cluster-e2e deploy mode: $mode"
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy and run the cluster end-to-end tests
+        env:
+          DEPLOY_MODE: ${{ steps.mode.outputs.mode }}
+        run: |
+          case "$DEPLOY_MODE" in
+            gitops) make cluster-up deploy-gitops cluster-e2e ;;
+            local) make cluster-up deploy cluster-e2e ;;
+            *) echo "::error::unknown deploy mode"; exit 1 ;;
+          esac
 
       - name: Collect cluster diagnostics
         if: failure() || cancelled()
@@ -178,7 +199,7 @@ jobs:
       GITOPS_APP_PRIVATE_KEY: ${{ secrets.GITOPS_APP_PRIVATE_KEY }}
 
   gitops-verify:
-    # Runs main's tooling (the base commit), never the pull request's. Only deploy/k8s and deploy/versions.mk are taken from the pull request, extracted as data and never executed.
+    # Runs main's tooling (the base commit), never the pull request's. Only deploy/k8s, deploy/versions.mk and the Argo CD trust, values, route and expected-render files in deploy/gitops are taken from the pull request, extracted as data and never executed.
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -196,8 +217,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Fetch the pull request head and extract its manifests and the base overlay file as data
-        id: extract
+      - name: Fetch the pull request head and extract its manifests, trust files and the base overlay file as data
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -205,31 +225,37 @@ jobs:
           [[ "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]
           [[ "$PR_NUMBER" =~ ^[0-9]+$ ]]
           overlay=deploy/k8s/overlays/gitops/kustomization.yaml
-          # Bootstrap: until the PR that adds the supply-chain tooling merges, main has nothing to verify with. Remove with the bootstrap marker.
-          if [ ! -f make/supply-chain.mk ] || ! git cat-file -e "$BASE_SHA:$overlay" 2>/dev/null; then
-            echo "::notice::The base commit has no supply-chain tooling or gitops overlay yet; nothing to verify (bootstrap of slice 6a)"
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
+          [ -f make/supply-chain.mk ]
+          git cat-file -e "$BASE_SHA:$overlay"
           auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w 0)
           git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" fetch --no-tags origin "refs/pull/$PR_NUMBER/head"
           [ "$(git rev-parse FETCH_HEAD)" = "$HEAD_SHA" ]
           # A symlink in the head could point the render at files outside the head tree (A35).
-          if git ls-tree -r "$HEAD_SHA" -- deploy/k8s deploy/versions.mk | grep -q '^120000 '; then
-            echo "::error::the pull request head has a symbolic link under deploy/k8s or deploy/versions.mk"
+          if git ls-tree -r "$HEAD_SHA" -- deploy/k8s deploy/versions.mk deploy/gitops/project.yaml deploy/gitops/application.yaml deploy/gitops/argocd-values.yaml deploy/gitops/argocd-route.yaml deploy/gitops/argocd-config.expected.yaml | awk '$1 == "120000" { found = 1 } END { exit !found }'; then
+            echo "::error::the pull request head has a symbolic link under deploy/k8s, deploy/versions.mk or deploy/gitops"
+            exit 1
+          fi
+          # A submodule gitlink (mode 160000) would make the renderer or Argo CD fetch from elsewhere (M22).
+          if git ls-tree -r "$HEAD_SHA" -- deploy/k8s deploy/versions.mk deploy/gitops/project.yaml deploy/gitops/application.yaml deploy/gitops/argocd-values.yaml deploy/gitops/argocd-route.yaml deploy/gitops/argocd-config.expected.yaml | awk '$1 == "160000" { found = 1 } END { exit !found }'; then
+            echo "::error::the pull request head has a submodule under deploy/k8s, deploy/versions.mk or deploy/gitops"
             exit 1
           fi
           mkdir -p build/gitops-verify/head
-          git archive "$HEAD_SHA" deploy/k8s deploy/versions.mk | tar -x -C build/gitops-verify/head
+          git archive "$HEAD_SHA" deploy/k8s deploy/versions.mk deploy/gitops/project.yaml deploy/gitops/application.yaml deploy/gitops/argocd-values.yaml deploy/gitops/argocd-route.yaml deploy/gitops/argocd-config.expected.yaml | tar -x -C build/gitops-verify/head
+          for trust_file in project.yaml application.yaml argocd-values.yaml argocd-route.yaml; do
+            [ -f "build/gitops-verify/head/deploy/gitops/$trust_file" ]
+          done
+          # The expected render is required only when the base is 6b or later; a pre-6b base skips the whole check below, so a head without it is tolerated there.
+          if [ -f deploy/gitops/argocd-config.expected.yaml ]; then
+            [ -f build/gitops-verify/head/deploy/gitops/argocd-config.expected.yaml ] || { echo "::error::the pull request head lacks deploy/gitops/argocd-config.expected.yaml"; exit 1; }
+          fi
           if [ -n "$(find build/gitops-verify/head -type l)" ]; then
             echo "::error::the extracted head tree has a symbolic link"
             exit 1
           fi
           git show "$BASE_SHA:$overlay" > build/gitops-verify/base.yaml
-          echo "ready=true" >> "$GITHUB_OUTPUT"
 
       - name: Log in to ghcr.io
-        if: steps.extract.outputs.ready == 'true'
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
@@ -237,12 +263,78 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Verify the proposed digests and check the overlay with the gitops guard
-        if: steps.extract.outputs.ready == 'true'
         run: |
           head_overlay=build/gitops-verify/head/deploy/k8s/overlays/gitops/kustomization.yaml
           make verify-images OVERLAY_FILE="$head_overlay" BASE_OVERLAY_FILE=build/gitops-verify/base.yaml
           make k8s-gitops-guard GITOPS_K8S_DIR=build/gitops-verify/head/deploy/k8s GITOPS_VERSIONS_FILE=build/gitops-verify/head/deploy/versions.mk
 
+      - name: Check the head's Argo CD pins, trust, route and rendered settings files with the base's tooling
+        run: |
+          # The guard above checks the base's own trust files; the head's are validated here with the base's make targets (M33, M44, M45, M56 to M59).
+          # One rule for all of them: a pre-6b base (no deploy/gitops, no 6b tooling) has nothing to run them with, so skip. Any other base missing a tool fails.
+          if [ ! -f make/gitops-yaml.sh ] && [ ! -f deploy/k8s-tools/head-argocd-pins.sh ] && [ -z "$(git ls-tree --name-only "$BASE_SHA" -- deploy/gitops)" ]; then
+            echo "::notice::base has no deploy/gitops and no trust-file checks (pre-6b base); skipping them"
+            exit 0
+          fi
+          for tool in make/gitops-yaml.sh deploy/k8s-tools/head-argocd-pins.sh deploy/gitops/argocd-config.expected.yaml; do
+            [ -f "$tool" ] || { echo "::error::base lacks $tool"; exit 1; }
+          done
+          for target in argocd-config-check argocd-config-diff gitops-trust-check; do
+            grep -q "^$target:" make/*.mk Makefile || { echo "::error::base lacks the $target target"; exit 1; }
+          done
+          head_dir=build/gitops-verify/head/deploy
+          trust=$head_dir/gitops
+          [ -f "$trust/argocd-config.expected.yaml" ] || { echo "::error::the pull request head lacks argocd-config.expected.yaml"; exit 1; }
+
+          # The head's four Argo CD pins are read as data and validated in bash before any make call: make would expand $(shell ...) in a head value (M62).
+          pins_table=build/gitops-verify/pins.md
+          PINS_TABLE_FILE="$pins_table" bash deploy/k8s-tools/head-argocd-pins.sh "$head_dir/versions.mk" deploy/versions.mk > build/gitops-verify/pins.env
+          while IFS='=' read -r name value; do
+            case "$name" in
+              ARGOCD_CHART_VERSION) chart_version=$value ;;
+              ARGOCD_CHART_SHA256) chart_sha256=$value ;;
+              ARGOCD_IMAGE) argocd_image=$value ;;
+              ARGOCD_REDIS_IMAGE) redis_image=$value ;;
+              *) echo "::error::unexpected pin $name"; exit 1 ;;
+            esac
+          done < build/gitops-verify/pins.env
+          # A tag is decorative next to a digest, so the registry must agree that the tag points at the pinned digest.
+          # Only pins this pull request changes are resolved, so an upstream re-push of an unchanged tag cannot fail every pull request.
+          base_pin() { grep -E "^$1 := " deploy/versions.mk | head -n1 | sed "s/^$1 := //"; }
+          for pin in ARGOCD_IMAGE:"$argocd_image" ARGOCD_REDIS_IMAGE:"$redis_image"; do
+            pin_name=${pin%%:*}
+            image=${pin#*:}
+            if [ "$image" = "$(base_pin "$pin_name")" ]; then
+              echo "$pin_name is unchanged from the base; skipping the tag-to-digest check"
+              continue
+            fi
+            tag_ref=${image%@*}
+            pinned=${image#*@}
+            resolved=$(docker buildx imagetools inspect "$tag_ref" --format '{{json .Manifest.Digest}}' | tr -d '"')
+            [ "$resolved" = "$pinned" ] || { echo "::error::$tag_ref resolves to $resolved, not the pinned $pinned"; exit 1; }
+          done
+          cat "$pins_table" >> "$GITHUB_STEP_SUMMARY"
+          echo >> "$GITHUB_STEP_SUMMARY"
+
+          make gitops-trust-check GITOPS_TRUST_SRC="$trust" GITOPS_TRUST_OUT=build/gitops-verify/checked
+          make argocd-config-check ARGOCD_VALUES="$trust/argocd-values.yaml" ARGOCD_CONFIG_EXPECTED="$trust/argocd-config.expected.yaml" \
+            ARGOCD_CHART_VERSION="$chart_version" ARGOCD_CHART_SHA256="$chart_sha256" ARGOCD_IMAGE="$argocd_image" ARGOCD_REDIS_IMAGE="$redis_image"
+          diff_file=build/gitops-verify/argocd-config.diff
+          make argocd-config-diff ARGOCD_CONFIG_BASE=deploy/gitops/argocd-config.expected.yaml ARGOCD_CONFIG_EXPECTED="$trust/argocd-config.expected.yaml" > "$diff_file"
+          {
+            echo "### Argo CD rendered settings: the reviewer must approve this diff"
+            echo
+            echo "The head's expected file is proven to be the true render of the head's values; this diff is the reviewed control (code-owner review)."
+            echo
+            if [ -s "$diff_file" ]; then
+              echo '```diff'
+              cat "$diff_file"
+              echo '```'
+            else
+              echo "no change"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Log out of ghcr.io
-        if: always() && steps.extract.outputs.ready == 'true'
+        if: always()
         run: docker logout ghcr.io

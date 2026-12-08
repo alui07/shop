@@ -283,10 +283,8 @@ jobs:
             echo "| web | \`$WEB_DIGEST\` |"
             echo "| keycloak | \`$KEYCLOAK_DIGEST\` |"
             echo
-            if [ "$previous" != "0000000000000000000000000000000000000000" ]; then
-              echo "Changes since the deployed commit: https://github.com/$GITHUB_REPOSITORY/compare/$previous...$SOURCE_COMMIT"
-              echo
-            fi
+            echo "Changes since the deployed commit: https://github.com/$GITHUB_REPOSITORY/compare/$previous...$SOURCE_COMMIT"
+            echo
             echo "The \`gitops-verify\` check re-verifies these digests with main's tooling; the local command is in tests/manual/README.md."
           } > build/pr-body.md
 
@@ -320,3 +318,4 @@ jobs:
           body-path: build/pr-body.md
           labels: gitops
           delete-branch: true
+          sign-commits: true

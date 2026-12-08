@@ -16,7 +16,7 @@ function split_image(image, into,    at, colon, name) {
 }
 function check_marker(rank, label) {
 	if (seen_images) fail(label " must be above images:")
-	if (rank <= last_rank) fail(label " is duplicated or out of order (expected bootstrap, source-commit, rollback-to)")
+	if (rank <= last_rank) fail(label " is duplicated or out of order (expected source-commit, rollback-to)")
 	last_rank = rank
 }
 function close_entry() {
@@ -32,19 +32,15 @@ BEGIN {
 	split("apiVersion kind namespace resources components images labels commonLabels patches", allowed_keys, " ")
 	for (k in allowed_keys) allowed[allowed_keys[k]] = 1
 }
-/^# *bootstrap/ {
-	if ($0 != "# bootstrap") fail("malformed bootstrap marker: " $0)
-	else { bootstrap = 1; check_marker(1, "# bootstrap") }
-	next
-}
+/^# *bootstrap/ { fail("bootstrap marker no longer allowed: " $0); next }
 /^# *source-commit/ {
 	if ($0 !~ /^# source-commit: / || !is_hex(substr($0, 18), 40)) fail("missing or malformed source-commit (want '# source-commit: <40 lowercase hex>'): " $0)
-	else { source_commit = substr($0, 18); check_marker(2, "# source-commit") }
+	else { source_commit = substr($0, 18); check_marker(1, "# source-commit") }
 	next
 }
 /^# *rollback-to/ {
 	if ($0 !~ /^# rollback-to: / || !is_hex(substr($0, 16), 40)) fail("malformed rollback-to (want '# rollback-to: <40 lowercase hex>'): " $0)
-	else { rollback_to = substr($0, 16); check_marker(3, "# rollback-to") }
+	else { rollback_to = substr($0, 16); check_marker(2, "# rollback-to") }
 	next
 }
 /^[A-Za-z]/ {
@@ -76,7 +72,6 @@ END {
 	if (!seen_images) fail("no images: block")
 	if (source_commit == "") fail("missing or malformed source-commit")
 	if (entries != 5) fail("images: must hold exactly 5 entries (shop-api, shop-web, shop-keycloak, valkey-image-placeholder, mailpit-image-placeholder), found " entries)
-	zero_digests = 0
 	for (i = 1; i <= entries && i <= 5; i++) {
 		if (names[i] != expected[i]) fail("images entry " i " must be " expected[i] ", found " names[i])
 	}
@@ -84,7 +79,7 @@ END {
 		if (new_names[i] != "ghcr.io/alui07/shop/" suffix[i]) fail(names[i] ": newName must be ghcr.io/alui07/shop/" suffix[i] ", found " new_names[i])
 		if (tags[i] != "") fail(names[i] ": newTag is not allowed, shop images are pinned by digest only")
 		if (digests[i] !~ /^sha256:/ || !is_hex(substr(digests[i], 8), 64)) fail(names[i] ": digest must be sha256: plus 64 lowercase hex, found " digests[i])
-		else if (is_zeros(substr(digests[i], 8))) zero_digests++
+		else if (is_zeros(substr(digests[i], 8))) fail("zero digest no longer allowed: " names[i])
 	}
 	split_image(valkey_image, valkey); split_image(mailpit_image, mailpit)
 	for (i = 4; i <= 5 && i <= entries; i++) {
@@ -94,12 +89,7 @@ END {
 		if (new_names[i] != want["repository"] || tags[i] != want["tag"] || digests[i] != want["digest"])
 			fail(names[i] " must equal deploy/versions.mk: " want["repository"] ":" want["tag"] "@" want["digest"])
 	}
-	if (zero_digests > 0 && zero_digests < 3) fail("some but not all shop digests are zeros")
-	if (zero_digests == 3 && !bootstrap) fail("every shop digest is zeros but the # bootstrap marker is missing")
-	if (bootstrap && zero_digests != 3) fail("# bootstrap marker present while a shop digest is not zeros")
-	if (bootstrap && source_commit != "" && !is_zeros(source_commit)) fail("# bootstrap marker present with a non-zero source-commit")
-	if (!bootstrap && source_commit != "" && is_zeros(source_commit)) fail("source-commit is zeros without the # bootstrap marker")
-	if (rollback_to != "" && bootstrap) fail("# rollback-to is not allowed while bootstrapped")
+	if (source_commit != "" && is_zeros(source_commit)) fail("zero source-commit no longer allowed")
 	if (rollback_to != "" && rollback_to != source_commit) fail("# rollback-to must equal source-commit")
 	for (i = 1; i <= 3 && i <= entries; i++) print new_names[i] "@" digests[i]
 	exit bad

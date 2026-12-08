@@ -1,0 +1,1 @@
+CNPG Cluster shop-db lacks argocd.argoproj.io/sync-options: Prune=false,Delete=false

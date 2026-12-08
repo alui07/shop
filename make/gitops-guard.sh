@@ -5,7 +5,8 @@
 # The k8s directory (default deploy/k8s, a pull request head extracted as data) is copied to the staging directory; the optional tree directory
 # is laid over that copy (fixtures use it to edit base manifests) and the optional overlay file replaces overlays/gitops/kustomization.yaml there.
 # Everything is checked and rendered from the staged copy, with no network.
-# Environment: KUBECTL_IMAGE, RUN_USER (uid:gid for the container), VERSIONS_FILE (the versions file of the tree under test, deploy/versions.mk)
+# Environment: K8S_TOOLS_IMAGE (the AppProject and Application are parsed and checked by make/gitops-yaml.sh), KUBECTL_IMAGE, RUN_USER (uid:gid for the container), VERSIONS_FILE (the versions file of the tree under test, deploy/versions.mk),
+# TRUST_DIR (default deploy/gitops: the AppProject and Application of the checkout that runs the guard, never of the tree under test; fixtures override it)
 # and BASE_VERSIONS_FILE (the one of the checkout that runs the guard; third-party repository names come from it, the tree may change tags and digests only).
 # Every input path must be repo-relative, without '..', and must not resolve through a symlink; the tree must hold no symlink (A35).
 # The awk files are POSIX awk (no gawk extensions) and run on the host awk, as the other make/*.awk guards do.
@@ -28,6 +29,11 @@ safe_path() {
 safe_path "the k8s directory" "$k8s_dir"
 safe_path "the versions file" "$VERSIONS_FILE"
 safe_path "the base versions file" "$BASE_VERSIONS_FILE"
+trust_dir=${TRUST_DIR:-deploy/gitops}
+safe_path "the trust directory" "$trust_dir"
+for trust_file in project.yaml application.yaml; do
+	[ -f "$trust_dir/$trust_file" ] || { echo "gitops-guard: $trust_dir/$trust_file does not exist" >&2; exit 1; }
+done
 [ -z "$overlay_file" ] || safe_path "the overlay file" "$overlay_file"
 [ -z "$tree_dir" ] || safe_path "the tree directory" "$tree_dir"
 [ -d "$k8s_dir/base" ] && [ -d "$k8s_dir/components" ] && [ -d "$k8s_dir/overlays/gitops" ] || { echo "gitops-guard: $k8s_dir lacks base, components or overlays/gitops" >&2; exit 1; }
@@ -50,6 +56,19 @@ cp -R "$k8s_dir/base" "$k8s_dir/components" "$k8s_dir/overlays" "$stage/k8s/"
 file=$stage/k8s/overlays/gitops/kustomization.yaml
 [ -f "$file" ] || { echo "gitops-guard: $file does not exist" >&2; exit 1; }
 
+# Argo CD reads only this one file (M1): .argocd-source*.yaml beside it could override images and patches.
+overlay_dir=$stage/k8s/overlays/gitops
+extras=$(find "$overlay_dir" -mindepth 1 ! -path "$file" | sed "s|^$overlay_dir/||")
+if [ -n "$extras" ]; then
+	printf '%s\n' "$extras" | while read -r extra; do echo "gitops-guard: unexpected file in overlays/gitops: $extra" >&2; done
+	status=1
+fi
+overrides=$(find "$stage/k8s" -name '.argocd-source*' | sed "s|^$stage/k8s/||")
+if [ -n "$overrides" ]; then
+	printf '%s\n' "$overrides" | while read -r override; do echo "gitops-guard: Argo CD parameter override file: $override" >&2; done
+	status=1
+fi
+
 valkey_image=$(sed -n 's/^VALKEY_IMAGE := //p' "$VERSIONS_FILE")
 mailpit_image=$(sed -n 's/^MAILPIT_IMAGE := //p' "$VERSIONS_FILE")
 for pin in VALKEY MAILPIT; do
@@ -71,6 +90,12 @@ find "$stage/k8s" \( -name kustomization.yaml -o -name kustomization.yml -o -nam
 
 rendered=$(docker run --rm --network none --user "$RUN_USER" -v "$PWD/$stage:/deploy:ro" "$KUBECTL_IMAGE" kustomize /deploy/k8s/overlays/gitops) || { fail "kustomize failed on the overlay"; exit 1; }
 
+printf '%s\n' "$rendered" | awk -f make/gitops-rendered-fields.awk || status=1
+# Every rendered kind must be in the AppProject whitelist (R5, M9); Namespace shop and EnvoyProxy shop-proxy are removed from Argo's render by the Application's patches.
+if sh make/gitops-yaml.sh check project "$trust_dir/project.yaml" "$stage/project.json" "$stage/whitelist.tsv"; then project_ok=1; else project_ok=0; status=1; fi
+sh make/gitops-yaml.sh check application "$trust_dir/application.yaml" "$stage/application.json" || status=1
+printf '%s\n' "$rendered" | awk -f make/gitops-rendered-objects.awk > "$stage/objects.tsv"
+if [ "$project_ok" -eq 1 ]; then awk -F '\t' -f make/gitops-kind-whitelist.awk "$stage/whitelist.tsv" "$stage/objects.tsv" || status=1; fi
 printf '%s\n' "$rendered" | grep -qiE 'placeholder' && fail "the render still holds a placeholder: $(printf '%s\n' "$rendered" | grep -iE 'placeholder' | head -n 3 | tr -s ' ' | tr '\n' ';')"
 printf '%s\n' "$rendered" | grep -qE 'imagePullPolicy: Never' && fail "the render holds imagePullPolicy: Never"
 printf '%s\n' "$rendered" | grep -qE '^kind: Secret$' && fail "the render holds a Secret"

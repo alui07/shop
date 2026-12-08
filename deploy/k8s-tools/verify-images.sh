@@ -7,8 +7,6 @@
 set -euo pipefail
 . "$(dirname "$0")/host-lib.sh"
 
-# Only resolve-digests.sh output may set it, never the caller's environment.
-unset SKIP_BOOTSTRAP
 : "${PUBLISH_DIR:?}"
 if [ -n "${OVERLAY_FILE:-}" ]; then
   resolved=$(tools_run -e MAIN_REF -- sh deploy/k8s-tools/resolve-digests.sh overlay "$OVERLAY_FILE" ${BASE_OVERLAY_FILE:+"$BASE_OVERLAY_FILE"})
@@ -16,10 +14,6 @@ if [ -n "${OVERLAY_FILE:-}" ]; then
 else
   resolved=$(tools_run -- sh deploy/k8s-tools/resolve-digests.sh env "${DIGESTS_ENV:?DIGESTS_ENV or OVERLAY_FILE is required}")
   load_digests <<< "$resolved"
-fi
-if [ "${SKIP_BOOTSTRAP-}" = 1 ]; then
-  echo "notice: bootstrap overlay (placeholder digests on both sides): nothing to verify yet"
-  exit 0
 fi
 
 mkdir -p "$PUBLISH_DIR/verify"

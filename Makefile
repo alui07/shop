@@ -109,6 +109,10 @@ include make/obs.mk
 include make/loadtest.mk
 include make/supply-chain.mk
 include make/gitops-guard.mk
+include make/gitops.mk
+include make/argocd-config.mk
+include make/migration-lint.mk
+include make/admission.mk
 
 help: ## Show this help
 	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z0-9_-]+:.*## / {printf "  %-18s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -153,7 +157,7 @@ api-stop: secrets ## Stop the API in the dev stack (to see the unavailable state
 api-start: secrets ## Start the API in the dev stack again
 	$(COMPOSE) start api
 
-lint: api-lint web-lint e2e-lint e2e-version-lock docker-lint workflow-lint compose-lint k8s-lint loadtest-lint prom-lint supply-chain-test gitops-guard-test ## Spotless, Oxlint, tsc, Prettier, hadolint, actionlint, zizmor, compose config, kubeconform, k6 inspect
+lint: api-lint web-lint e2e-lint e2e-version-lock docker-lint workflow-lint compose-lint k8s-lint loadtest-lint prom-lint supply-chain-test gitops-guard-test gitops-route-test argocd-config-check argocd-config-check-test migration-lint migration-lint-test ## Spotless, Oxlint, tsc, Prettier, hadolint, actionlint, zizmor, compose config, kubeconform, k6 inspect
 
 test: api-test web-test ## Unit and integration tests for both apps; fails below 100% coverage
 
@@ -305,7 +309,7 @@ cluster-up: cache-dirs k8s-tools ## Create the kind cluster with Calico, Envoy G
 	$(KUBECTL) wait --for=condition=Ready node --all --timeout=300s
 	$(KUBECTL) -n kube-system rollout status deploy/coredns --timeout=300s
 	@$(call helm_release,eg,envoy-gateway-system,gateway-helm-$(ENVOY_GATEWAY_CHART_VERSION),oci://docker.io/envoyproxy/gateway-helm --version $(ENVOY_GATEWAY_CHART_VERSION),deploy/kind/envoy-gateway-values.yaml)
-	@$(call helm_release,cnpg,cnpg-system,cloudnative-pg-$(CNPG_CHART_VERSION),cloudnative-pg --repo https://cloudnative-pg.github.io/charts --version $(CNPG_CHART_VERSION),deploy/kind/cnpg-values.yaml)
+	@$(call helm_release,cnpg,cnpg-system,cloudnative-pg-$(CNPG_CHART_VERSION),cloudnative-pg --repo https://cloudnative-pg.github.io/charts --version $(CNPG_CHART_VERSION) --set image.repository=$(word 1,$(subst :, ,$(CNPG_OPERATOR_IMAGE))) --set image.tag=$(patsubst $(word 1,$(subst :, ,$(CNPG_OPERATOR_IMAGE))):%,%,$(CNPG_OPERATOR_IMAGE)),deploy/kind/cnpg-values.yaml,$(CNPG_OPERATOR_IMAGE))
 	@$(call helm_release,metrics-server,kube-system,metrics-server-$(METRICS_SERVER_CHART_VERSION),metrics-server --repo https://kubernetes-sigs.github.io/metrics-server/ --version $(METRICS_SERVER_CHART_VERSION) --set image.tag=$(METRICS_SERVER_IMAGE_TAG),deploy/kind/metrics-server-values.yaml,$(METRICS_SERVER_IMAGE_TAG))
 	$(KUBECTL) wait --for=condition=Available apiservice/v1beta1.metrics.k8s.io --timeout=180s
 	$(KUBECTL) apply --server-side -f deploy/kind/gatewayclass.yaml
@@ -315,7 +319,7 @@ cluster-down: ## Remove the kind cluster and its kubeconfig
 	@ids=$$(docker ps -aq --filter $(KIND_LABEL)); if [ -n "$$ids" ]; then docker rm -f -v $$ids; fi
 	rm -rf $(KIND_DIR)
 
-deploy: deploy-overlay-check secrets build k8s-tools cache-dirs ## Load the :dev images into kind and apply the app (needs make cluster-up); OVERLAY=obs exports telemetry
+deploy: deploy-overlay-check argo-check secrets build k8s-tools cache-dirs ## Load the :dev images into kind and apply the app (needs make cluster-up); OVERLAY=obs exports telemetry
 	@if [ -z "$$(docker ps -q --filter $(KIND_LABEL))" ]; then echo "run make cluster-up first" >&2; exit 1; fi
 	@$(MAKE) --no-print-directory deploy-apply cluster-smoke || { $(MAKE) --no-print-directory cluster-diagnostics; exit 1; }
 	@$(loadtest_clear_restore_marker)
@@ -342,7 +346,7 @@ endef
 deploy-overlay-check:
 	@case '$(OVERLAY)' in gitops|cloud) echo "make deploy loads :dev images; OVERLAY=$(OVERLAY) is for Argo CD or render-only use" >&2; exit 1;; esac
 
-deploy-apply: deploy-overlay-check
+deploy-apply: deploy-overlay-check argo-check
 	$(KIND) load docker-image --name $(CLUSTER_NAME) $(API_IMAGE) $(WEB_IMAGE) $(KEYCLOAK_DEV_IMAGE)
 	$(K8S_DOCKER) $(K8S_TOOLS_IMAGE) kubectl apply --server-side --field-manager=shop-deploy -f deploy/k8s/base/namespace.yaml
 	@$(call apply_secrets)
@@ -435,4 +439,5 @@ k8s-lint: cache-dirs k8s-loadtest-guard k8s-rate-limit-guard k8s-gitops-guard
 			| docker run --rm -i --user $(HOST_UID):$(HOST_GID) -v $(CACHE_DIR)/kubeconform:/cache $(KUBECONFORM_IMAGE) $(KUBECONFORM_ARGS) - || exit 1; \
 	done
 	docker run --rm --user $(HOST_UID):$(HOST_GID) -v $(CACHE_DIR)/kubeconform:/cache -v $(CURDIR):/work:ro -w /work $(KUBECONFORM_IMAGE) \
-		$(KUBECONFORM_ARGS) deploy/kind/gatewayclass.yaml deploy/observability/grafana-route.yaml tests/e2e/cluster/network-policy-probes.yaml
+		$(KUBECONFORM_ARGS) deploy/kind/gatewayclass.yaml deploy/observability/grafana-route.yaml tests/e2e/cluster/network-policy-probes.yaml \
+		deploy/gitops/project.yaml deploy/gitops/application.yaml deploy/gitops/network-policies.yaml deploy/gitops/argocd-route.yaml

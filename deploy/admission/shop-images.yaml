@@ -1,0 +1,36 @@
+# Shop images: signed and attested by the supply-chain workflow on main. The CUE rule is a consistency check on the attested predicate;
+# the repository binding is enforced by make gitops-verify (verify-images.sh), because a foreign caller of the public reusable workflow gets the same SAN.
+apiVersion: policy.sigstore.dev/v1beta1
+kind: ClusterImagePolicy
+metadata:
+  name: shop-images
+spec:
+  images:
+    - glob: ghcr.io/alui07/shop/**
+  authorities:
+    - name: shop-supply-chain
+      keyless:
+        url: https://fulcio.sigstore.dev
+        identities:
+          - issuer: https://token.actions.githubusercontent.com
+            subject: https://github.com/alui07/shop/.github/workflows/supply-chain.yaml@refs/heads/main
+      ctlog:
+        url: https://rekor.sigstore.dev
+      signatureFormat: bundle
+      attestations:
+        - name: provenance
+          predicateType: https://slsa.dev/provenance/v1
+          policy:
+            type: cue
+            data: |
+              predicateType: "https://slsa.dev/provenance/v1"
+              predicate: {
+                buildDefinition: {
+                  externalParameters: workflow: {
+                    repository: "https://github.com/alui07/shop"
+                    ref:        "refs/heads/main"
+                  }
+                  resolvedDependencies: [{uri: "git+https://github.com/alui07/shop@refs/heads/main", ...}, ...]
+                }
+                runDetails: builder: id: "https://github.com/alui07/shop/.github/workflows/supply-chain.yaml@refs/heads/main"
+              }
