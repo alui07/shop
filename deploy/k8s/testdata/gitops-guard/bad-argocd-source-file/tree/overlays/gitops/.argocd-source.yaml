@@ -1,3 +1,0 @@
-kustomize:
-  images:
-    - shop-api=ghcr.io/evil/api@sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee

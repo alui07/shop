@@ -1,0 +1,6 @@
+- op: add
+  path: /spec/externalClusters
+  value:
+    - name: other
+      connectionParameters:
+        host: other.example.com

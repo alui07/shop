@@ -1,0 +1,2 @@
+spec:
+  imageName: ghcr.io/cloudnative-pg/postgresql:18.6-202611090812-minimal-trixie@sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd

@@ -1,0 +1,113 @@
+[
+  {
+    "name": "bad-bootstrap-marker-rejected",
+    "expect": "bootstrap marker no longer allowed",
+    "overlay_sed": "/^# source-commit: /i# bootstrap"
+  },
+  {
+    "name": "bad-duplicate-source-commit",
+    "expect": "# source-commit is duplicated or out of order",
+    "overlay_sed": "/^# source-commit: /a# source-commit: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  {
+    "name": "bad-missing-source-commit",
+    "expect": "missing or malformed source-commit",
+    "overlay_sed": "/^# source-commit: /d"
+  },
+  {
+    "name": "bad-short-source-commit",
+    "expect": "missing or malformed source-commit",
+    "overlay_sed": "s/^# source-commit: .*/# source-commit: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/"
+  },
+  {
+    "name": "bad-uppercase-source-commit",
+    "expect": "missing or malformed source-commit",
+    "overlay_sed": "s/^# source-commit: .*/# source-commit: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/"
+  },
+  {
+    "name": "bad-zero-source-commit-rejected",
+    "expect": "zero source-commit no longer allowed",
+    "overlay_sed": "s/^# source-commit: .*/# source-commit: 0000000000000000000000000000000000000000/"
+  },
+  {
+    "name": "bad-rollback-mismatch",
+    "expect": "# rollback-to must equal source-commit",
+    "overlay_sed": "/^# source-commit: /a# rollback-to: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  },
+  {
+    "name": "bad-overlay-duplicate-flow-images",
+    "expect": "top-level key appears twice in the overlay file: images",
+    "overlay_sed_file": "overlay-duplicate-flow-images.sed"
+  },
+  {
+    "name": "bad-overlay-duplicate-block-images",
+    "expect": "the overlay must hold exactly one block-style images: line at column 0, found 2 (2 block-style)",
+    "overlay_sed_file": "overlay-duplicate-block-images.sed"
+  },
+  {
+    "name": "bad-overlay-json-form",
+    "expect": "no images: block",
+    "overlay_jq": ".images[0].digest = hex(\"b\")",
+    "format": "json"
+  },
+  {
+    "name": "bad-overlay-json-decoy-images",
+    "expect": "the overlay's text and parsed images differ",
+    "overlay_text": "json-decoy-images.yaml"
+  },
+  {
+    "name": "bad-overlay-flow-images",
+    "expect": "the overlay must hold exactly one block-style images: line at column 0, found 1 (0 block-style)",
+    "overlay_sed_file": "overlay-flow-images.sed"
+  },
+  {
+    "name": "bad-overlay-quoted-images-key",
+    "expect": "no images: block",
+    "overlay_sed": "s/^images:$/\"images\":/"
+  },
+  {
+    "name": "bad-overlay-quoted-digest-key",
+    "expect": "the overlay's text and parsed images differ",
+    "overlay_sed": "s/^    digest:/    \"digest\":/"
+  },
+  {
+    "name": "bad-overlay-extra-document",
+    "expect": "the overlay holds a --- document separator",
+    "overlay_sed": "$s/$/\\n---\\nnamespace: other/"
+  },
+  {
+    "name": "bad-overlay-empty-second-document",
+    "expect": "the overlay holds a --- document separator",
+    "overlay_sed": "$s/$/\\n---\\n{}/"
+  },
+  {
+    "name": "bad-overlay-merge-key-digest",
+    "expect": "the overlay's text and parsed images differ: shop-keycloak digest",
+    "overlay_sed_file": "overlay-merge-key-digest.sed"
+  },
+  {
+    "name": "bad-overlay-digest-newline",
+    "expect": "digest must be sha256: plus 64 lowercase hex, found",
+    "overlay_sed": "/^  - name: shop-api$/,/^  - name: shop-web$/s/^\\(    digest: \\)\\(.*\\)$/\\1\"\\2\\\\n\"/"
+  },
+  {
+    "name": "bad-overlay-newtag-number",
+    "expect": "must be a string",
+    "overlay_sed": "s/^    newTag: v.*/    newTag: 1.10/"
+  },
+  {
+    "name": "bad-overlay-tagged-images-key",
+    "expect": "the overlay has a top-level line that is not a plain key",
+    "overlay_sed": "/^patches:$/i!!str images: []"
+  },
+  {
+    "name": "bad-overlay-anchored-images-key",
+    "expect": "the overlay has a top-level line that is not a plain key",
+    "overlay_sed": "/^patches:$/i&a images: []"
+  },
+  {
+    "name": "bad-overlay-explicit-images-key",
+    "expect": "the overlay has a top-level line that is not a plain key",
+    "overlay_sed": "/^patches:$/i? images\\n: []"
+  }
+]

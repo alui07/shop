@@ -1,1 +1,0 @@
-argocd.argoproj.io annotation not allowed: Cluster/shop-db argocd.argoproj.io/sync-options: Replace=true

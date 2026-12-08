@@ -73,34 +73,37 @@ endef
 
 .PHONY: loadtest loadtest-cache loadtest-lint k8s-loadtest-guard k8s-rate-limit-guard
 
-# Every overlay not named loadtest* must render no loadtest configuration (make/forbid-loadtest-env.awk) and must keep the front door's /api/loadtest not-found rule.
-k8s-loadtest-guard:
-	@for overlay in $(GUARDED_OVERLAYS); do \
-		out=$$(docker run --rm --user $(HOST_UID):$(HOST_GID) -v $(CURDIR)/deploy:/deploy:ro $(KUBECTL_IMAGE) kustomize /deploy/k8s/overlays/$$overlay) || exit 1; \
-		printf '%s\n' "$$out" | awk -f make/forbid-loadtest-env.awk || { echo "overlays/$$overlay renders loadtest configuration" >&2; exit 1; }; \
-		printf '%s\n' "$$out" | awk -f make/require-notfound-rule.awk || { echo "overlays/$$overlay lost the /api/loadtest not-found rule" >&2; exit 1; }; \
-	done
+# Renders an overlay as parsed JSON (make/render-json.sh) and runs one of the jq programs over it in the k8s-tools image. jq prints only "ERR <reason>" lines, so any output is a violation.
+render_json = K8S_TOOLS_IMAGE=$(K8S_TOOLS_IMAGE) KUBECTL_IMAGE=$(KUBECTL_IMAGE) RUN_USER=$(HOST_UID):$(HOST_GID) sh make/render-json.sh
+# $(1) label, $(2) jq program, $(3) JSON file, $(4) extra jq arguments.
+define run_render_jq
+problems=$$(docker run --rm --pull=never --network none --user $(HOST_UID):$(HOST_GID) -v $(CURDIR):/work:ro -w /work $(K8S_TOOLS_IMAGE) jq -r -f $(2) $(4) $(3)) || { echo "$(2) failed on $(3)" >&2; exit 1; }; \
+[ -z "$$problems" ] || { printf '%s\n' "$$problems" | sed "s|^ERR |$(1): |" >&2; exit 1; }
+endef
 
-# The guarded overlays keep both BackendTrafficPolicies and the ClientTrafficPolicy of base line for line (make/rate-limit-policies.awk) and carry no API rate-limit switch (make/forbid-rate-limit-switch.awk);
-# every loadtest* overlay raises each Envoy rule to at least RAISED_RATE_LIMIT_MIN. RATE_LIMIT_DEPLOY_DIR lets a test render a modified copy of deploy/.
+# Every overlay not named loadtest* must render no loadtest configuration and must keep the front door's /api/loadtest not-found rule (make/loadtest-guard.jq on the parsed render).
+# LOADTEST_DEPLOY_DIR lets a test check a modified copy of deploy/.
+LOADTEST_DEPLOY_DIR ?= deploy
+k8s-loadtest-guard: k8s-tools
+	@for overlay in $(GUARDED_OVERLAYS); do \
+		json=build/render-json/loadtest-guard/$$overlay.json; \
+		$(render_json) $(LOADTEST_DEPLOY_DIR) k8s/overlays/$$overlay $$json || exit 1; \
+		$(call run_render_jq,overlays/$$overlay,make/loadtest-guard.jq,$$json,); \
+	done; echo "loadtest guard ok"
+
+# The guarded overlays keep both BackendTrafficPolicies and the ClientTrafficPolicy of base as equal objects and carry no API rate-limit switch;
+# every loadtest* overlay raises each Envoy rule to at least RAISED_RATE_LIMIT_MIN (make/rate-limit-guard.jq on the parsed renders). RATE_LIMIT_DEPLOY_DIR lets a test render a modified copy of deploy/.
 RAISED_RATE_LIMIT_MIN := 100000
 RATE_LIMIT_DEPLOY_DIR ?= deploy
-k8s-rate-limit-guard:
-	@render() { docker run --rm --user $(HOST_UID):$(HOST_GID) -v $(CURDIR)/$(RATE_LIMIT_DEPLOY_DIR):/deploy:ro $(KUBECTL_IMAGE) kustomize /deploy/k8s/$$1; }; \
-	base_render=$$(render base) || exit 1; \
-	base=$$(printf '%s\n' "$$base_render" | awk -f make/rate-limit-requests.awk); \
-	base_policies=$$(printf '%s\n' "$$base_render" | awk -f make/rate-limit-policies.awk); \
-	[ -n "$$base" ] || { echo "base renders no rate-limit rules" >&2; exit 1; }; \
-	for overlay in $(GUARDED_OVERLAYS); do \
-		out=$$(render overlays/$$overlay) || exit 1; \
-		[ "$$(printf '%s\n' "$$out" | awk -f make/rate-limit-policies.awk)" = "$$base_policies" ] || { echo "overlays/$$overlay changes a BackendTrafficPolicy or ClientTrafficPolicy of base" >&2; exit 1; }; \
-		printf '%s\n' "$$out" | awk -f make/forbid-rate-limit-switch.awk || { echo "overlays/$$overlay renders an API rate-limit setting" >&2; exit 1; }; \
-	done; \
-	for overlay in $(filter loadtest%,$(K8S_OVERLAYS)); do \
-		raised=$$(render overlays/$$overlay | awk -f make/rate-limit-requests.awk); \
-		[ "$$(printf '%s\n' "$$raised" | wc -l)" = "$$(printf '%s\n' "$$base" | wc -l)" ] || { echo "overlays/$$overlay renders a different number of rate-limit rules than base" >&2; exit 1; }; \
-		printf '%s\n' "$$raised" | awk -v min=$(RAISED_RATE_LIMIT_MIN) '$$2 < min { print "rate limit below " min ": " $$0 > "/dev/stderr"; bad = 1 } END { exit bad }' \
-			|| { echo "overlays/$$overlay leaves a rate limit unraised" >&2; exit 1; }; \
+k8s-rate-limit-guard: k8s-tools
+	@dir=build/render-json/rate-limit; base=$$dir/base.json; \
+	$(render_json) $(RATE_LIMIT_DEPLOY_DIR) k8s/base $$base || exit 1; \
+	jq_args() { echo "--slurpfile base $$base --argjson min $(RAISED_RATE_LIMIT_MIN) --arg mode $$1"; }; \
+	$(call run_render_jq,base,make/rate-limit-guard.jq,$$base,$$(jq_args base)); \
+	for overlay in $(GUARDED_OVERLAYS) $(filter loadtest%,$(K8S_OVERLAYS)); do \
+		case $$overlay in loadtest*) mode=raised;; *) mode=guarded;; esac; \
+		$(render_json) $(RATE_LIMIT_DEPLOY_DIR) k8s/overlays/$$overlay $$dir/$$overlay.json || exit 1; \
+		$(call run_render_jq,overlays/$$overlay,make/rate-limit-guard.jq,$$dir/$$overlay.json,$$(jq_args $$mode)); \
 	done; echo "rate-limit guard ok"
 
 loadtest-lint: ## k6 inspect on every scenario in loadtest/scenarios

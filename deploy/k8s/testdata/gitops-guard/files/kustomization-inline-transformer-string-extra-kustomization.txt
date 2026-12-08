@@ -1,0 +1,13 @@
+resources:
+  - cm.yaml
+transformers:
+  - |-
+    apiVersion: builtin
+    kind: LabelTransformer
+    metadata:
+      name: inline
+    labels:
+      injected: "yes"
+    fieldSpecs:
+      - path: metadata/labels
+        create: true

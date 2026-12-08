@@ -1,1 +1,0 @@
-Deployment web container web: image ghcr.io/alui07/shop/api@sha256:aaaa
