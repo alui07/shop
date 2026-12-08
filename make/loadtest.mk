@@ -74,7 +74,7 @@ endef
 .PHONY: loadtest loadtest-cache loadtest-lint k8s-loadtest-guard k8s-rate-limit-guard
 
 # Renders an overlay as parsed JSON (make/render-json.sh) and runs one of the jq programs over it in the k8s-tools image. jq prints only "ERR <reason>" lines, so any output is a violation.
-render_json = K8S_TOOLS_IMAGE=$(K8S_TOOLS_IMAGE) KUBECTL_IMAGE=$(KUBECTL_IMAGE) RUN_USER=$(HOST_UID):$(HOST_GID) sh make/render-json.sh
+render_json = K8S_TOOLS_IMAGE=$(K8S_TOOLS_IMAGE) RUN_USER=$(HOST_UID):$(HOST_GID) sh make/render-json.sh
 # $(1) label, $(2) jq program, $(3) JSON file, $(4) extra jq arguments.
 define run_render_jq
 problems=$$(docker run --rm --pull=never --network none --user $(HOST_UID):$(HOST_GID) -v $(CURDIR):/work:ro -w /work $(K8S_TOOLS_IMAGE) jq -r -f $(2) $(4) $(3)) || { echo "$(2) failed on $(3)" >&2; exit 1; }; \
