@@ -110,6 +110,7 @@ include make/loadtest.mk
 include make/supply-chain.mk
 include make/gitops-guard.mk
 include make/cloud-guard.mk
+include make/versions-lint.mk
 include make/gitops.mk
 include make/argocd-config.mk
 include make/migration-lint.mk
@@ -158,7 +159,7 @@ api-stop: secrets ## Stop the API in the dev stack (to see the unavailable state
 api-start: secrets ## Start the API in the dev stack again
 	$(COMPOSE) start api
 
-lint: api-lint web-lint e2e-lint e2e-version-lock docker-lint workflow-lint compose-lint k8s-lint loadtest-lint prom-lint supply-chain-test gitops-guard-test cloud-guard-test gitops-project-test gitops-application-test gitops-route-test argocd-config-check argocd-config-check-test migration-lint migration-lint-test ## Spotless, Oxlint, tsc, Prettier, hadolint, actionlint, zizmor, compose config, kubeconform, k6 inspect
+lint: api-lint web-lint e2e-lint e2e-version-lock docker-lint workflow-lint compose-lint k8s-lint loadtest-lint prom-lint supply-chain-test gitops-guard-test cloud-guard-test versions-lint-test gitops-project-test gitops-application-test gitops-route-test argocd-config-check argocd-config-check-test migration-lint migration-lint-test ## Spotless, Oxlint, tsc, Prettier, hadolint, actionlint, zizmor, compose config, kubeconform, k6 inspect
 
 test: api-test web-test ## Unit and integration tests for both apps; fails below 100% coverage
 
@@ -316,21 +317,17 @@ cluster-up: cache-dirs k8s-tools ## Create the kind cluster with Calico, Envoy G
 	$(KUBECTL) apply --server-side -f deploy/kind/gatewayclass.yaml
 	$(KUBECTL) wait --for=condition=Accepted gatewayclass/envoy-gateway --timeout=120s
 
-# E12: only what the repo installs must run by digest: Calico and metrics-server in kube-system, all of envoy-gateway-system and cnpg-system, and in shop the CNPG instances,
-# Valkey and Mailpit. kind's own control-plane pods and the shop :dev images are out of scope. Lists every container and init container image of those pods.
-CLUSTER_PINS_FILTER := '.items[] | .metadata as $$meta \
-	| select(($$meta.namespace == "kube-system" and ($$meta.name | test("^(calico-|metrics-server)"))) or $$meta.namespace == "envoy-gateway-system" or $$meta.namespace == "cnpg-system" \
-		or ($$meta.namespace == "shop" and ($$meta.name | test("^(shop-db|keycloak-db|valkey|mailpit)-")))) \
-	| ((.spec.initContainers // []) + .spec.containers)[] | select(.image | test("@sha256:[0-9a-f]{64}$$") | not) | "\($$meta.namespace)/\($$meta.name) \(.name) runs \(.image)"'
-
+# E12: only what the repo installs must run by digest (the pods are selected in make/cluster-pins.jq).
 cluster-pins-check: k8s-tools ## Fail when a platform pod runs an image that is not pinned by digest (needs make cluster-up deploy)
-	@tagged=$$($(KUBECTL) get pods -A -o json | $(K8S_DOCKER) $(K8S_TOOLS_IMAGE) jq -r $(CLUSTER_PINS_FILTER)) || { echo "cluster-pins-check: could not list the pods" >&2; exit 1; }; \
+	@tagged=$$($(KUBECTL) get pods -A -o json | $(K8S_DOCKER) $(K8S_TOOLS_IMAGE) jq -r -f make/cluster-pins.jq) \
+		|| { echo "cluster-pins-check: could not list the pods" >&2; exit 1; }; \
 	if [ -n "$$tagged" ]; then printf '%s\n' "$$tagged" >&2; echo "cluster-pins-check: images above are not pinned by digest" >&2; exit 1; fi; \
 	echo "cluster-pins-check: every platform container runs by digest"
 
 # E14: parsed check of the Calico kustomization (three images, equal newTag, 64-hex digests, manifest at a commit).
 calico-pins-check: k8s-tools ## Check the parsed pins of the Calico kustomization (images by digest, equal tags)
-	@K8S_TOOLS_IMAGE=$(K8S_TOOLS_IMAGE) RUN_USER=$(HOST_UID):$(HOST_GID) sh make/gitops-yaml.sh check-calico deploy/kind/calico/kustomization.yaml && echo "calico-pins-check: ok"
+	@K8S_TOOLS_IMAGE=$(K8S_TOOLS_IMAGE) RUN_USER=$(HOST_UID):$(HOST_GID) \
+		sh make/yaml-check.sh calico-pins-check make/calico-pins.jq deploy/kind/calico/kustomization.yaml && echo "calico-pins-check: ok"
 
 # E13: the controller image pin must be the chart's own release.
 ENVOY_GATEWAY_IMAGE_TAG := $(word 1,$(subst @, ,$(lastword $(subst /, ,$(ENVOY_GATEWAY_IMAGE)))))
@@ -458,7 +455,7 @@ cluster-traffic: ## Request /api/status every 100 ms through the gateway and pri
 			sleep 0.1; \
 		done'
 
-k8s-lint: cache-dirs k8s-loadtest-guard k8s-rate-limit-guard k8s-gitops-guard k8s-cloud-guard calico-pins-check envoy-gateway-pin-check
+k8s-lint: cache-dirs versions-lint k8s-loadtest-guard k8s-rate-limit-guard k8s-gitops-guard k8s-cloud-guard calico-pins-check envoy-gateway-pin-check
 	for overlay in $(K8S_OVERLAYS); do \
 		docker run --rm --user $(HOST_UID):$(HOST_GID) -v $(CURDIR)/deploy:/deploy:ro $(KUBECTL_IMAGE) kustomize /deploy/k8s/overlays/$$overlay \
 			| docker run --rm -i --user $(HOST_UID):$(HOST_GID) -v $(CACHE_DIR)/kubeconform:/cache $(KUBECONFORM_IMAGE) $(KUBECONFORM_ARGS) - || exit 1; \

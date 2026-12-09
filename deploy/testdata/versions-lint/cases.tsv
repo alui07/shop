@@ -1,0 +1,22 @@
+good-real	pass	p;d
+good-new-pin	pass	$a NEW_TOOL_VERSION := 1.2.3
+good-trailing-comment	pass	$a # a comment without a backslash
+bad-target-specific	versions.mk lines must be blank	$a keycloak-build: KEYCLOAK_IMAGE := docker.io/evil/keycloak:1@sha256:0000000000000000000000000000000000000000000000000000000000000000
+bad-goal-conditional	versions.mk lines must be blank	$a ifneq ($(filter build publish,$(MAKECMDGOALS)),)
+bad-include	versions.mk lines must be blank	$a -include deploy/compose/pins.mk
+bad-shell-function	versions.mk lines must be blank	$a X_IMAGE := $(shell true)
+bad-continuation	versions.mk lines must be blank	1s|$| \\|
+bad-makeflags	versions.mk lines must be blank	$a MAKEFLAGS := -i
+bad-cloud-deploy-dir	versions.mk lines must be blank	$a CLOUD_DEPLOY_DIR := deploy/compose/pristine
+bad-shell-variable	versions.mk lines must be blank	$a SHELL := deploy/compose/sh
+bad-lowercase-name	versions.mk lines must be blank	$a lower_IMAGE := x
+bad-wrong-suffix	versions.mk lines must be blank	$a K6_TAG := 1
+bad-recursive-assignment	versions.mk lines must be blank	$a K7_IMAGE = x
+bad-conditional-assignment	versions.mk lines must be blank	$a K7_IMAGE ?= x
+bad-override	versions.mk lines must be blank	$a override K7_IMAGE := x
+bad-dollar-in-value	versions.mk lines must be blank	$a K7_IMAGE := $(K6_IMAGE)
+bad-space-in-value	versions.mk lines must be blank	$a K7_IMAGE := x y
+bad-repeated-pin	sets K6_IMAGE more than once	/^K6_IMAGE := /p
+bad-main-ref	must not set MAIN_REF	$a MAIN_REF := HEAD
+bad-nul-byte	holds bytes outside printable ASCII	p;d	# probe\000 comment\nMAKEFLAGS := -i\n
+bad-high-byte	holds bytes outside printable ASCII	p;d	# probe\377 comment\n

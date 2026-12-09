@@ -1,14 +1,21 @@
 #!/bin/sh
 # Runs the cases of deploy/k8s/testdata/cloud-guard/ through make/run-fixtures.sh (the same model as make/gitops-guard-test.sh). Called by make cloud-guard-test. Usage: cloud-guard-test.sh <fixtures directory>
 # A case is {name, expect, ...}: name starts with good- (expect "pass") or bad- (expect: text the guard must print). Names are unique across both files.
-# render-cases.json: {jq}  a jq expression (helpers in lib.jq) over the good parsed render; the edited render runs through make/cloud-render.jq only, with the good run's parsed base, digests, realm fields and kustomization.
-# tree-cases.json: edits of a copy of deploy/ (k8s/base, k8s/overlays/cloud, k8s/overlays/gitops, keycloak/, versions.mk) that the whole guard then stages, renders and checks. Inputs, all optional:
+# render-cases.json: {jq}  a jq expression (helpers in lib.jq) over the good parsed render. The edited render runs through make/cloud-render.jq only,
+#   with the good run's digests and realm fields (make/cloud-guard.sh render-check).
+# tree-cases.json: edits of a copy of deploy/ (k8s/base, k8s/overlays/cloud, k8s/overlays/gitops, keycloak/, versions.mk)
+#   that the whole guard then stages, renders and checks. Inputs, all optional:
 #   cloud_jq      jq over the parsed cloud kustomization (helpers in lib.jq); the result is written as JSON (kustomize reads it)
 #   cloud_sed     sed script over the text of overlays/cloud/kustomization.yaml (duplicate keys, documents, anchors, quoting)
 #   files         {path below deploy/k8s: file text} laid over the copy
-#   base_edit     {path below deploy/k8s: sed script} applied to the real file; remove: [paths below deploy/k8s] deleted from the copy; symlinks: {path below deploy/k8s: target}
+#   base_edit     {path below deploy/k8s: sed script} applied to the real file
+#   remove        [paths below deploy/k8s] deleted from the copy
+#   symlinks      {path below deploy/k8s: target}
 #   realm_sed, gitops_sed   sed scripts over deploy/keycloak/shop-realm.json and overlays/gitops/kustomization.yaml
-#   dockerfile_sed, versions_sed   sed scripts over deploy/keycloak/Dockerfile and deploy/versions.mk;  keycloak_files: {name: text} added to deploy/keycloak;  keycloak_symlinks: {name: target} links added there
+#   dockerfile_sed, versions_sed   sed scripts over deploy/keycloak/Dockerfile and deploy/versions.mk
+#                 (the grammar cases of the versions file are deploy/testdata/versions-lint/cases.tsv)
+#   keycloak_files     {name: text} added to deploy/keycloak
+#   keycloak_symlinks  {name: target} links added there
 #   deploy_path: the deploy directory argument (path-safety cases)
 # Every case's inputs are built under build/cloud-guard-cases/<name>/ inside one k8s-tools container.
 # Environment: K8S_TOOLS_IMAGE, RUN_USER.
