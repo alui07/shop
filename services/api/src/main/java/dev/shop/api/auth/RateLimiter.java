@@ -43,7 +43,8 @@ final class RateLimiter {
     /**
      * Bucket4j replaces a stored configuration only when the version offered is higher than the stored one, so the
      * version must grow with every configuration change: a hash of the values would not. The start time of the pod
-     * does, and pods with the same values replace a bucket with an equal one, which changes nothing.
+     * does. Every bandwidth has an id so that a replacement matches the stored bandwidths one to one: without ids, a rule
+     * with two limits restarts at full capacity, and pods with the same values would refill every bucket they touch.
      */
     RateLimiter(LimiterBackend backend, Clock clock, int scale, long configurationVersion, MeterRegistry meters) {
         this.backend = backend;
@@ -87,6 +88,7 @@ final class RateLimiter {
             builder.addLimit(Bandwidth.builder()
                     .capacity(capacity)
                     .refillGreedy(capacity, limit.period())
+                    .id(limit.period().toString())
                     .build());
         }
         return builder.build();

@@ -10,6 +10,7 @@ import java.net.http.HttpResponse;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import tools.jackson.databind.JsonNode;
@@ -30,6 +31,11 @@ class RateLimitIT extends RateLimitITSupport {
     @Autowired
     private Clock applicationClock;
 
+    @BeforeEach
+    void freezeTheClockSoNoTokenRefillsInRealTime() {
+        clock.freeze();
+    }
+
     @Test
     void theCheckoutAfterTheMinuteCapacityIsRejectedWithAProblemRetryAfterAndTheSecurityHeaders() {
         AdminClient client = signedInCustomer(newSubject());
@@ -49,7 +55,7 @@ class RateLimitIT extends RateLimitITSupport {
         assertThat(problem.get("errors")).isEmpty();
         long retryAfter =
                 Long.parseLong(rejected.headers().firstValue("Retry-After").orElseThrow());
-        assertThat(retryAfter).isBetween(1L, 60L);
+        assertThat(retryAfter).isEqualTo(2);
         assertThat(rejected.headers().firstValue("Cache-Control").orElseThrow()).contains("no-store");
         assertThat(rejected.headers().firstValue("X-Content-Type-Options")).contains("nosniff");
         assertThat(rejectedCheckouts()).isEqualTo(rejectedBefore + 1);
@@ -84,8 +90,8 @@ class RateLimitIT extends RateLimitITSupport {
         }
 
         assertThat(allowed)
-                .as("a request every 6 s fits the minute bandwidth; 100 an hour runs out near 120")
-                .isBetween(118, 122);
+                .as("a request every 6 s fits the minute bandwidth; 100 an hour plus its hourly refill runs out at 119")
+                .isEqualTo(119);
     }
 
     @Test
@@ -194,8 +200,8 @@ class RateLimitIT extends RateLimitITSupport {
             }
 
             assertThat(allowedAfterTheChange)
-                    .as("the bucket follows the doubled capacity and is not stuck at the old one")
-                    .isBetween((int) ADMIN_WRITES_PER_MINUTE * 2 - 2, (int) ADMIN_WRITES_PER_MINUTE * 2);
+                    .as("the bucket keeps 59 of 60 tokens, scaled to the doubled capacity")
+                    .isEqualTo((int) ADMIN_WRITES_PER_MINUTE * 2 - 2);
         }
     }
 
