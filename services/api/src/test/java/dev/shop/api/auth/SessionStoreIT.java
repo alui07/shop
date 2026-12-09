@@ -7,9 +7,17 @@ import dev.shop.api.support.Identity;
 import dev.shop.api.support.TestBrowser;
 import java.io.File;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.redis.core.RedisCallback;
+import org.springframework.data.redis.serializer.RedisSerializer;
 
 class SessionStoreIT extends AuthIT {
+
+    @Autowired
+    private RedisSerializer<Object> springSessionDefaultRedisSerializer;
 
     @Test
     void aSessionHoldingATypeOutsideTheAllowlistIsDeletedAndTreatedAsSignedOut() {
@@ -22,6 +30,29 @@ class SessionStoreIT extends AuthIT {
         assertThat(response.statusCode()).isEqualTo(200);
         assertThat(response.body()).contains("\"authenticated\":false");
         assertThat(redis.hasKey("spring:session:sessions:" + sessionId)).isFalse();
+    }
+
+    @Test
+    void aSessionHashLeftWithOnlyItsLastAccessTimeIsDeletedAndTreatedAsSignedOut() {
+        TestBrowser browser = signedInAs(Identity.customer());
+        String key = "spring:session:sessions:" + sessionIdOf(browser);
+        redis.delete(key);
+        byte[] lastAccessedTime =
+                springSessionDefaultRedisSerializer.serialize(Instant.now().toEpochMilli());
+        redis.execute((RedisCallback<Object>) connection -> connection
+                .hashCommands()
+                .hSet(
+                        key.getBytes(StandardCharsets.UTF_8),
+                        "lastAccessedTime".getBytes(StandardCharsets.UTF_8),
+                        lastAccessedTime));
+
+        HttpResponse<String> logout = browser.postWithCsrf("/logout", null);
+        HttpResponse<String> me = browser.get("/api/me");
+
+        assertThat(logout.statusCode()).isEqualTo(200);
+        assertThat(me.statusCode()).isEqualTo(200);
+        assertThat(me.body()).contains("\"authenticated\":false");
+        assertThat(redis.hasKey(key)).isFalse();
     }
 
     @Test

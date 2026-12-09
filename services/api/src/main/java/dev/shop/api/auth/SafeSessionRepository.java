@@ -8,8 +8,9 @@ import org.springframework.session.Session;
 import org.springframework.session.SessionRepository;
 
 /**
- * A session that no longer deserialises (an upgrade changed a class, or the value was rejected by the allowlist) is
- * deleted and treated as signed out. Deleting also drops the back-channel mapping of that session.
+ * A session that no longer deserialises (an upgrade changed a class, or the value was rejected by the allowlist) or
+ * whose hash lacks required fields (a request racing a logout writes it back as a partial hash) is deleted and
+ * treated as signed out. Deleting also drops the back-channel mapping of that session.
  */
 final class SafeSessionRepository<S extends Session> implements SessionRepository<S> {
 
@@ -37,7 +38,7 @@ final class SafeSessionRepository<S extends Session> implements SessionRepositor
     public S findById(String id) {
         try {
             return delegate.findById(id);
-        } catch (SerializationException e) {
+        } catch (SerializationException | IllegalStateException e) {
             LOGGER.warn(
                     "Dropping a session that cannot be read: {}", e.getClass().getSimpleName());
             deleteById(id);
