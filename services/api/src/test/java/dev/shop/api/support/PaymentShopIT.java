@@ -1,5 +1,7 @@
 package dev.shop.api.support;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import dev.shop.api.payment.WebhookSigner;
 import java.io.IOException;
 import java.net.URI;
@@ -25,10 +27,19 @@ public abstract class PaymentShopIT extends ShopIT {
     @Autowired
     protected MailpitContainer mailpit;
 
-    /** Publications are asynchronous: wait for them before the next test truncates their tables. */
+    /**
+     * Publications are asynchronous: wait for them before the next test truncates their tables. Only the confirmation
+     * mail may fail, because it depends on Mailpit; any other failed listener fails the test.
+     */
     @AfterEach
     void waitForEventsToSettle() {
-        EventFixtures.awaitQuiet(jdbc);
+        EventFixtures.awaitNoneInFlight(jdbc);
+        assertThat(jdbc.sql("SELECT listener_id FROM event_publication"
+                                + " WHERE status = 'FAILED' AND listener_id <> 'notification.order-confirmation'")
+                        .query(String.class)
+                        .list())
+                .as("listeners that failed")
+                .isEmpty();
     }
 
     protected AdminClient customerWithEmail(String subject, String email) {
