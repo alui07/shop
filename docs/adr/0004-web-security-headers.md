@@ -39,7 +39,7 @@ connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; fram
 
 **Caching.** `index.html` and the single-page-app fallback send `Cache-Control: no-cache`, so a new deploy is picked up. Hashed files under `/assets/` send `public, max-age=31536000, immutable`. `location /assets/` uses `try_files $uri =404`, so a missing hashed file is a real 404 and not `index.html` that a browser or proxy would then cache under a script URL.
 
-**HSTS is not set here.** There is no TLS locally, and the header only means something where TLS is terminated. It belongs on the Gateway that terminates TLS (slice 2 and the cloud guide).
+**HSTS is not set here.** There is no TLS locally, and the header only means something where TLS is terminated. It lives on the Gateway that terminates TLS: the cloud overlay sets `Strict-Transport-Security: max-age=31536000; includeSubDomains` on every route rule with a backend, and `make k8s-cloud-guard` requires it (ADR 0015, `docs/cloud-guide.md`).
 
 **The Vite dev server does not enforce the CSP.** Hot module reloading needs inline scripts. So `make dev` proves nothing about the policy. The policy is verified in e2e against the built image: a spec collects `securitypolicyviolation` events and console errors over the main flow and expects none, and another checks the header set. `tests/manual/README.md` has a browser dev-tools check as well.
 

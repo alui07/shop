@@ -103,12 +103,14 @@ endef
 .PHONY: help secrets keycloak-build scan-keycloak dev down logs lint test build scan ci fmt clean renovate-validate cache-dirs \
 	api-lint api-test api-spec api-build api-stop api-start web-tools web-deps web-lint web-test web-build web-api-client generate \
 	e2e e2e-deps e2e-lint e2e-version-lock docker-lint workflow-lint compose-lint scan-fs scan-api scan-web \
-	k8s-tools k8s-lint cluster-up cluster-down cluster-smoke cluster-e2e cluster-diagnostics cluster-traffic deploy deploy-overlay-check deploy-apply kubectl
+	k8s-tools k8s-lint cluster-up cluster-down cluster-smoke cluster-e2e cluster-pins-check calico-pins-check envoy-gateway-pin-check cluster-diagnostics cluster-traffic deploy deploy-overlay-check deploy-apply kubectl
 
 include make/obs.mk
 include make/loadtest.mk
 include make/supply-chain.mk
 include make/gitops-guard.mk
+include make/cloud-guard.mk
+include make/versions-lint.mk
 include make/gitops.mk
 include make/argocd-config.mk
 include make/migration-lint.mk
@@ -157,7 +159,7 @@ api-stop: secrets ## Stop the API in the dev stack (to see the unavailable state
 api-start: secrets ## Start the API in the dev stack again
 	$(COMPOSE) start api
 
-lint: api-lint web-lint e2e-lint e2e-version-lock docker-lint workflow-lint compose-lint k8s-lint loadtest-lint prom-lint supply-chain-test gitops-guard-test gitops-project-test gitops-application-test gitops-route-test argocd-config-check argocd-config-check-test migration-lint migration-lint-test ## Spotless, Oxlint, tsc, Prettier, hadolint, actionlint, zizmor, compose config, kubeconform, k6 inspect
+lint: api-lint web-lint e2e-lint e2e-version-lock docker-lint workflow-lint compose-lint k8s-lint loadtest-lint prom-lint supply-chain-test gitops-guard-test cloud-guard-test versions-lint-test gitops-project-test gitops-application-test gitops-route-test argocd-config-check argocd-config-check-test migration-lint migration-lint-test ## Spotless, Oxlint, tsc, Prettier, hadolint, actionlint, zizmor, compose config, kubeconform, k6 inspect
 
 test: api-test web-test ## Unit and integration tests for both apps; fails below 100% coverage
 
@@ -308,12 +310,29 @@ cluster-up: cache-dirs k8s-tools ## Create the kind cluster with Calico, Envoy G
 	$(KUBECTL) -n kube-system rollout status deploy/calico-kube-controllers --timeout=300s
 	$(KUBECTL) wait --for=condition=Ready node --all --timeout=300s
 	$(KUBECTL) -n kube-system rollout status deploy/coredns --timeout=300s
-	@$(call helm_release,eg,envoy-gateway-system,gateway-helm-$(ENVOY_GATEWAY_CHART_VERSION),oci://docker.io/envoyproxy/gateway-helm --version $(ENVOY_GATEWAY_CHART_VERSION),deploy/kind/envoy-gateway-values.yaml)
+	@$(call helm_release,eg,envoy-gateway-system,gateway-helm-$(ENVOY_GATEWAY_CHART_VERSION),oci://docker.io/envoyproxy/gateway-helm --version $(ENVOY_GATEWAY_CHART_VERSION) --set global.images.envoyGateway.image=$(ENVOY_GATEWAY_IMAGE),deploy/kind/envoy-gateway-values.yaml,$(ENVOY_GATEWAY_IMAGE))
 	@$(call helm_release,cnpg,cnpg-system,cloudnative-pg-$(CNPG_CHART_VERSION),cloudnative-pg --repo https://cloudnative-pg.github.io/charts --version $(CNPG_CHART_VERSION) --set image.repository=$(word 1,$(subst :, ,$(CNPG_OPERATOR_IMAGE))) --set image.tag=$(patsubst $(word 1,$(subst :, ,$(CNPG_OPERATOR_IMAGE))):%,%,$(CNPG_OPERATOR_IMAGE)),deploy/kind/cnpg-values.yaml,$(CNPG_OPERATOR_IMAGE))
 	@$(call helm_release,metrics-server,kube-system,metrics-server-$(METRICS_SERVER_CHART_VERSION),metrics-server --repo https://kubernetes-sigs.github.io/metrics-server/ --version $(METRICS_SERVER_CHART_VERSION) --set image.tag=$(METRICS_SERVER_IMAGE_TAG),deploy/kind/metrics-server-values.yaml,$(METRICS_SERVER_IMAGE_TAG))
 	$(KUBECTL) wait --for=condition=Available apiservice/v1beta1.metrics.k8s.io --timeout=180s
 	$(KUBECTL) apply --server-side -f deploy/kind/gatewayclass.yaml
 	$(KUBECTL) wait --for=condition=Accepted gatewayclass/envoy-gateway --timeout=120s
+
+# E12: only what the repo installs must run by digest (the pods are selected in make/cluster-pins.jq).
+cluster-pins-check: k8s-tools ## Fail when a platform pod runs an image that is not pinned by digest (needs make cluster-up deploy)
+	@tagged=$$($(KUBECTL) get pods -A -o json | $(K8S_DOCKER) $(K8S_TOOLS_IMAGE) jq -r -f make/cluster-pins.jq) \
+		|| { echo "cluster-pins-check: could not list the pods" >&2; exit 1; }; \
+	if [ -n "$$tagged" ]; then printf '%s\n' "$$tagged" >&2; echo "cluster-pins-check: images above are not pinned by digest" >&2; exit 1; fi; \
+	echo "cluster-pins-check: every platform container runs by digest"
+
+# E14: parsed check of the Calico kustomization (three images, equal newTag, 64-hex digests, manifest at a commit).
+calico-pins-check: k8s-tools ## Check the parsed pins of the Calico kustomization (images by digest, equal tags)
+	@K8S_TOOLS_IMAGE=$(K8S_TOOLS_IMAGE) RUN_USER=$(HOST_UID):$(HOST_GID) \
+		sh make/yaml-check.sh calico-pins-check make/calico-pins.jq deploy/kind/calico/kustomization.yaml && echo "calico-pins-check: ok"
+
+# E13: the controller image pin must be the chart's own release.
+ENVOY_GATEWAY_IMAGE_TAG := $(word 1,$(subst @, ,$(lastword $(subst /, ,$(ENVOY_GATEWAY_IMAGE)))))
+envoy-gateway-pin-check: ## Check that ENVOY_GATEWAY_IMAGE carries the chart version tag
+	@[ "$(ENVOY_GATEWAY_IMAGE_TAG)" = "gateway:$(ENVOY_GATEWAY_CHART_VERSION)" ] || { echo "ENVOY_GATEWAY_IMAGE ($(ENVOY_GATEWAY_IMAGE)) must carry the tag of ENVOY_GATEWAY_CHART_VERSION ($(ENVOY_GATEWAY_CHART_VERSION)); bump them together" >&2; exit 1; }
 
 cluster-down: ## Remove the kind cluster and its kubeconfig
 	@ids=$$(docker ps -aq --filter $(KIND_LABEL)); if [ -n "$$ids" ]; then docker rm -f -v $$ids; fi
@@ -343,8 +362,10 @@ endef
 # Mailpit exists in overlays/local; overlays/obs builds on it. OVERLAY picks the overlay deploy-apply renders.
 # The image ID goes into a pod template annotation so a rebuilt :dev image rolls the pods exactly once and an unchanged one is a no-op.
 # First prerequisite of deploy and deploy-apply: refuses before anything is built or applied.
+deploy-overlay-check: export OVERLAY := $(OVERLAY)
 deploy-overlay-check:
-	@case '$(OVERLAY)' in gitops|cloud) echo "make deploy loads :dev images; OVERLAY=$(OVERLAY) is for Argo CD or render-only use" >&2; exit 1;; esac
+	@case "$$OVERLAY" in ''|*[!a-z0-9-]*) echo "OVERLAY must match [a-z0-9-]+" >&2; exit 1;; esac
+	@case "$$OVERLAY" in gitops|cloud) echo "make deploy loads :dev images; OVERLAY=$$OVERLAY is for Argo CD or render-only use" >&2; exit 1;; esac
 
 deploy-apply: deploy-overlay-check argo-check
 	$(KIND) load docker-image --name $(CLUSTER_NAME) $(API_IMAGE) $(WEB_IMAGE) $(KEYCLOAK_DEV_IMAGE)
@@ -413,6 +434,7 @@ cluster-e2e: secrets e2e-deps k8s-tools cache-dirs ## Playwright, NetworkPolicy 
 	limits_start=$$(date -u +%Y-%m-%dT%H:%M:%SZ); \
 	{ docker run --rm --init --network kind --user $(HOST_UID):$(HOST_GID) -e HOME=/tmp -v $(CURDIR)/tests/e2e:/e2e:ro $(K6_IMAGE) run /e2e/cluster/limits-test.js 2>&1 | tee $(CLUSTER_REPORT_DIR)/limits.log; } || status=1; \
 	{ $(K8S_RUN) sh tests/e2e/cluster/limits-access-log-test.sh "$$limits_start" /reports/limits.log 2>&1 | tee $(CLUSTER_REPORT_DIR)/limits-access-log.log; } || status=1; \
+	$(MAKE) --no-print-directory cluster-pins-check || status=1; \
 	if [ $$status -ne 0 ]; then $(MAKE) --no-print-directory cluster-diagnostics; fi; \
 	exit $$status
 
@@ -433,11 +455,12 @@ cluster-traffic: ## Request /api/status every 100 ms through the gateway and pri
 			sleep 0.1; \
 		done'
 
-k8s-lint: cache-dirs k8s-loadtest-guard k8s-rate-limit-guard k8s-gitops-guard
+k8s-lint: cache-dirs versions-lint k8s-loadtest-guard k8s-rate-limit-guard k8s-gitops-guard k8s-cloud-guard calico-pins-check envoy-gateway-pin-check
 	for overlay in $(K8S_OVERLAYS); do \
 		docker run --rm --user $(HOST_UID):$(HOST_GID) -v $(CURDIR)/deploy:/deploy:ro $(KUBECTL_IMAGE) kustomize /deploy/k8s/overlays/$$overlay \
 			| docker run --rm -i --user $(HOST_UID):$(HOST_GID) -v $(CACHE_DIR)/kubeconform:/cache $(KUBECONFORM_IMAGE) $(KUBECONFORM_ARGS) - || exit 1; \
 	done
 	docker run --rm --user $(HOST_UID):$(HOST_GID) -v $(CACHE_DIR)/kubeconform:/cache -v $(CURDIR):/work:ro -w /work $(KUBECONFORM_IMAGE) \
 		$(KUBECONFORM_ARGS) deploy/kind/gatewayclass.yaml deploy/observability/grafana-route.yaml tests/e2e/cluster/network-policy-probes.yaml \
+		deploy/observability/network-policies.yaml tests/e2e/cluster/network-policy-probes-obs.yaml \
 		deploy/gitops/project.yaml deploy/gitops/application.yaml deploy/gitops/network-policies.yaml deploy/gitops/argocd-route.yaml

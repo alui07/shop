@@ -1,5 +1,5 @@
 #!/bin/sh
-# Proves the NetworkPolicies enforce: 8 connections must work, 19 must be dropped in the shop namespace; 7 more must work and 13 more be dropped around the argocd namespace when it exists (M3).
+# Proves the NetworkPolicies enforce: 8 connections must work, 19 must be dropped in the shop namespace; 7 more must work and 13 more be dropped around the argocd namespace when it exists (M3); 7 more must work and 10 more be dropped around the obs namespace when it exists (R55).
 # Run from the repo root in the k8s tools container (kubectl on PATH, KUBECONFIG set).
 set -u
 
@@ -7,11 +7,13 @@ probes=tests/e2e/cluster/network-policy-probes.yaml
 failures=0
 total=0
 probes_argocd=tests/e2e/cluster/network-policy-probes-argocd.yaml
+probes_obs=tests/e2e/cluster/network-policy-probes-obs.yaml
 
 cleanup() {
   kubectl delete namespace netpol-probe --wait=false --ignore-not-found >/dev/null 2>&1
   kubectl delete pod -n shop -l shop.dev/netpol-probe=true --wait=false --ignore-not-found >/dev/null 2>&1
   kubectl delete pod -n argocd -l shop.dev/netpol-probe=true --wait=false --ignore-not-found >/dev/null 2>&1
+  kubectl delete pod -n obs -l shop.dev/netpol-probe=true --wait=false --ignore-not-found >/dev/null 2>&1
   kubectl delete pod -n envoy-gateway-system -l shop.dev/netpol-probe=true --wait=false --ignore-not-found >/dev/null 2>&1
 }
 trap cleanup EXIT
@@ -110,6 +112,32 @@ if kubectl get namespace argocd >/dev/null 2>&1; then
   check deny argocd netpol-probe-argocd-repo-server kubernetes.default 443
   check deny argocd netpol-probe-argocd-controller github.com 443
   check deny argocd netpol-probe-argocd-server github.com 443
+fi
+
+# Prometheus is reached on its Service port 80 (container port 9090); the policy sees 9090 after translation, so the probes use the Service name and port.
+if kubectl get namespace obs >/dev/null 2>&1; then
+  sed "s#PROBE_IMAGE#$image#" "$probes_obs" | kubectl apply -f - || exit 1
+  kubectl wait --for=condition=Ready pod -l shop.dev/netpol-probe=true -n obs --timeout=90s || exit 1
+  kubectl wait --for=condition=Ready pod -l shop.dev/netpol-probe=true -n envoy-gateway-system --timeout=90s || exit 1
+  kubectl wait --for=condition=Ready pod/netpol-probe-obs-envoy-lookalike -n netpol-probe --timeout=90s || exit 1
+
+  check allow obs netpol-probe-obs-collector tempo 4317
+  check allow obs netpol-probe-obs-collector loki 3100
+  check allow obs netpol-probe-obs-collector prometheus-server 80
+  check allow obs netpol-probe-obs-grafana loki 3100
+  check allow obs netpol-probe-obs-grafana tempo 3200
+  check allow obs netpol-probe-obs-grafana prometheus-server 80
+  check allow envoy-gateway-system netpol-probe-obs-envoy grafana.obs 80
+
+  for target in "otel-collector.obs 4318" "loki.obs 3100" "tempo.obs 4317" "tempo.obs 3200" "prometheus-server.obs 80" "grafana.obs 80"; do
+    # shellcheck disable=SC2086
+    set -- $target
+    check deny netpol-probe netpol-probe-outside "$1" "$2"
+  done
+  check deny shop netpol-probe-web otel-collector.obs 4318
+  check deny shop netpol-probe-web loki.obs 3100
+  check deny netpol-probe netpol-probe-obs-envoy-lookalike grafana.obs 80
+  check deny obs netpol-probe-obs-collector github.com 443
 fi
 
 if [ "$failures" -ne 0 ]; then

@@ -1,0 +1,9 @@
+[
+  {
+    "name": "bad-cloud-overlay-remote-resource",
+    "expect": "remote entry in resources/components/bases",
+    "files": {
+      "overlays/cloud/kustomization.yaml": "apiVersion: kustomize.config.k8s.io/v1beta1\nkind: Kustomization\nresources:\n  - ../../base\n  - https://github.com/alui07/shop//deploy/k8s/base?ref=main\n"
+    }
+  }
+]

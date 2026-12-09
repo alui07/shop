@@ -1,0 +1,269 @@
+# NetworkPolicies of the obs namespace (R55, D67, A31). Default deny, then one rule per flow. The flows come from the pinned charts rendered with helm template
+# (build/reports/slice-6c/obs-render/); pod ports below are container ports (a Service port is translated before the policy sees the packet):
+#   otel-collector  instance=otel-collector       otlp-http 4318 (health 13133, kubelet only)
+#   loki            instance=loki                 http 3100, grpc 9095, memberlist 7946 (single binary, joins itself)
+#   tempo           instance=tempo                http 3200, otlp grpc 4317 (other receivers unused)
+#   prometheus      instance=prometheus           server 9090 (config reloader sidecar 8080 is localhost only)
+#   grafana         instance=grafana              http 3000 (gossip 9094 unused with one replica)
+# A pod only talks to the pods named here; the API pod that pushes telemetry is allowed out by api-to-otel-collector in the shop namespace.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+  namespace: obs
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dns
+  namespace: obs
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+---
+# Only the API pod pushes OTLP/HTTP to the collector.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: collector-ingress
+  namespace: obs
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: otel-collector
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: shop
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: api
+      ports:
+        - protocol: TCP
+          port: 4318
+---
+# One exporter per signal: Tempo (traces), Loki (logs), Prometheus (metrics).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: collector-egress
+  namespace: obs
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: otel-collector
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: tempo
+      ports:
+        - protocol: TCP
+          port: 4317
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: loki
+      ports:
+        - protocol: TCP
+          port: 3100
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: prometheus
+      ports:
+        - protocol: TCP
+          port: 9090
+---
+# The collector writes logs, Grafana queries them. Loki also talks to itself on its memberlist (7946) and gRPC (9095) ports.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: loki-flows
+  namespace: obs
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: loki
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: otel-collector
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: grafana
+      ports:
+        - protocol: TCP
+          port: 3100
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: loki
+      ports:
+        - protocol: TCP
+          port: 7946
+        - protocol: TCP
+          port: 9095
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: loki
+      ports:
+        - protocol: TCP
+          port: 7946
+        - protocol: TCP
+          port: 9095
+---
+# The collector writes traces on 4317, Grafana queries them on 3200.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: tempo-ingress
+  namespace: obs
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: tempo
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: otel-collector
+      ports:
+        - protocol: TCP
+          port: 4317
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: grafana
+      ports:
+        - protocol: TCP
+          port: 3200
+---
+# The collector writes OTLP metrics and Grafana queries on 9090. make obs-check and obs-alerts go through the API server proxy, which kind's host-to-pod path never filters (E19: untested on a real CNI).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: prometheus-ingress
+  namespace: obs
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: prometheus
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: otel-collector
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: grafana
+      ports:
+        - protocol: TCP
+          port: 9090
+---
+# Selects the Prometheus pods only (instance=prometheus); no other obs pod gets this egress.
+# TCP 6443: service discovery reaches the API server on the node address after the service address is translated, as db-egress in the shop namespace.
+# TCP 10250: the cAdvisor job scrapes the kubelet directly at https://<node IP>:10250/metrics/cadvisor, not through the API server; obs-check failed
+# on container_cpu_cfs_throttled_periods_total without it. The node address differs between machines, so both ports go to any address.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: prometheus-egress
+  namespace: obs
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: prometheus
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+      ports:
+        - protocol: TCP
+          port: 6443
+        - protocol: TCP
+          port: 10250
+---
+# Only the Envoy proxy pods of Gateway shop reach Grafana (http://grafana.localhost:8088).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: grafana-ingress
+  namespace: obs
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: grafana
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: envoy-gateway-system
+          podSelector:
+            matchLabels:
+              gateway.envoyproxy.io/owning-gateway-name: shop
+              gateway.envoyproxy.io/owning-gateway-namespace: shop
+      ports:
+        - protocol: TCP
+          port: 3000
+---
+# The three data sources.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: grafana-egress
+  namespace: obs
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: grafana
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: loki
+      ports:
+        - protocol: TCP
+          port: 3100
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: tempo
+      ports:
+        - protocol: TCP
+          port: 3200
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: prometheus
+      ports:
+        - protocol: TCP
+          port: 9090

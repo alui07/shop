@@ -51,7 +51,7 @@ services:
       - bash
       - -c
       - |
-        : "$${SHOP_AUTH_CLIENT_SECRET:?}" "$${SHOP_PUBLIC_ORIGIN:?}" "$${SHOP_TEST_CUSTOMER_PASSWORD:?}" "$${SHOP_TEST_ADMIN_PASSWORD:?}"
+        : "$${SHOP_AUTH_CLIENT_SECRET:?}" "$${SHOP_PUBLIC_ORIGIN:?}" "$${SHOP_SMTP_HOST:?}" "$${SHOP_TEST_CUSTOMER_PASSWORD:?}" "$${SHOP_TEST_ADMIN_PASSWORD:?}"
         exec /opt/keycloak/bin/kc.sh "$$@"
       - kc
     command: ['start', '--optimized', '--import-realm']
@@ -64,6 +64,11 @@ services:
       KC_CACHE: local
       SHOP_PUBLIC_ORIGIN: http://localhost:8088
       SHOP_AUTH_CLIENT_SECRET: ${SHOP_AUTH_CLIENT_SECRET:?run make secrets}
+      SHOP_SSL_REQUIRED: external
+      SHOP_SMTP_HOST: mailpit
+      SHOP_SMTP_PORT: '1025'
+      SHOP_SMTP_AUTH: 'false'
+      SHOP_SMTP_STARTTLS: 'false'
       SHOP_TEST_CUSTOMER_PASSWORD: ${SHOP_TEST_CUSTOMER_PASSWORD:?run make secrets}
       SHOP_TEST_ADMIN_PASSWORD: ${SHOP_TEST_ADMIN_PASSWORD:?run make secrets}
       # Seconds. Short, so the id_token_hint test can sign out with an expired token; the runner reads the same value.

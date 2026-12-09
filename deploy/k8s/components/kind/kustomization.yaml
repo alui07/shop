@@ -84,7 +84,7 @@ patches:
                 command:
                   - bash
                   - -c
-                  - ': "${SHOP_AUTH_CLIENT_SECRET:?}" "${SHOP_PUBLIC_ORIGIN:?}" "${SHOP_TEST_CUSTOMER_PASSWORD:?}" "${SHOP_TEST_ADMIN_PASSWORD:?}"; exec /opt/keycloak/bin/kc.sh import --dir /opt/keycloak/data/import --override true --optimized'
+                  - ': "${SHOP_AUTH_CLIENT_SECRET:?}" "${SHOP_PUBLIC_ORIGIN:?}" "${SHOP_TEST_CUSTOMER_PASSWORD:?}" "${SHOP_TEST_ADMIN_PASSWORD:?}" "${SHOP_SMTP_HOST:?}"; exec /opt/keycloak/bin/kc.sh import --dir /opt/keycloak/data/import --override true --optimized'
                 env:
                   - name: SHOP_PUBLIC_ORIGIN
                     value: http://localhost:8088

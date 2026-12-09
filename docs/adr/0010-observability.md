@@ -36,7 +36,7 @@ Slices 1 to 4 left the API with Micrometer and an OpenTelemetry starter whose th
 
 **Footprint (observed on the 15.6 GiB, 12 CPU host, 2026-11-21).** obs memory requests total 816 MiB; `obs-up` fails above 1 GiB or when a container has no request (`obs-memory`). Limits are about 1.9 GiB (Grafana 512 Mi: Grafana 13 was OOM-killed at start with 256 Mi). `kubectl top`, idle, two API pods: Grafana 332 MiB, Loki 60, Prometheus 122, Tempo 40, collector 29; API 259 to 267 MiB each. Compose `docker stats`: `otel-lgtm` 1.07 GiB, API 462 MiB. The kind node used 3.7 GiB (22%) before obs.
 
-**NetworkPolicy.** `default-deny` covers egress in `shop`, so the `otel` component adds the one allow above. `obs` gets no policies in this slice (R55). metrics-server scrapes kubelets, not pods, so `shop` needs no change for it.
+**NetworkPolicy.** `default-deny` covers egress in `shop`, so the `otel` component adds the one allow above. `obs` got no policies in slice 5a (R55); slice 6c adds `deploy/observability/network-policies.yaml` (default deny, DNS, and only the flows between collector, Tempo, Loki, Prometheus and Grafana, plus `api` pods to the collector and the Envoy pods to Grafana), applied by `obs-up` before the charts and tested by the obs block of `network-policy-test.sh` when namespace `obs` exists. CI runs no obs stack (D92). Prometheus pods (only) get egress on TCP 6443 (service discovery, after service-address translation) and TCP 10250 (the cAdvisor job scrapes the kubelet at the node IP, which differs between machines; `obs-check` failed without it) to any address. There is no ingress rule for the API-server proxy that `obs-check` and `obs-alerts` use: host traffic is not filtered on single-node kind, so it could not be tested (R103). metrics-server scrapes kubelets, not pods, so `shop` needs no change for it.
 
 ## Deviations from the brief
 
@@ -51,7 +51,7 @@ Slices 1 to 4 left the API with Micrometer and an OpenTelemetry starter whose th
 
 - One set of dashboards, one set of metric names and one export configuration serve compose and kind; a renamed metric fails `obs-check` instead of leaving an empty panel.
 - Telemetry costs about 0.8 GiB of requests in kind and 1.1 GiB in compose, and only when asked for. Without `OVERLAY=obs` or `OBS=1` the API logs no export errors; with the `obs` overlay applied and `obs` uninstalled, it logs export failures until the stack returns or `make deploy` (local overlay, which removes the obs-only NetworkPolicy) restores `local` (the exporters drop data and retry; requests are unaffected).
-- A client-supplied `traceparent` sets the trace id of that request (R57), and `obs` has no NetworkPolicies and an anonymous Viewer (R55, R56): both are in the threat model.
+- A client-supplied `traceparent` sets the trace id of that request (R57), and `obs` has an anonymous Viewer (R56; its NetworkPolicies came in slice 6c, R55): both are in the threat model.
 - Traces, metrics and logs of two API replicas are separate series by `service.instance.id`; the replica panel counts them.
 - Not verified here: that the token is absent from Tempo's stored spans (only the OTLP request body is asserted) and CI behaviour of metrics-server on cgroup v2. Alertmanager is not installed (see the slice 5c section); load tests and the cache panel are slice 5b.
 

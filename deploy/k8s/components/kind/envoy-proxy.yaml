@@ -16,6 +16,10 @@ spec:
             - type: File
               file:
                 path: /dev/stdout
+  # Envoy buffers file access logs; flush every second so the access-log tests and kubectl logs see requests promptly (D94).
+  extraArgs:
+    - --file-flush-interval-msec
+    - "1000"
   provider:
     type: Kubernetes
     kubernetes:

@@ -1,0 +1,139 @@
+# Probe pods for the obs NetworkPolicies (R55). Applied by network-policy-test.sh only when the obs namespace exists, after network-policy-probes.yaml created netpol-probe and its outside pod.
+# The collector and Grafana probes carry only the instance label the policies select (no app.kubernetes.io/name), so no Service selects them. netpol-probe-obs-envoy sits where the Envoy proxy pods run; its lookalike carries the same labels in another namespace, which no rule may admit.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: netpol-probe-obs-collector
+  namespace: obs
+  labels:
+    shop.dev/netpol-probe: 'true'
+    app.kubernetes.io/instance: otel-collector
+spec:
+  automountServiceAccountToken: false
+  terminationGracePeriodSeconds: 1
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 26
+    runAsGroup: 26
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: probe
+      image: PROBE_IMAGE
+      command: ['sleep', '600']
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: [ALL]
+      resources:
+        requests:
+          cpu: 10m
+          memory: 16Mi
+        limits:
+          cpu: 100m
+          memory: 64Mi
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: netpol-probe-obs-grafana
+  namespace: obs
+  labels:
+    shop.dev/netpol-probe: 'true'
+    app.kubernetes.io/instance: grafana
+spec:
+  automountServiceAccountToken: false
+  terminationGracePeriodSeconds: 1
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 26
+    runAsGroup: 26
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: probe
+      image: PROBE_IMAGE
+      command: ['sleep', '600']
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: [ALL]
+      resources:
+        requests:
+          cpu: 10m
+          memory: 16Mi
+        limits:
+          cpu: 100m
+          memory: 64Mi
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: netpol-probe-obs-envoy
+  namespace: envoy-gateway-system
+  labels:
+    shop.dev/netpol-probe: 'true'
+    gateway.envoyproxy.io/owning-gateway-name: shop
+    gateway.envoyproxy.io/owning-gateway-namespace: shop
+spec:
+  automountServiceAccountToken: false
+  terminationGracePeriodSeconds: 1
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 26
+    runAsGroup: 26
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: probe
+      image: PROBE_IMAGE
+      command: ['sleep', '600']
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: [ALL]
+      resources:
+        requests:
+          cpu: 10m
+          memory: 16Mi
+        limits:
+          cpu: 100m
+          memory: 64Mi
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: netpol-probe-obs-envoy-lookalike
+  namespace: netpol-probe
+  labels:
+    shop.dev/netpol-probe: 'true'
+    gateway.envoyproxy.io/owning-gateway-name: shop
+    gateway.envoyproxy.io/owning-gateway-namespace: shop
+spec:
+  automountServiceAccountToken: false
+  terminationGracePeriodSeconds: 1
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 26
+    runAsGroup: 26
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: probe
+      image: PROBE_IMAGE
+      command: ['sleep', '600']
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: [ALL]
+      resources:
+        requests:
+          cpu: 10m
+          memory: 16Mi
+        limits:
+          cpu: 100m
+          memory: 64Mi

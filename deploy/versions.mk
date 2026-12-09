@@ -68,6 +68,11 @@ DOCKER_CLI_IMAGE := docker:29.9.2-cli@sha256:5e6baf67325a79f64ed3bed6863954d5e05
 
 # renovate: datasource=docker depName=docker.io/envoyproxy/gateway-helm
 ENVOY_GATEWAY_CHART_VERSION := v1.10.0
+# The controller image equals the chart's appVersion; `make envoy-gateway-pin-check` (in k8s-lint) fails when its tag differs from ENVOY_GATEWAY_CHART_VERSION. Passed to the chart as global.images.envoyGateway.image,
+# which also covers certgen and the shutdown manager. The proxy image is the digest-pinned default compiled into that controller release.
+# renovate: datasource=docker depName=docker.io/envoyproxy/gateway
+ENVOY_GATEWAY_IMAGE := docker.io/envoyproxy/gateway:v1.10.0@sha256:c2243d43518bed91d3ed8c2db849a4b7a14ac9b96eb019f2ab104bb1ca8572b1
+# Calico is pinned in deploy/kind/calico/kustomization.yaml (manifest commit, image tags and digests), bumped by hand; Renovate is off for it.
 # renovate: datasource=helm depName=cloudnative-pg registryUrl=https://cloudnative-pg.github.io/charts
 CNPG_CHART_VERSION := 0.29.1
 # Operator image of chart 0.29.1 (appVersion 1.30.1), passed to the chart as image.tag; it also becomes the init container of every instance pod. Bump together with CNPG_CHART_VERSION.
@@ -81,7 +86,7 @@ METRICS_SERVER_CHART_VERSION := 3.14.0
 METRICS_SERVER_IMAGE := registry.k8s.io/metrics-server/metrics-server:v0.9.0@sha256:d9862115e7c7881280d3d75ca26bda8ffc0fc213315979575bf23ce9826205c0
 
 # Observability stack for `make obs-up` (kind) and `make dev OBS=1` (compose). Grafana and Tempo charts moved to grafana-community (2026-01-30); Loki stays on grafana.github.io.
-# Chart-bundled images (Prometheus, Grafana, Tempo, Loki) stay pinned by the chart's own tag; digests come with slice 6.
+# Chart-bundled images (Prometheus, Grafana, Tempo, Loki) stay pinned by the chart's own tag (digests are a follow-up).
 # renovate: datasource=helm depName=prometheus registryUrl=https://prometheus-community.github.io/helm-charts
 PROMETHEUS_CHART_VERSION := 29.47.2
 # Provides promtool for make prom-lint. Same release as the chart's appVersion (chart 29.47.2 = v3.16.0); bump together with PROMETHEUS_CHART_VERSION.

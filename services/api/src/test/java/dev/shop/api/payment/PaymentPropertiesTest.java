@@ -56,6 +56,12 @@ class PaymentPropertiesTest {
     }
 
     @Test
+    void theRealProviderFailsStartupUntilOneExists() {
+        runner.withPropertyValues("shop.payment.provider=real", "shop.payment.webhook-secret=" + SECRET)
+                .run(context -> assertThat(context).hasFailed());
+    }
+
+    @Test
     void anUnsetSecretFailsStartup() {
         runner.withPropertyValues("shop.payment.provider=fake")
                 .run(context -> assertThat(context).hasFailed());

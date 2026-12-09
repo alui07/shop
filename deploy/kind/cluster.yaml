@@ -23,7 +23,7 @@ nodes:
         hostPort: 8089
         listenAddress: 127.0.0.1
         protocol: TCP
-      # Mailpit UI (overlays/local only)
+      # Mailpit UI (overlays/local and overlays/gitops)
       - containerPort: 30025
         hostPort: 8026
         listenAddress: 127.0.0.1

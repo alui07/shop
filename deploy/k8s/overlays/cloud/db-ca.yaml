@@ -1,0 +1,10 @@
+# The managed databases' CA bundle, mounted by api and keycloak for sslmode=verify-full. Replace the value with the provider's PEM (public data).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: db-ca
+data:
+  ca.crt: |
+    -----BEGIN CERTIFICATE-----
+    REPLACE_WITH_THE_PROVIDER_CA_BUNDLE
+    -----END CERTIFICATE-----

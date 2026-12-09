@@ -2,7 +2,7 @@
   "realm": "shop",
   "displayName": "Shop",
   "enabled": true,
-  "sslRequired": "external",
+  "sslRequired": "${SHOP_SSL_REQUIRED:all}",
   "registrationAllowed": true,
   "registrationEmailAsUsername": false,
   "resetPasswordAllowed": false,
@@ -25,13 +25,15 @@
   "revokeRefreshToken": true,
   "refreshTokenMaxReuse": 0,
   "smtpServer": {
-    "host": "mailpit",
-    "port": "1025",
-    "from": "no-reply@shop.test",
+    "host": "${SHOP_SMTP_HOST}",
+    "port": "${SHOP_SMTP_PORT:587}",
+    "from": "${SHOP_SMTP_FROM:no-reply@shop.test}",
     "fromDisplayName": "Shop",
-    "auth": "false",
+    "auth": "${SHOP_SMTP_AUTH:true}",
+    "user": "${SHOP_SMTP_USER:}",
+    "password": "${SHOP_SMTP_PASSWORD:}",
     "ssl": "false",
-    "starttls": "false"
+    "starttls": "${SHOP_SMTP_STARTTLS:true}"
   },
   "components": {
     "org.keycloak.userprofile.UserProfileProvider": [
