@@ -297,9 +297,9 @@ Owner request 2026-12-08 after a code-quality review of the 6c branch: the expec
 
 Slice 6 completes the build order in `master-plan.md`. Closed: the first PR exercising the `gitops-verify` pins/trust/settings step (ran and passed on PRs #27 and #28); the Dependabot follow-up (alerts #1, #3 to #10 fixed, no open Renovate PR); the `create-pull-request` commit author (6a follow-up; `sign-commits: true` since 6b `b05b2fa`, so bump commits such as `4ae0aea` are authored by `shop-gitops[bot]` and GitHub-verified).
 
-1. Local cluster run: `make gitops-down deploy cluster-e2e` (Argo CD from 6c still manages the local kind cluster). CI's `cluster-e2e` passed on PR #27.
+1. Done 2026-12-09: local `make gitops-down deploy cluster-e2e` green (fix-flaky-tests integration).
 2. Post-merge manual checks in `tests/manual/README.md`: the route curl list and the `gitops-down` then `deploy` round trip keeping the CNPG Clusters.
-3. Intermittent tests: e2e sign-out (`auth.spec.ts:30`, `csrf.spec.ts:76`), `RateLimitIT` (two tests), `WebhookIT`, `PaymentRaceIT` (see "Open after 6b" and the 6c integration row).
+3. Intermittent tests: fixed by PR #29 ("Fix: intermittent tests", below). Watch the e2e sign-out specs: the link to the partial-session 500 is strongly indicated, not observed; the logout race (review m4) is left open.
 4. CLAUDE.md Known-traps line on the Calico hand bump, drafted in `build/reports/slice-6c/docs.md`, awaiting owner approval.
 
 ## Fix: intermittent tests (brief `fix-flaky-tests-brief.md`, branch `fix-flaky-tests` from `main`)
@@ -313,10 +313,28 @@ Owner request 2026-12-09. One challenger, one reviewer.
 | Implementation | T1 done 2026-12-09 (`build/reports/fix-flaky-tests/t1.md`): bandwidth ids (A1 red at 120, green at 118), frozen clock in `RateLimitIT` (red with a 2.5 s sleep, green after), `awaitNoneInFlight` plus the other-listener check (red with Mailpit frozen, green after); `RateLimitIT`, `WebhookIT`, `PaymentRaceIT` 5/5 at `--cpus=2`; `make test` green at 100%. T2 done (`t2.md`): `SafeSessionRepository.findById` also drops a session whose hash fails to map (`IllegalStateException`); new `SessionStoreIT` case red on the old code (`/logout` 500, `creationTime key must not be null`), green after; `make test` 704 at 100%; sign-out specs `--repeat-each=10 --workers=6` 161 passed, 3 runs. Link to the e2e flakes strongly indicated, not observed |
 | Integration | first `make -k ci` stopped: it overlapped the owner's own `make -k ci` (shared `build/gitops-guard-results`). The owner's `make -k ci` 2026-12-09 green (`integ/ci-owner.log`: API 704 at 100%, web 501, compose e2e 105 passed). Owner approved `make gitops-down deploy cluster-e2e`: green (`integ/cluster.log`: 105 passed, 1 skipped; NetworkPolicy 27/27; PDB and metrics checks pass; `cluster-pins-check` green) |
 | Review | round 1 2026-12-09 APPROVE (`review-r1.md`), minors only. m1 a stopped connection factory at shutdown logs "Dropping a session" although nothing is dropped (recorded, no code). m2 the new IT writes `lastAccessedTime` as an `Instant`, Spring Session writes epoch-millis `Long` (fixed: `toEpochMilli()`; `SessionStoreIT` 4/4 and `api-lint` green). m3 and m4 recorded below |
-| Owner commits | final `make ci` green 2026-12-09 after the m2 fix (`integ/ci-final.log`: API 370 + 704 at 100%, web 501, compose e2e 105 passed 1 skipped); commands handed to the owner |
+| Owner commits | final `make ci` green 2026-12-09 after the m2 fix (`integ/ci-final.log`: API 370 + 704 at 100%, web 501, compose e2e 105 passed 1 skipped); commands handed to the owner. PR #29 merged 2026-12-09 (`8fa6a4a`), `main` CI green (run 48412953039); digest bump PR #30 merged (`138d349`), `main` CI green (run 48425155724) |
 
 ### Changes to the brief (fix-flaky-tests)
 
 - A1 rollout effects (review m3): Bucket4j matches stored bandwidths only by an equal id, so the first deploy refills every rule's buckets once (not only the two-limit rules). A rollback, or an old pod that starts late, writes id-less configurations again, and after a rollback the two-limit rules refill on every pod start. A future change to a limit's period resets that bandwidth to full capacity instead of carrying tokens over proportionally.
 - Remaining gap (review m4): a request racing a logout can still get a 500 when its save finds the session deleted ("Session was invalidated"). Per A2 it was left alone, because no test shows it reachable over HTTP.
 - The work is on the merged `slice-6c-cloud` checkout; the handoff creates `fix-flaky-tests` from `main`.
+
+## Fix: glibc CVE in the Keycloak base image (brief `fix-keycloak-glibc-brief.md`, branch `fix-keycloak-glibc` from `main`)
+
+Found 2026-12-19 while running `make ci` for the `verify-shop` skill PR: `scan-keycloak` fails on CVE-2026-136270 (glibc, HIGH) in the pinned `26.8.2-4` rebuild, so every PR's `ci` fails. Owner chose the base-image bump. One challenger, one reviewer.
+
+| Step | State |
+|---|---|
+| Brief | done 2026-12-19: digest-only move to the `26.8.2-5` rebuild (`8671e6d0…`, 2026-12-14). Trivy on both digests: only glibc (3 packages) changes, Java packages identical (515); override build plus `scan-keycloak` exit 0 |
+| Design challenge | done 2026-12-19 (`build/reports/fix-keycloak-glibc/challenge.md`): design sound, no blocker or major; independently confirmed both digests (only glibc changes, guava 33.6.0-jre in both). Minors accepted as A1 (ASCII-only comment, no `KEYCLOAK_IMAGE` token), A2 (test plan: `make -k ci`, cluster, Trivy report check; no command-line override with lint), A3 (keep the sqlite note), A4 (follow-up: scheduled scan of `main`, Renovate silent on the `-5` digest) |
+| Implementation | T1 done 2026-12-19 (`build/reports/fix-keycloak-glibc/t1.md`): digest to `8671e6d0…`, comment rewritten per A1 and A3; `versions-lint`, `k8s-cloud-guard`, `keycloak-build scan-keycloak` exit 0 |
+| Integration | 2026-12-19 (`build/reports/fix-keycloak-glibc/integ/`): `make -k ci` green (`ci.log`: API 704, web 501, all scans pass, compose e2e 105 passed 1 skipped); Keycloak report has no CVE-2026-136270, only MEDIUM/LOW jar findings that `-4` also had. `make cluster-up deploy cluster-e2e` green (`cluster.log`: 105 passed, 1 skipped; NetworkPolicy 27/27). Before this run, local-only fixes: `.cache/trivy/java-db` was root-owned since 2026-12-07 (returned to the user); API and web images rebuilt `--no-cache` (stale busybox layers, CLAUDE.md trap) |
+| Review | round 1 2026-12-19 APPROVE (`build/reports/fix-keycloak-glibc/review-r1.md`), minors only. m1 the A4 follow-up sat only in the challenge row (fixed: list below). m2 `STATUS.md` also carries the pending PR #29/#30 records above; they go into this PR's commit, as stated in the handoff |
+| Owner commits | `make ci` green 2026-12-19 (integration run above, no code change since; the review fix touched only this file); commands handed to the owner |
+
+### Open after the Keycloak fix
+
+- A4: CI runs only on PRs and pushes to `main`, so a CVE published against a pinned image surfaces only on the next unrelated PR (here 10 days after the last run). Proposal for the owner: a scheduled daily `scan` on `main`.
+- A4: Renovate proposed no PR for the `26.8.2-5` digest in 5 days, although it tracks `quay.io/keycloak/keycloak` digests. Check the Renovate app's logs and schedule.
