@@ -338,3 +338,17 @@ Found 2026-12-19 while running `make ci` for the `verify-shop` skill PR: `scan-k
 
 - A4: CI runs only on PRs and pushes to `main`, so a CVE published against a pinned image surfaces only on the next unrelated PR (here 10 days after the last run). Proposal for the owner: a scheduled daily `scan` on `main`.
 - A4: Renovate proposed no PR for the `26.8.2-5` digest in 5 days, although it tracks `quay.io/keycloak/keycloak` digests. Check the Renovate app's logs and schedule.
+
+## Fix: Vite dev server RCE, GHSA-p4f5-76q4-ffq7 (brief `fix-vite-dev-server-rce-brief.md`, branch `fix-vite-dev-server-rce` from `main` at `8eefb1e`)
+
+Found 2026-12-19: Dependabot alerts #11 and #12 are one critical advisory against `vite` 8.3.6 in `apps/web`. The dev server binds `0.0.0.0` inside its container, and compose publishes it on `127.0.0.1` only (A2). The owner approved the 8.3.7 bump. One challenger, one reviewer.
+
+| Step | State |
+|---|---|
+| Brief | done 2026-12-19: exact pin 8.3.7 (published 2026-11-09, past the age gate; only the dependency change is `rolldown` `~1.2.18`, already locked), lockfile regenerated in `WEB_RUN` |
+| Design challenge | done 2026-12-19 (`build/reports/fix-vite-dev-server-rce/challenge.md`): sound, no blocker. All findings accepted as A1 to A5. A1: the Vite 8 fix is in Rolldown 1.2.18, already locked, but the bump is still needed. A2: compose publishes on `127.0.0.1` only. A3: the age gate runs at the T1 install. A4: manual proof-of-concept check. A5: the expected lock diff is 18/18 lines. The lockfile dry run was not done: Docker Desktop is not running |
+| Blocked | 2026-12-19: Docker Desktop is not running (`npipe dockerDesktopLinuxEngine` unreachable). T1 and integration wait for the owner to start it. Unblocked 2026-12-20 |
+| Implementation | T1 in progress 2026-12-20. Pin and lockfile done; the lock diff is 24/24, all Vite (the orchestrator checked every line). A6 corrects A5's count. T1 done 2026-12-20 (`build/reports/fix-vite-dev-server-rce/t1.md`): `web-deps`, `web-lint`, `web-test` (100%), `web-build` and `generate` (no diff) all exit 0 |
+| Integration | 2026-12-20 (`build/reports/fix-vite-dev-server-rce/integ/`): `make -k ci` green (`ci.log`: API 704, web 501 at 100%, all scans pass with no Vite finding in `fs.json`, compose e2e 105 passed 1 skipped). `make cluster-up deploy cluster-e2e` green (`cluster.log`: 105 passed, 1 skipped; NetworkPolicy 27/27). `make dev` (`dev.log`): the web container runs vite 8.3.7 and http://localhost:5173 returns 200. A4 check (`poc.log`): `/@fs/etc/hostname` returned 403 before and after the `/@id/__vite-browser-external:` injection request, which only got the SPA index back. Stack stopped with `make down` |
+| Review | round 1 2026-12-20 APPROVE (`build/reports/fix-vite-dev-server-rce/review-r1.md`). One minor: this section's intro called the dev server `0.0.0.0` without the A2 qualifier (fixed). Note: a Trivy count of 0 doesn't show its database knows this advisory. The real confirmation is Dependabot closing #11 and #12 after the merge |
+| Owner commits | `make ci` green 2026-12-20 (integration run above; only `STATUS.md` changed since); commands handed to the owner |
