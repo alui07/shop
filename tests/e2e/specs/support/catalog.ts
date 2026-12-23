@@ -1,6 +1,24 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect } from './test';
 
+export const storeName = 'Pell & Marsh';
+
+export const pageTitle = (pageName: string) => `${pageName} | ${storeName}`;
+
+export function wordmark(page: Page): Locator {
+  return page.getByRole('banner').getByRole('link', { name: storeName, exact: true });
+}
+
+export function headerLink(page: Page, name: string): Locator {
+  return page.getByRole('banner').getByRole('link', { name, exact: true });
+}
+
+export async function sidewaysOverflow(page: Page): Promise<number> {
+  return page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+}
+
 export function productCards(page: Page): Locator {
   return page.getByRole('article');
 }

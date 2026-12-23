@@ -17,6 +17,7 @@ export default defineConfig({
     react(),
     tailwindcss(),
   ],
+  build: { assetsInlineLimit: 0 },
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },

@@ -186,7 +186,7 @@ describe('fake provider page', () => {
     expect(await screen.findByText('Amount €100.00')).toBeTruthy();
     expect(screen.getByText(`Merchant reference ${pspPayment.merchantReference}`)).toBeTruthy();
     expect(screen.getByText('Jan 1, 2999, 10:20:00 AM UTC')).toBeTruthy();
-    expect(document.title).toBe('Fake payment provider | Shop');
+    expect(document.title).toBe('Fake payment provider');
   });
 
   it.each([

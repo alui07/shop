@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import { addToCartLine, cartQuery } from '@/api/cart';
 import { toProblemError } from '@/api/problemError';
@@ -60,7 +61,7 @@ export function AddToCart({ slug }: { slug: string }) {
           {MOST_ALLOWED_TEXT}
         </p>
       ) : (
-        <div className="flex items-end gap-3">
+        <div className="space-y-3">
           <LabeledSelect
             label="Quantity"
             value={String(chosenQuantity)}
@@ -68,6 +69,8 @@ export function AddToCart({ slug }: { slug: string }) {
             onChange={setQuantity}
           />
           <Button
+            size="lg"
+            className="h-12 w-full text-base"
             disabled={add.isPending}
             onClick={() => add.mutate({ key: crypto.randomUUID(), quantity: chosenQuantity })}
           >
@@ -75,7 +78,16 @@ export function AddToCart({ slug }: { slug: string }) {
           </Button>
         </div>
       )}
-      {add.isSuccess && <p role="status">Added to cart</p>}
+      {add.isSuccess && (
+        <div className="flex flex-wrap items-center gap-x-4 transition-[opacity,translate] duration-200 ease-out starting:opacity-0 motion-safe:starting:-translate-y-1">
+          <p role="status" className="font-medium text-success">
+            Added to cart
+          </p>
+          <Link to="/cart" className="inline-flex min-h-6 items-center underline">
+            View cart
+          </Link>
+        </div>
+      )}
       {add.error && !lineFilled && (
         <p role="alert">{addFailureMessage(toProblemError(add.error))}</p>
       )}

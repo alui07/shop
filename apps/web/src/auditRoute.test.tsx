@@ -41,7 +41,7 @@ describe('audit log', () => {
     const rows = await screen.findAllByRole('row');
 
     expect(screen.getByRole('heading', { level: 1, name: 'Audit log' })).toBeTruthy();
-    expect(document.title).toBe('Audit log | Shop');
+    expect(document.title).toBe('Audit log | Pell & Marsh');
     expect(screen.getByRole('columnheader', { name: 'Trace (unverified)' })).toBeTruthy();
     expect(rows).toHaveLength(3);
     const first = within(present(rows[1], 'an audit row'));

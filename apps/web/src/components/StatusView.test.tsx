@@ -33,7 +33,7 @@ describe('StatusView', () => {
     expect((await screen.findByText('ok')).tagName).toBe('DD');
     expect(screen.getByText('1.2.3').tagName).toBe('DD');
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('API status');
-    expect(document.title).toBe('API status | Shop');
+    expect(document.title).toBe('API status | Pell & Marsh');
     expect(fetchMock.mock.calls[0]?.[0].url).toBe(`${window.location.origin}/api/status`);
   });
 

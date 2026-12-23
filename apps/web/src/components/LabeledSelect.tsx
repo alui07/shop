@@ -12,16 +12,20 @@ export function LabeledSelect<V extends string>({
   options,
   onChange,
   busy = false,
+  inline = false,
 }: {
   label: string;
   value: V;
   options: ReadonlyArray<SelectOption<V>>;
   onChange: (value: V) => void;
   busy?: boolean;
+  inline?: boolean;
 }) {
   const id = useId();
   return (
-    <div className="flex flex-col gap-1">
+    <div
+      className={`flex min-w-0 flex-col gap-1 ${inline ? 'sm:flex-row sm:items-center sm:gap-2' : ''}`}
+    >
       <label htmlFor={id} className="text-sm font-medium">
         {label}
       </label>
@@ -32,7 +36,7 @@ export function LabeledSelect<V extends string>({
         onChange={(event) =>
           onChange(present(options[event.target.selectedIndex], 'the selected option').value)
         }
-        className="h-9 rounded-md border border-input bg-background px-3 text-sm shadow-xs focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        className="h-10 max-w-full min-w-0 rounded-md border border-input bg-background px-2 text-base shadow-xs sm:px-3 pointer-fine:text-sm focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
       >
         {options.map((option) => (
           <option key={option.value} value={option.value}>

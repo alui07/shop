@@ -24,7 +24,7 @@ describe('main', () => {
 
     const root = document.getElementById('root');
     await vi.waitFor(() => expect(root?.textContent).toContain('Oak chair'));
-    expect(root?.querySelector('h1')?.textContent).toBe('Products');
+    expect(root?.querySelector('h1')?.textContent).toBe('All products');
   });
 
   it('throws when #root is missing', async () => {

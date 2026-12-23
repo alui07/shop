@@ -49,6 +49,7 @@ test('Add to cart adds to the line and stops offering more at the limit', async 
     await addThroughUi(page, 3);
     await expect(page.getByRole('link', { name: 'Cart (3)' })).toBeVisible();
     await expect(page.getByText('In your cart: 3')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'View cart' })).toHaveAttribute('href', '/cart');
 
     await addThroughUi(page, 4);
     await expect(page.getByRole('link', { name: 'Cart (7)' })).toBeVisible();

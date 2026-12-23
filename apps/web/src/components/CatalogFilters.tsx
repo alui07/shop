@@ -2,7 +2,6 @@ import { SORT_OPTIONS } from '@/lib/catalogSearch';
 import type { CatalogSearch } from '@/lib/catalogSearch';
 import { LabeledSelect } from './LabeledSelect';
 import type { SelectOption } from './LabeledSelect';
-import { SearchForm } from './SearchForm';
 
 const ALL_CATEGORIES = 'All categories';
 
@@ -21,19 +20,16 @@ export function CatalogFilters({
   ];
 
   return (
-    <div className="grid gap-4 md:grid-cols-[1fr_auto_auto] md:items-end">
-      <SearchForm
-        key={search.q ?? ''}
-        initialQuery={search.q ?? ''}
-        onSearch={(query) => onChange({ q: query === '' ? undefined : query })}
-      />
+    <div className="grid w-full grid-cols-2 gap-3 sm:flex sm:w-auto sm:flex-wrap sm:gap-x-6">
       <LabeledSelect
+        inline
         label="Category"
         value={search.category ?? ''}
         options={categoryOptions}
         onChange={(slug) => onChange({ category: slug === '' ? undefined : slug })}
       />
       <LabeledSelect
+        inline
         label="Sort by"
         value={search.sort ?? (search.q ? 'relevance' : 'name')}
         options={SORT_OPTIONS}

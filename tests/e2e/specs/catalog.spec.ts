@@ -1,6 +1,8 @@
 import { expect, test } from './support/test';
 import {
+  headerLink,
   openCatalog,
+  pageTitle,
   pagination,
   productCards,
   productNames,
@@ -10,7 +12,7 @@ import {
 test('the catalog lists the first page of seeded products with prices', async ({ page }) => {
   await openCatalog(page);
 
-  await expect(page).toHaveTitle('Products | Shop');
+  await expect(page).toHaveTitle(pageTitle('All products'));
   await expect(productCards(page)).toHaveCount(12);
   const firstCard = productCards(page).first();
   await expect(firstCard.getByRole('link', { name: 'Bamboo Bath Mat' })).toHaveAttribute(
@@ -22,15 +24,15 @@ test('the catalog lists the first page of seeded products with prices', async ({
   await expect(pagination(page).locator('[aria-current="page"]')).toHaveText('1');
 });
 
-test('the header navigation links to the catalog and to the status page', async ({ page }) => {
+test('the footer links to the status page and the header back to the catalog', async ({ page }) => {
   await openCatalog(page);
-  const mainNav = page.getByRole('navigation', { name: 'Main' });
+  await expect(headerLink(page, 'Status')).toHaveCount(0);
 
-  await mainNav.getByRole('link', { name: 'Status' }).click();
+  await page.getByRole('contentinfo').getByRole('link', { name: 'Status' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'API status' })).toBeVisible();
 
-  await mainNav.getByRole('link', { name: 'Products' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Products' })).toBeVisible();
+  await headerLink(page, 'All products').click();
+  await expect(page.getByRole('heading', { level: 1, name: 'All products' })).toBeVisible();
   await expect(page).toHaveURL(/\/$/);
 });
 
@@ -115,7 +117,7 @@ test.describe('sort', () => {
   test('price low to high lists the cheapest products first', async ({ page }) => {
     await openCatalog(page);
 
-    await page.getByLabel('Sort by').selectOption({ label: 'Price: low to high' });
+    await page.getByLabel('Sort by').selectOption({ label: 'Lowest price' });
 
     await expect(page).toHaveURL(/\/\?sort=price_asc$/);
     await expect(productCards(page).first()).toContainText('€6.90');
@@ -127,7 +129,7 @@ test.describe('sort', () => {
   test('price high to low lists the dearest products first', async ({ page }) => {
     await openCatalog(page);
 
-    await page.getByLabel('Sort by').selectOption({ label: 'Price: high to low' });
+    await page.getByLabel('Sort by').selectOption({ label: 'Highest price' });
 
     await expect(page).toHaveURL(/\/\?sort=price_desc$/);
     await expect(productCards(page).first()).toContainText('Oak Desk');

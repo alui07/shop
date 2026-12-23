@@ -9,6 +9,7 @@ import {
   settle,
 } from './support/csp';
 import { expect, test } from './support/test';
+import { headerLink, openCatalog, productCards, sidewaysOverflow } from './support/catalog';
 
 const wcagTags = ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'];
 
@@ -51,6 +52,31 @@ for (const role of ['customer', 'admin'] as const) {
     await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
     await settle(page);
     expect(await violationsOn(page)).toEqual([]);
+  });
+}
+
+for (const role of ['customer', 'admin'] as const) {
+  test.describe(`signed in as ${role} at 320px`, () => {
+    test.use({ viewport: { width: 320, height: 640 } });
+
+    test('the header fits the screen without accessibility violations', async ({ page }) => {
+      await signIn(page, role);
+      await openCatalog(page);
+      await expect(productCards(page).first()).toBeVisible();
+
+      const controls = [
+        headerLink(page, 'Orders'),
+        page.getByRole('banner').getByRole('button', { name: 'Sign out' }),
+        page.getByRole('banner').getByRole('link', { name: /^Cart \(\d+\)$/ }),
+        ...(role === 'admin' ? [headerLink(page, 'Admin')] : []),
+      ];
+      for (const control of controls) {
+        await expect(control).toBeVisible();
+        await expect(control).toBeInViewport({ ratio: 0.99 });
+      }
+      expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0);
+      expect(await violationsOn(page)).toEqual([]);
+    });
   });
 }
 

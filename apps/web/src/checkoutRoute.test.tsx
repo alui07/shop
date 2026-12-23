@@ -46,7 +46,7 @@ describe('checkout view', () => {
     expect((await screen.findByRole('heading', { level: 1 })).textContent).toBe('Checkout');
     expect(await screen.findByText('Oak chair × 2')).toBeTruthy();
     expect(screen.getByText('Total €150.00')).toBeTruthy();
-    expect(document.title).toBe('Checkout | Shop');
+    expect(document.title).toBe('Checkout | Pell & Marsh');
   });
 
   it('places the order, drops the key and opens the order', async () => {

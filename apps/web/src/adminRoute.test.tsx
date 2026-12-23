@@ -39,7 +39,7 @@ describe('admin layout', () => {
     expect(
       within(screen.getByRole('main')).getByRole('link', { name: 'Sign in' }).getAttribute('href'),
     ).toBe('/oauth2/authorization/keycloak');
-    expect(document.title).toBe('Sign in | Shop');
+    expect(document.title).toBe('Sign in | Pell & Marsh');
     expect(urlsRequested(fetchMock, '/api/admin/products')).toEqual([]);
   });
 
@@ -50,7 +50,7 @@ describe('admin layout', () => {
     expect((await screen.findByRole('heading', { level: 1 })).textContent).toBe(
       'You do not have access',
     );
-    expect(document.title).toBe('No access | Shop');
+    expect(document.title).toBe('No access | Pell & Marsh');
     expect(urlsRequested(fetchMock, '/api/admin/products')).toEqual([]);
   });
 });
@@ -63,7 +63,7 @@ describe('admin products', () => {
     const rows = await screen.findAllByRole('row');
 
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Admin products');
-    expect(document.title).toBe('Admin products | Shop');
+    expect(document.title).toBe('Admin products | Pell & Marsh');
     expect(rows).toHaveLength(3);
     const first = within(present(rows[1], 'a product row'));
     expect(first.getByText('Oak chair')).toBeTruthy();

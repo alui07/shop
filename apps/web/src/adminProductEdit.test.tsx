@@ -68,7 +68,7 @@ describe('edit product page', () => {
     expect(screen.getByRole('button', { name: 'Save changes' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Save stock' })).toBeTruthy();
     expect(screen.queryByRole('status')).toBeNull();
-    expect(document.title).toBe('Edit product | Shop');
+    expect(document.title).toBe('Edit product | Pell & Marsh');
   });
 
   it('shows a loading message first', async () => {
