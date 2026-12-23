@@ -371,6 +371,24 @@ Found 2026-12-22: `ci` on `main` after PR #34 (run 50993163067) fails `scan-keyc
 - A5: nothing checks that each `.trivyignore.yaml` entry has `expired_at` within its cap; an entry without one suppresses forever. Proposal: a parsed-YAML check in `make lint`.
 - The three entries expire 2027-01-21; delete them as soon as a Keycloak digest ships glibc >= 2.34-290.el9_9.3 and sqlite-libs >= 3.34.1-13.el9_9.
 
+## Fix: NSS CVE in the Keycloak base image (brief `fix-keycloak-nss-brief.md`, branch `fix/keycloak-nss-cve` from `main`)
+
+Found 2026-12-23: `ci` on PR #38 fails `scan-keycloak` on CVE-2026-149235 (nss, nspr). `main` has the same pin. Owner decision 2026-12-23: accept until 2027-01-22, upgrade Keycloak once `26.8.4-2` is a week old.
+
+| Step | State |
+|---|---|
+| Brief | done 2026-12-23 |
+| Implementation | done 2026-12-23: one ignore entry; README, ADR 0014 and threat model updated |
+| Design challenge | done 2026-12-23, in parallel with the review because the change is one ignore entry: sound, no path from request data to NSS. 1 major (Keycloak's own CVEs make the upgrade date matter) and 3 minor (`NSS_FIPS`, migration steps, 7-day rule for newer rebuilds), all accepted as A1 to A4 |
+| Integration | `make ci` green 2026-12-23 with a vulnerability database from the same day (API 385 unit and 704 integration tests, web and compose e2e all pass; only this file changed since). Cluster tests are left to the pull request's CI (A6) |
+| Review | round 1 2026-12-23 CHANGES REQUESTED: 1 major (the docs said the new build leaves guava unfixed), 4 minor (wrong advisory number, bug class left out, no challenge row, FIPS qualifier missing in the ADR); all fixed. Round 2 APPROVE; round 3 (challenge amendments) APPROVE, two minors fixed here (cluster tests left to PR CI is stated; loopback redirect URIs added) |
+
+### Open after this fix
+
+- **Due 2026-12-30** (the build is 7 days old at about 12:04 UTC): move `KEYCLOAK_IMAGE` to `26.8.4-2` (`sha256:d6fa62cdbf02f731d58ecc23d26dc90d3696a7bd839d6452189ad19b454bb165`) or a newer rebuild that is itself at least 7 days old, delete all five ignore entries (its scan is clean without them) and update README, ADR 0014, A20, G10 and R15. Read the 26.8.3 and 26.8.4 sections of the upgrading guide first (mapper validation on realm import, client URI validation, parameter length limits, authentication levels, loopback redirect URIs), then run `make ci` and `make cluster-up deploy cluster-e2e`. Renovate may propose a younger build: it does not enforce the wait for this image.
+- Do not let that date slip: 26.8.3 and 26.8.4 also fix CVEs in Keycloak itself that Trivy does not report, for example CVE-2026-112206 (unauthenticated memory exhaustion through pushed authorization requests; `/realms/shop` is routed). Matched by title only; not proven exploitable here.
+- A local scan can pass while CI fails: Trivy reuses a database for up to a day.
+
 ## Fix: a Valkey connection reset gives 500 instead of 503 (brief `fix-valkey-reset-503-brief.md`, branch `fix/valkey-reset-503` from `main`)
 
 Found 2026-12-22: `ci` on `main` after PR #35 (run 51184831759) failed `ValkeyOutageIT` (500, expected 503). The log shows `RedisSystemException` <- Lettuce `RedisException` <- `SocketException: Connection reset`, which `ValkeyFailureFilter` does not map. Timing-dependent, so the PR run passed; also a production gap. Owner asked for the fix and no CI re-run. One challenger, one reviewer.
