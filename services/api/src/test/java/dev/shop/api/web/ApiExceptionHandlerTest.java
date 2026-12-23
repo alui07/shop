@@ -2,6 +2,8 @@ package dev.shop.api.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.lettuce.core.RedisException;
+import java.net.SocketException;
 import java.sql.SQLException;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -13,6 +15,8 @@ import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.DataRetrievalFailureException;
 import org.springframework.dao.QueryTimeoutException;
+import org.springframework.data.redis.RedisConnectionFailureException;
+import org.springframework.data.redis.RedisSystemException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -90,6 +94,22 @@ class ApiExceptionHandlerTest {
 
         assertThat(redis.getStatusCode()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
         assertThat(otherState.getStatusCode()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
+    }
+
+    @Test
+    void aValkeyOutageInsideSpringMvcIsA503LoggedByRootClassOnly(CapturedOutput output) {
+        ResponseEntity<ProblemDetail> reset = handler.handleDataAccess(
+                new RedisSystemException("Redis exception", new RedisException(new SocketException("secret text"))));
+        ResponseEntity<ProblemDetail> refused =
+                handler.handleDataAccess(new RedisConnectionFailureException("secret text"));
+
+        for (ResponseEntity<ProblemDetail> response : List.of(reset, refused)) {
+            assertThat(response.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+            assertThat(response.getBody().getDetail()).isEqualTo("The session store is temporarily unavailable");
+        }
+        assertThat(output.getAll())
+                .contains("WARN", "The session store is unavailable: SocketException")
+                .doesNotContain("secret text");
     }
 
     @Test
