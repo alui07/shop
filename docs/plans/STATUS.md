@@ -370,3 +370,21 @@ Found 2026-12-22: `ci` on `main` after PR #34 (run 50993163067) fails `scan-keyc
 
 - A5: nothing checks that each `.trivyignore.yaml` entry has `expired_at` within its cap; an entry without one suppresses forever. Proposal: a parsed-YAML check in `make lint`.
 - The three entries expire 2027-01-21; delete them as soon as a Keycloak digest ships glibc >= 2.34-290.el9_9.3 and sqlite-libs >= 3.34.1-13.el9_9.
+
+## Fix: a Valkey connection reset gives 500 instead of 503 (brief `fix-valkey-reset-503-brief.md`, branch `fix/valkey-reset-503` from `main`)
+
+Found 2026-12-22: `ci` on `main` after PR #35 (run 51184831759) failed `ValkeyOutageIT` (500, expected 503). The log shows `RedisSystemException` <- Lettuce `RedisException` <- `SocketException: Connection reset`, which `ValkeyFailureFilter` does not map. Timing-dependent, so the PR run passed; also a production gap. Owner asked for the fix and no CI re-run. One challenger, one reviewer.
+
+| Step | State |
+|---|---|
+| Brief | done 2026-12-22: map every Lettuce `RedisException` except error replies (`RedisCommandExecutionException`) to 503; unit tests with the CI chain |
+| Design challenge | done 2026-12-22 (`build/reports/fix-valkey-reset-503/challenge.md`): sound; library claims checked with javap. All findings accepted: A1 (major) MVN `handleDataAccess` also turns Valkey failures into 500, so a shared `web/ValkeyFailures` helper used by both; A2 LOADING, BUSY, READONLY replies are 503; A3 other error replies win; A4 protocol errors stay 500; A5 rethrow on a committed response; A6 IT runs are regression only, Toxiproxy follow-up; A7 comments |
+| Implementation | T1 done 2026-12-22 (`build/reports/fix-valkey-reset-503/t1.md`): `web/ValkeyFailures` used by the filter and `handleDataAccess`; CI chain, MVC 503 and committed-response tests red before, green after; `ValkeyOutageIT` 5/5. `ModularityTest` needed `auth` -> `web` (A8, orchestrator edit) |
+| Integration | 2026-12-22 (`build/reports/fix-valkey-reset-503/integ/`): `make -k ci` green before the review comment fixes (`ci.log`: API 704 ITs, coverage met, compose e2e 105 passed 1 skipped; `TelemetryExportIT` passed). After the comment fixes: `make -k ci` green (`ci-final.log`: API 385 + 704, coverage met, compose e2e 105 passed 1 skipped); `make cluster-up deploy cluster-e2e` green (`cluster.log`: 105 passed, 1 skipped; NetworkPolicy 27/27) |
+| Review | round 1 2026-12-22 APPROVE (`review-r1.md`), minors only: m1 `handleDataAccess` comment did not mention the Valkey branch (fixed); m3 the helper's comment now names `auth.RateLimiter` (fixed); m2 recorded below. Round 2 APPROVE (`review-r2.md`) |
+| Owner commits | `make ci` green 2026-12-22 (`ci-final.log`, after the last code change); commands handed to the owner |
+
+### Open after the Valkey fix
+
+- Review m2: inside Spring MVC, a Valkey failure wrapped in something other than a `DataAccessException` (e.g. `HttpMessageNotWritableException`) would reach `handleUnexpected` and give a 500. No such path today.
+- A6: a deterministic connection-reset IT needs a TCP proxy (Testcontainers Toxiproxy, a new pin).

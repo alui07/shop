@@ -135,11 +135,17 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     }
 
     /**
+     * A Valkey outage met while the response is written (the session save) gets the same 503 as the session filter's.
      * A lock wait that timed out says nothing about the version, so it is not a conflict: the caller may retry. Spring
      * translates only some drivers' lock failures, so PostgreSQL's lock_not_available is recognised by SQLState too.
      */
     @ExceptionHandler(DataAccessException.class)
     ResponseEntity<ProblemDetail> handleDataAccess(DataAccessException exception) {
+        if (ValkeyFailures.isUnavailable(exception)) {
+            LOGGER.warn("The session store is unavailable: {}", ValkeyFailures.rootCauseName(exception));
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body(ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, ValkeyFailures.DETAIL));
+        }
         if (LockFailures.isLockTimeout(exception)) {
             LOGGER.warn(
                     "A row lock could not be taken in time: {}",
