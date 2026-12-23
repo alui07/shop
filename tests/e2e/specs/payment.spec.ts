@@ -60,6 +60,10 @@ async function payNow(page: Page): Promise<void> {
     page.getByRole('heading', { level: 1, name: 'Fake payment provider' }),
   ).toBeVisible();
   await expect(page.getByText('Test page: no real payment is taken')).toBeVisible();
+  await expect(page).toHaveTitle('Fake payment provider');
+  await expect(page.getByRole('main')).toBeVisible();
+  await expect(page.getByRole('banner')).toHaveCount(0);
+  await expect(page.getByRole('contentinfo')).toHaveCount(0);
 }
 
 async function orderOf(page: Page, orderId: string) {

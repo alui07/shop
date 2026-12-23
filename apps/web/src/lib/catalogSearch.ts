@@ -3,8 +3,8 @@ import { z } from '@/lib/zod';
 export const SORT_OPTIONS = [
   { value: 'relevance', label: 'Relevance' },
   { value: 'name', label: 'Name' },
-  { value: 'price_asc', label: 'Price: low to high' },
-  { value: 'price_desc', label: 'Price: high to low' },
+  { value: 'price_asc', label: 'Lowest price' },
+  { value: 'price_desc', label: 'Highest price' },
 ] as const;
 
 export type SortValue = (typeof SORT_OPTIONS)[number]['value'];

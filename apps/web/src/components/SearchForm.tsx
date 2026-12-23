@@ -1,7 +1,7 @@
-import { useId, useState } from 'react';
-import type { SyntheticEvent } from 'react';
+import { useId } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useSearchDraft } from '@/hooks/useSearchDraft';
 
 export function SearchForm({
   initialQuery,
@@ -12,12 +12,7 @@ export function SearchForm({
 }) {
   const inputId = useId();
   const hintId = useId();
-  const [draft, setDraft] = useState(initialQuery);
-
-  const submit = (event: SyntheticEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    onSearch(draft.trim());
-  };
+  const { draft, setDraft, submit } = useSearchDraft(initialQuery, onSearch);
 
   return (
     <form onSubmit={submit} role="search" className="flex flex-col gap-1">

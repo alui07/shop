@@ -32,7 +32,7 @@ describe('orders list', () => {
     expect((await screen.findByRole('heading', { level: 1 })).textContent).toBe('Your orders');
     expect(await screen.findByText('Awaiting payment')).toBeTruthy();
     expect(screen.getByText('Cancelled')).toBeTruthy();
-    expect(document.title).toBe('Your orders | Shop');
+    expect(document.title).toBe('Your orders | Pell & Marsh');
     fireEvent.click(
       present(screen.getAllByRole('link', { name: /View order/ })[0], 'an order link'),
     );

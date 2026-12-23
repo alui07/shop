@@ -117,7 +117,7 @@ def smtp_expected: {
   host: "${SHOP_SMTP_HOST}",
   port: "${SHOP_SMTP_PORT:587}",
   from: "${SHOP_SMTP_FROM:no-reply@shop.test}",
-  fromDisplayName: "Shop",
+  fromDisplayName: "Pell & Marsh",
   auth: "${SHOP_SMTP_AUTH:true}",
   user: "${SHOP_SMTP_USER:}",
   password: "${SHOP_SMTP_PASSWORD:}",

@@ -5,7 +5,7 @@ import {
   isInsecureOriginNotice,
   settle,
 } from './support/csp';
-import { simulateCatalogOutage } from './support/catalog';
+import { simulateCatalogOutage, wordmark } from './support/catalog';
 
 test('the collector sees a real violation, so zero elsewhere is meaningful', async ({ page }) => {
   const diagnostics = await collectBrowserDiagnostics(page);
@@ -39,7 +39,7 @@ test('no page of the main flow violates the Content Security Policy', async ({ p
       await expect(page.getByRole('heading', { level: 1, name: visit.heading })).toBeVisible();
     });
   }
-  await page.getByRole('link', { name: 'Shop', exact: true }).click();
+  await wordmark(page).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Products' })).toBeVisible();
   await settle(page);
 

@@ -32,7 +32,7 @@ describe('catalog route', () => {
 
     const cards = await screen.findAllByRole('article');
 
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Products');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('All products');
     expect(cards).toHaveLength(2);
     const first = within(present(cards[0], 'a product card'));
     expect(first.getByRole('link', { name: 'Oak chair' }).getAttribute('href')).toBe(
@@ -40,7 +40,7 @@ describe('catalog route', () => {
     );
     expect(first.getByText('Chairs')).toBeTruthy();
     expect(first.getByText('€129.99')).toBeTruthy();
-    expect(document.title).toBe('Products | Shop');
+    expect(document.title).toBe('All products | Pell & Marsh');
     expect(productQueries(fetchMock)).toEqual(['']);
   });
 
@@ -60,10 +60,9 @@ describe('catalog route', () => {
       within(sort)
         .getAllByRole('option')
         .map((option) => option.textContent),
-    ).toEqual(['Relevance', 'Name', 'Price: low to high', 'Price: high to low']);
+    ).toEqual(['Relevance', 'Name', 'Lowest price', 'Highest price']);
     expect(screen.getByRole('searchbox', { name: 'Search products' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Search' })).toBeTruthy();
-    expect(screen.getByText('Search matches whole words, not parts of words.')).toBeTruthy();
   });
 
   it('turns URL params into an API request and reflects them in the controls', async () => {
@@ -193,6 +192,7 @@ describe('catalog states', () => {
     renderApp('/?q=zzz');
 
     expect(await screen.findByText('No products match')).toBeTruthy();
+    expect(screen.getByText('Search matches whole words, not parts of words.')).toBeTruthy();
     expect(screen.queryByRole('navigation', { name: 'Pagination' })).toBeNull();
   });
 
@@ -235,7 +235,7 @@ describe('catalog states', () => {
     expect((await screen.findByRole('heading', { level: 1 })).textContent).toBe(
       'Something went wrong',
     );
-    expect(document.title).toBe('Something went wrong | Shop');
+    expect(document.title).toBe('Something went wrong | Pell & Marsh');
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
 
     expect(await screen.findByRole('link', { name: 'Oak chair' })).toBeTruthy();

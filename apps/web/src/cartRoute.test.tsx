@@ -46,7 +46,7 @@ describe('cart view', () => {
     expect(screen.getByLabelText<HTMLSelectElement>('Quantity of Oak chair').value).toBe('2');
     expect(screen.getByText('€100.00')).toBeTruthy();
     expect(screen.getByText('Total €150.00')).toBeTruthy();
-    expect(document.title).toBe('Cart | Shop');
+    expect(document.title).toBe('Cart | Pell & Marsh');
     expect(screen.getByRole('button', { name: 'Checkout' }).hasAttribute('disabled')).toBe(false);
   });
 

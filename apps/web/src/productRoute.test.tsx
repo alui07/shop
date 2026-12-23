@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { categories, oakChair, oakChairDetail, productPage } from '@/test/fixtures';
 import { jsonResponse, problemResponse, stubFetch } from '@/test/fetchStub';
@@ -28,9 +28,9 @@ describe('product route', () => {
 
     expect((await screen.findByRole('heading', { level: 1 })).textContent).toBe('Oak chair');
     expect(screen.getByText('€129.99')).toBeTruthy();
-    expect(screen.getByText('Chairs')).toBeTruthy();
+    expect(within(screen.getByRole('main')).getByText('Chairs')).toBeTruthy();
     expect(screen.getByText('A sturdy chair made of solid oak.')).toBeTruthy();
-    expect(document.title).toBe('Oak chair | Shop');
+    expect(document.title).toBe('Oak chair | Pell & Marsh');
   });
 
   it('links back to the catalog', async () => {
@@ -40,7 +40,29 @@ describe('product route', () => {
     fireEvent.click(await screen.findByRole('link', { name: 'Back to products' }));
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/'));
-    expect((await screen.findByRole('heading', { level: 1 })).textContent).toBe('Products');
+    expect((await screen.findByRole('heading', { level: 1 })).textContent).toBe('All products');
+  });
+
+  it('links back to the filtered catalog the product was opened from', async () => {
+    stubProduct(() => jsonResponse(oakChairDetail));
+    const router = renderApp('/?category=chairs&sort=price_asc');
+
+    fireEvent.click(await screen.findByRole('link', { name: 'Oak chair' }));
+    fireEvent.click(await screen.findByRole('link', { name: 'Back to products' }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    expect(router.state.location.search).toEqual({ category: 'chairs', sort: 'price_asc' });
+  });
+
+  it('links to the category of the product', async () => {
+    stubProduct(() => jsonResponse(oakChairDetail));
+    renderApp('/products/oak-chair');
+
+    const main = within(await screen.findByRole('main'));
+    const link = await main.findByRole('link', { name: 'Chairs' });
+
+    expect(link.getAttribute('href')).toBe('/?category=chairs');
+    expect(link.getAttribute('aria-current')).toBeNull();
   });
 
   it('shows a not found page for an unknown product', async () => {
@@ -50,7 +72,7 @@ describe('product route', () => {
     expect((await screen.findByRole('heading', { level: 1 })).textContent).toBe(
       'Product not found',
     );
-    expect(document.title).toBe('Product not found | Shop');
+    expect(document.title).toBe('Product not found | Pell & Marsh');
     expect(screen.getByRole('link', { name: 'Back to products' })).toBeTruthy();
   });
 

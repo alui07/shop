@@ -51,7 +51,7 @@ describe('new product page', () => {
     expect(screen.getByRole('button', { name: 'Create product' })).toBeTruthy();
     expect(screen.getByLabelText<HTMLInputElement>('Slug').readOnly).toBe(false);
     expect(screen.getByLabelText<HTMLInputElement>('Active').checked).toBe(false);
-    expect(document.title).toBe('New product | Shop');
+    expect(document.title).toBe('New product | Pell & Marsh');
     expect(
       within(screen.getByLabelText('Category'))
         .getAllByRole('option')

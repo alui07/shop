@@ -8,7 +8,7 @@ import { signOut } from '@/lib/signOut';
 
 type Me = components['schemas']['Me'];
 
-export function UserMenu({ me }: { me: Me }) {
+export function UserMenu({ me, linkClassName }: { me: Me; linkClassName: string }) {
   const queryClient = useQueryClient();
   const [failed, setFailed] = useState(false);
 
@@ -21,20 +21,30 @@ export function UserMenu({ me }: { me: Me }) {
   };
 
   return (
-    <div className="flex items-center gap-3">
-      <span data-testid="user-name">{me.name ?? me.email ?? 'Signed in'}</span>
-      <Link to="/orders" className="rounded-sm px-1 hover:underline [&.active]:font-semibold">
+    <div className="contents">
+      <Link to="/orders" className={linkClassName}>
         Orders
       </Link>
       {me.roles.includes('admin') && (
-        <Link to="/admin" className="rounded-sm px-1 hover:underline [&.active]:font-semibold">
+        <Link to="/admin" className={linkClassName}>
           Admin
         </Link>
       )}
+      <span
+        data-testid="user-name"
+        title={me.name ?? me.email ?? undefined}
+        className="min-w-0 flex-1 truncate text-muted-foreground sm:max-w-[18ch] sm:flex-none"
+      >
+        {me.name ?? me.email ?? 'Signed in'}
+      </span>
       <Button variant="outline" size="sm" onClick={() => void handleSignOut()}>
         Sign out
       </Button>
-      {failed && <span role="alert">Sign out failed. Try again.</span>}
+      {failed && (
+        <span role="alert" className="basis-full sm:basis-auto">
+          Sign out failed. Try again.
+        </span>
+      )}
     </div>
   );
 }
