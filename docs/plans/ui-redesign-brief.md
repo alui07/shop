@@ -137,4 +137,4 @@ All findings accepted.
 
 - **A28 Design files** (owner, 2026-12-23). `PRODUCT.md` and `.impeccable/config.json` are committed with PR 1. `DESIGN.md` is added to the repo root at the end of PR 2.
 - **A29 Going back** (owner, 2026-12-23; a behaviour change on top of the brief). Browser Back restores the scroll position. "Back to products" returns to the category, search, sort and page the product was opened from (kept in history state, `/` otherwise). The category on a product page is a link.
-- **A30 Phone first screen.** Below `sm` the banner is shorter (photo 128px, headline 32px, button 44px). The category row fades at an edge that has more to scroll to, and brings the current category into view.
+- **A30 Phone first screen.** Below `sm` the banner keeps the photo beside the text at a smaller size (headline 28px, button 44px), so the first products show on a 390 by 664 screen. The category row fades at an edge that has more to scroll to, and brings the current category into view.

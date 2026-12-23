@@ -95,6 +95,32 @@ describe('header categories', () => {
     expect(await currentLinks()).toEqual(expected);
   });
 
+  it('centre the current one in the row once its width is known', async () => {
+    const resized: Array<() => void> = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          resized.push(callback);
+        }
+        observe = vi.fn();
+        disconnect = vi.fn();
+      },
+    );
+    stubShop();
+    renderApp('/?category=lamps');
+    await currentLinks();
+    const link = within(header()).getByRole('link', { name: 'Lamps' });
+    const row = within(header()).getByRole('list');
+    vi.spyOn(link, 'offsetLeft', 'get').mockReturnValue(500);
+    vi.spyOn(link, 'offsetWidth', 'get').mockReturnValue(60);
+    vi.spyOn(row, 'clientWidth', 'get').mockReturnValue(300);
+
+    resized.forEach((callback) => callback());
+
+    expect(row.scrollLeft).toBe(380);
+  });
+
   it('are hidden when they cannot be loaded outside the catalog', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     stubShop({ '/api/categories': () => problemResponse(404) });

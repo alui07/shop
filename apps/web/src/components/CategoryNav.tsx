@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useLocation } from '@tanstack/react-router';
-import { useEffect, useRef } from 'react';
 import { categoriesQuery } from '@/api/catalog';
+import { useCurrentLinkInView } from '@/hooks/useCurrentLinkInView';
 import { parseCatalogSearch } from '@/lib/catalogSearch';
 import { PAGE_CONTAINER } from '@/lib/layout';
 import { HomeLink } from './HomeLink';
@@ -16,14 +16,7 @@ export function CategoryNav() {
       location.pathname === '/' ? (parseCatalogSearch(location.search).category ?? '') : null,
   });
 
-  const row = useRef<HTMLUListElement>(null);
-  // Scrolls only the row: scrollIntoView would also move the page when the header is off screen.
-  useEffect(() => {
-    const link = row.current?.querySelector<HTMLElement>('[aria-current="page"]');
-    if (row.current && link) {
-      row.current.scrollLeft = link.offsetLeft - (row.current.clientWidth - link.offsetWidth) / 2;
-    }
-  }, [current, categories.length]);
+  const row = useCurrentLinkInView(current, categories.length);
 
   // A failed refetch keeps the categories already on screen.
   if (isError && categories.length === 0) {

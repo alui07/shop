@@ -191,6 +191,27 @@ test.describe('header categories', () => {
     await expect(headerLink(page, 'All products')).not.toBeInViewport();
   });
 
+  test('bring the new one into view after the row was scrolled away', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await openCatalog(page);
+    await headerLink(page, 'Outdoor').scrollIntoViewIfNeeded();
+    await expect(headerLink(page, 'All products')).not.toBeInViewport();
+    await page.route('**/api/products?*', async (route) => {
+      await new Promise((resolve) => {
+        setTimeout(resolve, 500);
+      });
+      await route.continue();
+    });
+
+    await page.getByRole('main').getByRole('link', { name: 'Shop garden' }).click();
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Garden products', exact: true }),
+    ).toBeVisible();
+    await settle(page);
+
+    await expect(headerLink(page, 'Garden')).toBeInViewport({ ratio: 1 });
+  });
+
   test('are left out when they cannot be loaded outside the catalog', async ({ page }) => {
     await page.route('**/api/categories', (route) => route.fulfill({ status: 503 }));
 
@@ -252,6 +273,20 @@ test.describe('banner', () => {
     await openCatalog(page);
 
     await expect(productCards(page).first().locator('img')).toBeInViewport({ ratio: 0.5 });
+  });
+
+  test('keeps its text and link inside a phone screen at double text size', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await openCatalog(page);
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = '200%';
+    });
+
+    for (const content of [bannerLink(page), page.getByText('Useful things for the garden')]) {
+      const right = () =>
+        content.evaluate((element) => element.getBoundingClientRect().left + element.scrollWidth);
+      await expect.poll(right).toBeLessThanOrEqual(320);
+    }
   });
 
   test('shows a focus indicator on its link that stands out from the panel', async ({ page }) => {
