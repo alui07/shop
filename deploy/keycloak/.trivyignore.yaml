@@ -14,9 +14,19 @@ vulnerabilities:
     expired_at: 2027-01-21
   - id: CVE-2026-154739
     purls: ['pkg:rpm/redhat/sqlite-libs@3.34.1-12.el9_9']
-    statement: Not reachable (exposure check 2026-12-22). Needs attacker SQL against, or an attacker-supplied, SQLite FTS5 database. The JVM loads NSS, which links this library, only in FIPS mode (Red Hat OpenJDK switches to it by itself on a FIPS-mode host) and then opens only the image's own sql:/etc/pki/nssdb. Revisit if Keycloak runs on a FIPS-mode node, the Keycloak fips feature is enabled, or a provider that opens SQLite files is added. Delete this entry as soon as KEYCLOAK_IMAGE ships sqlite-libs >= 3.34.1-13.el9_9, without waiting for expiry.
+    statement: Not reachable (exposure check 2026-12-22). Needs attacker SQL against, or an attacker-supplied, SQLite FTS5 database. The JVM initialises NSS, whose softoken module links this library, only in FIPS mode (Red Hat OpenJDK switches to it by itself on a FIPS-mode host or when NSS_FIPS is set) and then opens only the image's own sql:/etc/pki/nssdb. Revisit if Keycloak runs on a FIPS-mode node, NSS_FIPS is set, the Keycloak fips feature is enabled, or a provider that opens SQLite files is added. Delete this entry as soon as KEYCLOAK_IMAGE ships sqlite-libs >= 3.34.1-13.el9_9, without waiting for expiry.
     expired_at: 2027-01-21
   - id: CVE-2026-154740
     purls: ['pkg:rpm/redhat/sqlite-libs@3.34.1-12.el9_9']
-    statement: Not reachable (exposure check 2026-12-22). Needs attacker SQL against, or an attacker-supplied, SQLite FTS5 database. The JVM loads NSS, which links this library, only in FIPS mode (Red Hat OpenJDK switches to it by itself on a FIPS-mode host) and then opens only the image's own sql:/etc/pki/nssdb. Revisit if Keycloak runs on a FIPS-mode node, the Keycloak fips feature is enabled, or a provider that opens SQLite files is added. Delete this entry as soon as KEYCLOAK_IMAGE ships sqlite-libs >= 3.34.1-13.el9_9, without waiting for expiry.
+    statement: Not reachable (exposure check 2026-12-22). Needs attacker SQL against, or an attacker-supplied, SQLite FTS5 database. The JVM initialises NSS, whose softoken module links this library, only in FIPS mode (Red Hat OpenJDK switches to it by itself on a FIPS-mode host or when NSS_FIPS is set) and then opens only the image's own sql:/etc/pki/nssdb. Revisit if Keycloak runs on a FIPS-mode node, NSS_FIPS is set, the Keycloak fips feature is enabled, or a provider that opens SQLite files is added. Delete this entry as soon as KEYCLOAK_IMAGE ships sqlite-libs >= 3.34.1-13.el9_9, without waiting for expiry.
     expired_at: 2027-01-21
+  - id: CVE-2026-149235
+    purls:
+      - 'pkg:rpm/redhat/nspr@4.39.0-5.el9_6'
+      - 'pkg:rpm/redhat/nss@3.124.0-5.el9_6'
+      - 'pkg:rpm/redhat/nss-softokn@3.124.0-5.el9_6'
+      - 'pkg:rpm/redhat/nss-softokn-freebl@3.124.0-5.el9_6'
+      - 'pkg:rpm/redhat/nss-sysinit@3.124.0-5.el9_6'
+      - 'pkg:rpm/redhat/nss-util@3.124.0-5.el9_6'
+    statement: Not reachable (exposure check 2026-12-23). A race condition and use-after-free that can crash programs that use NSS (scored as denial of service only); the advisory does not name the function. Outside FIPS mode Red Hat OpenJDK opens libnss3 only to call SECMOD_GetSystemFIPSEnabled at start-up; it never initialises NSS, the NSS softoken, freebl and SSL libraries are not loaded in the running Keycloak process, and TLS uses the JDK's own provider, so no request data reaches NSS. Revisit if Keycloak runs on a FIPS-mode node, NSS_FIPS is set, the Keycloak fips feature is enabled, or a provider that uses NSS is added. Delete this entry as soon as KEYCLOAK_IMAGE ships nss >= 3.124.0-8.el9_8 and nspr >= 4.39.0-8.el9_8, without waiting for expiry.
+    expired_at: 2027-01-22
