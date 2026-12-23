@@ -10,11 +10,11 @@ web
 
 - **Shoppers (primary for design):** people browsing home goods (kitchen, garden, home office, outdoor, lighting). They search, filter, compare, add to cart, check out and track orders. The store should feel believable to them.
 - **Admins:** manage products and stock and read the audit log (`/admin`, `/admin/audit`).
-- **Portfolio reviewers (secondary):** hiring managers and engineers judging the build. They judge the craft by how real the store feels, so there is no portfolio framing in the shopper UI.
+- **Engineers (secondary):** people reading the code or trying the demo. They judge it by how real the store feels, so the shopper UI does not explain how it was built.
 
 ## Product Purpose
 
-An ecommerce store built as a portfolio project for full-stack and platform skills. Visitors browse a seeded catalog. Customers register, fill a cart, check out, pay on a fake payment page and get a confirmation email. Admins manage the catalog and stock. Success means a shopper can complete every flow without friction, and a reviewer sees production-grade quality.
+A demo ecommerce store with a production-style stack. Visitors browse a seeded catalog. Customers register, fill a cart, check out, pay on a fake payment page and get a confirmation email. Admins manage the catalog and stock. Success means a shopper can complete every flow without friction, and the store meets production-grade quality.
 
 ## Positioning
 
@@ -48,7 +48,7 @@ The look is the category standard played straight: white ground, one photo banne
 ## Product Principles
 
 1. Shopper first: every flow should feel like a real store.
-2. Let the craft show through quality, not through portfolio framing in the UI.
+2. Let the craft show through quality, not by explaining the build in the UI.
 3. Accessibility and security constraints are not negotiable for visual ideas.
 
 ## Accessibility & Inclusion
