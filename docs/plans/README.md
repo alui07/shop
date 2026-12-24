@@ -7,6 +7,7 @@ This directory is the source of truth for what is being built, how, and where th
 | File | Role |
 |---|---|
 | `master-plan.md` | The overall plan: goals, decisions made by the owner, the stack, and the build order in slices 0 to 6. It supersedes the original local draft; this copy is authoritative, so edit it here. |
+| `launch-plan.md` | Decisions, scope and schedule for the public demo: slices 7 and 8, then registration. |
 | `slice-0-brief.md` | Implementation brief for slice 0 (tooling, Makefile, dev stack, PR pipeline). Its "Amendments" section, added after the design challenge, overrides the body. |
 | `slice-0-tests-brief.md` | Brief for the slice 0 follow-up: unit, integration and end-to-end tests, coverage gates and test documentation. Same rule: its amendments (T1 to T17) override the body. |
 | `STATUS-archive.md` | Status of the finished slices 0 to 5c, moved out of `STATUS.md`. |

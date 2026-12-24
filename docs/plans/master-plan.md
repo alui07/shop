@@ -75,6 +75,8 @@ Each slice ends runnable and demonstrable.
 5. Observability stack, k6 scenarios, HPA and PDBs under load, cache before-and-after measurement.
 6. Supply chain (signing, SBOM, attestations, verification), Argo CD GitOps loop, cloud guide.
 
+Slices 0 to 6 are done. What follows (7: server and public overlay, 8: demo sign-in, then registration) is in `launch-plan.md`.
+
 ### Branch names
 
 Create each branch from an up-to-date `main` when its slice starts, not ahead of time: `git switch main && git pull && git switch -c <branch>`.

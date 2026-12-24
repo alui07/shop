@@ -431,8 +431,36 @@ Started 2026-12-23 on a branch that already holds PR 1 (`7684661`), while PR #38
 | Implementation (T5, T7) | done 2026-12-23 (`build/reports/ui-purchase/t5.md`, `t7.md`): web 550 tests at 100% after the review fixes |
 | Integration | 2026-12-23 (`build/reports/ui-purchase/integ/ci1.log`): API, web, build and compose e2e pass (149 passed, 1 skipped). `make -k ci` as a whole fails on two targets this change does not touch: `scan-keycloak` on the NSS CVE that `main` accepts since PR #39 (not in this branch yet), and `migration-lint`, which cannot read git inside a worktree. Screenshots at 320, 768 and 1440px, real and worst-case data (`build/verify/20261223T222729Z-look3`): no sideways scroll. Final code (`integ/final-*.log`): API 385 unit and 704 integration tests, web 550 at 100%, compose e2e 149 passed, 1 skipped; the same two targets fail, and the scan reports only CVE-2026-149235. Polish fixes after the first screenshots: cart controls use the full row on phones, the quantity label lines up with its select, more room inside the order row's focus outline |
 | Review | round 1 2026-12-23: code **APPROVE** with four minors (`build/reports/ui-purchase/review-r1.md`), all accepted: m1 a failed reload put the alert above the order's heading; m2 no test for where order errors sit; m3 lighter headings on the sign-in, no-access and not-found panels; m4 `cluster-e2e` not recorded. Impeccable finish review: two fixes, both accepted: checkout now marks the unavailable line, and the orders pagination lines up with its list. Round 2 **APPROVE**, three minors fixed (n1 the reload alert was off screen on long orders; n2 A46; n3 this table). Round 3 **APPROVE**, four minor `DESIGN.md` inaccuracies fixed |
-| `cluster-e2e` | **not run.** The running kind cluster belongs to the main checkout and this worktree has its own secrets, so `make deploy` from here would replace the cluster's. CI runs it on the PR |
+| `cluster-e2e` | **not run.** The running kind cluster belongs to the main checkout and this worktree has its own secrets, so `make deploy` from here would replace the cluster's. CI ran it on the PR: green |
 | `DESIGN.md` | done 2026-12-23 (A28), with `.impeccable/design.json`; four inaccuracies from review round 3 corrected |
-| Owner commits | commands handed to the owner 2026-12-23 |
+| Owner commits, PR | PR #41 merged 2026-12-23 (`d8a90f9`), all checks green; its images deployed by PR #42 (`3cf43d4`) |
 
 Open: order times show in UTC with seconds (P3, owner question); `ErrorPanel` keeps the lighter `h1`.
+
+## Backlog: small items (collected 2026-12-23)
+
+None is started. Each came from an earlier section, named in brackets.
+
+1. Weekly automatic scan of `main`, starting after launch (owner decision 2026-12-23, replacing the daily scan proposed in "Open after the Keycloak fix", A4): a separate scheduled workflow that alerts the owner when it finds a fixable HIGH or CRITICAL CVE and never blocks a merge or deploy. CI scans only on pull requests and pushes to `main`, so once commits slow down a new CVE would go unseen. GitHub disables scheduled workflows in a public repo after 60 days without activity, so it may need re-enabling.
+2. Ignore-file expiry check in `make lint`, on parsed YAML: fail when a `.trivyignore.yaml` entry has no `expired_at` or one past its cap; an entry without a date suppresses its CVE forever ("Open after this fix" of the glibc and sqlite fix, A5).
+3. Manual checks after slice 6, in `tests/manual/README.md`: the route curl list, and the `gitops-down` then `deploy` round trip keeping the CNPG Clusters ("Open after slice 6", item 2).
+4. Order times show in UTC with seconds; the owner decides the format ("Shopper UI redesign", P3).
+
+## Launch: public demo (plan `launch-plan.md`)
+
+Agreed with the owner 2026-12-23; target 2027-01-20. Read `launch-plan.md` first: it holds the decisions (L1 to L16), slice scopes and schedule.
+
+| Step | State |
+|---|---|
+| Plan | done 2026-12-23 |
+| Rehearsal on a limited local cluster | done 2026-12-24 in a separate temporary cluster, since removed; the normal cluster was not touched. Kubernetes and Argo CD both fit at 2 CPU / 12 GB and at 1 CPU / 6 GB. Results and what slice 7 must watch: `launch-plan.md`, "Results" |
+| Owner decisions after the rehearsal | open: confirm k3s (L4) and Argo CD (L6); create the server with 8 GB instead of 12 |
+| Oracle account, domain | owner; Oracle's limits confirmed 2026-12-24 |
+| Scan gate fix and Spring Boot 4.1.4 | not started; not before 2026-12-24 14:36 UTC (4.1.4 is then 7 days old). Scope in `launch-plan.md`, "Before launch: scan gate and Spring Boot" |
+| Keycloak upgrade | not before 2026-12-30 12:04 UTC; steps under "Open after this fix" of the NSS fix |
+| Slice 7: server and public overlay | brief not written; needs the owner decisions above |
+| Slice 8: demo sign-in | brief not written |
+| Go live | after the scan gate fix, the Spring Boot and Keycloak upgrades and slices 7 and 8 |
+| Walkthrough | chapter 0 (slice 0) is next |
+
+`CLAUDE.md` lists slices 7 and 8 as high-risk since 2026-12-23 (L16). Whether the registration release is high-risk is the owner's decision when it is planned.
