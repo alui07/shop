@@ -138,3 +138,65 @@ All findings accepted.
 - **A28 Design files** (owner, 2026-12-23). `PRODUCT.md` and `.impeccable/config.json` are committed with PR 1. `DESIGN.md` is added to the repo root at the end of PR 2.
 - **A29 Going back** (owner, 2026-12-23; a behaviour change on top of the brief). Browser Back restores the scroll position. "Back to products" returns to the category, search, sort and page the product was opened from (kept in history state, `/` otherwise). The category on a product page is a link.
 - **A30 Phone first screen.** Below `sm` the banner keeps the photo beside the text at a smaller size (headline 28px, button 44px), so the first products show on a 390 by 664 screen. The category row fades at an edge that has more to scroll to, and brings the current category into view.
+
+## PR 2 detail (2026-12-23, from the code on `ui-2-purchase` at `7684661`)
+
+Extends "Cart, checkout, order" and "Fake payment page" above. A1 to A30 still apply. Presentation only: requests, retries, idempotency, polling, focus moves, role gates and router state stay as they are.
+
+### Tasks
+
+| Task | Owns |
+|---|---|
+| T5 | `apps/web/src/**` |
+| T7 | `tests/e2e/**`, `README.md`, `tests/README.md`. Written against the names below while T5 runs; the browser run happens at integration |
+
+T6 is done (A10). `DESIGN.md` comes last, from the finished code (A28).
+
+### Shared pieces
+
+- `LineItem`: a list item with a 4:3 thumbnail (72px wide, 96px from `sm`; `alt=""`, `sizes` to match, placeholder when there is no picture), then name and details, then amounts. Used by cart, checkout and order. Long names wrap anywhere; amounts never shrink or wrap inside a number and use tabular numerals.
+- `SummaryPanel`: `bg-muted`, 14px radius, no border or shadow, one primary action at full width and 48px high. From `lg` it is a 22rem second column, `sticky`; below that it is stacked. No nested cards.
+- `StatusBadge`: text on a tint with a tone per status: awaiting payment and refund pending use warning, paid uses success, cancelled, expired and refunded use neutral. New tokens `--warning-surface` and `--success-surface`; text at least 4.5:1 on them. The badge text alone is one element with exactly the `STATUS_LABELS` text, after a visually hidden "Status: ".
+- `h1` on all these pages uses `font-[650]`, as the catalog does. Alerts share one bordered style.
+
+### Pages
+
+- **Cart.** Lines with a linked name, "€x each", a quantity select, the line total and Remove. The select's visible label is "Quantity" and its accessible name stays "Quantity of <name>"; Remove's accessible name becomes "Remove <name>". Below `sm` the controls sit under the name, beside the thumbnail or full width, with 24px minimum targets. The panel holds `Total €x` (A9) and Checkout. When a line is unavailable, the panel says why Checkout is off: "Change or remove the unavailable products to check out."
+- **Empty cart** (cart and checkout): the current sentence and a "Browse products" link to `/`. No total and no Checkout button, which today show €0.00 and a disabled button.
+- **Checkout.** Read-only lines (`<name> × <n>` stays one element) and a link "Edit cart" to `/cart`. The panel holds the total, "You pay after placing the order." and Place order. Problems stay above the lines and keep taking focus. No address, delivery or tax claims.
+- **Orders.** A list replaces the table, newest first, labelled "Your orders, newest first". Each row holds the order link (text unchanged, whole row clickable, visible focus on the row), the badge, "<n> item(s)" and the total. No sideways scroll at 320px. No thumbnails, because `OrderPage` has no lines. The empty state gains "Browse products".
+- **Order.** `h1` "Order" with the badge beside it, then the placed date and payment sentences. While payment is due, "Reserved until <time>" sits in a warning-tinted notice above everything else in the panel, then the total, Pay now (primary) and Cancel order (outline). The panel precedes the lines in the DOM, so on phones paying does not need a scroll past 20 lines; on wide screens it is placed in the second column. The lines hold no controls, so focus order is unaffected. A link "All orders" leads back to `/orders`. The line text order `× 2`, total, each stays (`checkout.spec.ts`).
+- **Fake payment page.** The test notice comes before the `h1`: full width, dashed warning border, warning tint. System font instead of Figtree, square corners, no brand, padlock, card field or card logo. Amount, reference and session end stay single text elements. Pay and Decline are full width, 48px, stacked.
+
+### Tests
+
+- T5 first splits `paymentRoute.test.tsx` (A11) without changing assertions, then updates and adds unit tests; 100% coverage.
+- T7 adds `purchase.spec.ts`-style checks where they fit the existing serial projects (at most 3 unpaid orders per customer): at 320 and 1280px, `/cart`, `/checkout`, `/orders`, one order awaiting payment and the fake payment page have no axe violations; at 320px none scrolls sideways; a seeded product's thumbnail loads in the cart (`naturalWidth > 0`); the empty cart links to the catalog; the unavailable-line sentence shows; the fake page shows the notice before the heading. It also asserts the Keycloak page heading and mail sender name (A21).
+- Commands: `make web-lint web-test`, `make e2e-lint`, then `make -k ci`, screenshots with `verify-shop` at 320, 768 and 1440px, and `cluster-e2e`.
+
+### Risks
+
+- P1 Strict-mode text locators (`Paid`, `Cancelled`, `Awaiting payment`, exact) break if a second element carries the same text.
+- P2 Playwright and Testing Library match the select's label by its text content, so the visually hidden half must stay inside the `label`.
+- P3 Times stay in UTC with seconds, as today. Local times would suit shoppers better; open question for the owner.
+
+### Amendments to the PR 2 detail (challenge 2026-12-23, `build/reports/ui-purchase/challenge.md`; these override it)
+
+All findings accepted.
+
+- **A31 (M1) Payment being confirmed.** While `confirming`, there is no badge, notice or action: "Payment is being confirmed." (`role="status"`) takes the badge's place and the panel holds the total only. `OrderDetails` renders the heading row once data exists; `OrderView` renders the plain `h1` while loading and on error. The badge is a sibling of the `h1`. A unit test proves no status label shows while confirming.
+- **A32 (M2) E2e placement.** No new spec file. `checkout.spec.ts` covers cart, checkout and orders at both widths, the empty cart, the thumbnail, and the unavailable sentence in the existing admin test. `payment.spec.ts` covers the awaiting-payment order and the fake page at both widths, inside the decline test. Use `page.setViewportSize` and restore it. The seeded line is added through the API and removed before any order is placed.
+- **A33 (M3) No empty state while placing.** The empty state shows only when not placing; placing with an empty cart shows `LoadingMessage` "Placing order". Tested with a held navigation.
+- **A34 (M4) Why the button is off** (WCAG 4.1.3). The sentence sits in a `role="status"` container that stays mounted while the cart has lines, and the button's `aria-describedby` points at it. The same on checkout, where the existing sentence moves into the panel with its text unchanged. Both buttons stay `disabled`.
+- **A35 (m1)** A cart line's name is a link only when `line.available`; an inactive product is also "unavailable" and its page does not exist.
+- **A36 (m2) Orders list.** The link's stretched `::after` makes the row clickable and carries the focus outline. `role="list"` on the list. `<time dateTime>` stays inside the link.
+- **A37 (m3) Fake page.** The system font is set on that branch's `<main>` in `__root.tsx`; its buttons pass `rounded-none`.
+- **A38 (m4) Order messages.** Cancel errors, "Order cancelled" and Pay now errors sit in the panel directly above the actions. "Order cancelled" outlives the buttons.
+- **A39 (m5)** Only the cart shows a €0.00 total and a disabled button when empty today; checkout already hides both.
+- **A40 (m6)** `cartRoute.test.tsx` changes at line 65 (no Checkout on an empty cart) and at 122, 149, 170 and 185 ("Remove <name>").
+- **A41 (m7)** `LabeledSelect` gets an optional visually hidden suffix with an explicit space before it; other callers are unchanged.
+- **A42 (m8)** Below `sm`, checkout and order amounts sit under the name. DOM order: name, total, each.
+- **A43 (m9)** The sticky panel's grid item is `self-start`.
+- **A44 (m10)** `support/mailpit.ts` gains the sender. The sender name is checked on Keycloak's verification mail, and the store name on the Keycloak page by text, not as a heading.
+- **A45 (m11)** T7 also owns `tests/manual/README.md`.
+- **A46 (reviews 2026-12-23).** Checkout marks each unavailable line with the cart's "Not available in this quantity". The orders pagination shares the list's 48rem width. When reloading a loaded order fails, the alert sits between the heading row and the panel. On phones the cart line's quantity, total and Remove use the full row under the thumbnail. The sign-in, no-access and not-found panels use the same `h1` weight.

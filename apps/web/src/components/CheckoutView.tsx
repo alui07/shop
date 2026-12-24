@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
-import { useCallback, useState } from 'react';
+import { Link, useNavigate } from '@tanstack/react-router';
+import { useCallback, useId, useState } from 'react';
 import { cartQuery } from '@/api/cart';
 import { orderQuery } from '@/api/orders';
 import type { components } from '@/api/schema';
@@ -11,7 +11,11 @@ import { formatPrice } from '@/lib/price';
 import { placeOrder } from '@/lib/placeOrder';
 import type { PlaceOrderResult } from '@/lib/placeOrder';
 import { customerGate } from './customerGate';
+import { EmptyState } from './EmptyState';
+import { ErrorAlert } from './ErrorAlert';
+import { LineItem } from './LineItem';
 import { LoadingMessage } from './LoadingMessage';
+import { SummaryLayout, SummaryPanel } from './SummaryPanel';
 
 type Cart = components['schemas']['Cart'];
 
@@ -54,6 +58,7 @@ export function CheckoutView() {
   const { data: cart, error, isPending } = useQuery(cartQuery);
   const [placing, setPlacing] = useState(false);
   const [problems, setProblems] = useState<Problems>();
+  const blockedReasonId = useId();
 
   const focusWhenShown = useCallback((element: HTMLDivElement | null) => element?.focus(), []);
 
@@ -80,20 +85,17 @@ export function CheckoutView() {
     setPlacing(false);
   };
 
+  const hasLines = cart !== undefined && cart.lines.length > 0;
+  const isEmpty = cart !== undefined && !hasLines;
   const hasUnavailableLine = cart?.lines.some((line) => !line.available) ?? false;
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">Checkout</h1>
+      <h1 className="text-2xl font-[650]">Checkout</h1>
       {isPending && <LoadingMessage text="Loading cart" />}
-      {error && <p role="alert">The cart could not be loaded.</p>}
+      {error && <ErrorAlert>The cart could not be loaded.</ErrorAlert>}
       {problems && (
-        <div
-          role="alert"
-          tabIndex={-1}
-          ref={focusWhenShown}
-          className="space-y-2 rounded-md border border-destructive p-3 text-sm"
-        >
+        <ErrorAlert tabIndex={-1} ref={focusWhenShown} className="space-y-2">
           <p>{problems.alert}</p>
           {problems.productNames.length > 0 && (
             <ul className="list-disc pl-5">
@@ -102,31 +104,56 @@ export function CheckoutView() {
               ))}
             </ul>
           )}
-        </div>
+        </ErrorAlert>
       )}
-      {cart && cart.lines.length === 0 && <p>Your cart is empty</p>}
-      {cart && cart.lines.length > 0 && (
-        <>
-          <ul>
-            {cart.lines.map((line) => (
-              <li key={line.productSlug} className="flex justify-between gap-4 border-b py-2">
-                <span>
-                  {line.name} × {line.quantity}
-                </span>
-                <span>{formatPrice(line.lineTotal)}</span>
-              </li>
-            ))}
-          </ul>
-          {hasUnavailableLine && (
-            <p>Some products are not available in this quantity. Check your cart.</p>
-          )}
-          <div className="flex items-center justify-between gap-4">
-            <p className="text-lg font-semibold">Total {formatPrice(cart.total)}</p>
-            <Button disabled={placing || hasUnavailableLine} onClick={() => void handlePlace(cart)}>
+      {isEmpty && !placing && <EmptyState message="Your cart is empty" />}
+      {isEmpty && placing && <LoadingMessage text="Placing order" />}
+      {hasLines && (
+        <SummaryLayout>
+          <div className="space-y-4">
+            <ul>
+              {cart.lines.map((line) => (
+                <LineItem
+                  key={line.productSlug}
+                  slug={line.productSlug}
+                  details={
+                    <>
+                      <p className="font-medium">
+                        {line.name} × {line.quantity}
+                      </p>
+                      {!line.available && (
+                        <p className="text-sm text-destructive">Not available in this quantity</p>
+                      )}
+                    </>
+                  }
+                  amounts={
+                    <p className="font-medium whitespace-nowrap">{formatPrice(line.lineTotal)}</p>
+                  }
+                />
+              ))}
+            </ul>
+            <Link to="/cart" className="inline-flex min-h-6 items-center underline">
+              Edit cart
+            </Link>
+          </div>
+          <SummaryPanel>
+            <p className="text-xl font-semibold tabular-nums">Total {formatPrice(cart.total)}</p>
+            <p className="text-sm">You pay after placing the order.</p>
+            <div role="status" id={blockedReasonId} className="text-sm">
+              {hasUnavailableLine && (
+                <p>Some products are not available in this quantity. Check your cart.</p>
+              )}
+            </div>
+            <Button
+              className="h-12 w-full text-base"
+              disabled={placing || hasUnavailableLine}
+              aria-describedby={blockedReasonId}
+              onClick={() => void handlePlace(cart)}
+            >
               Place order
             </Button>
-          </div>
-        </>
+          </SummaryPanel>
+        </SummaryLayout>
       )}
     </div>
   );

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useLocation } from '@tanstack/react-router';
+import { Link, useLocation } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { ApiError } from '@/api/catalog';
 import { orderQuery } from '@/api/orders';
@@ -11,6 +11,7 @@ import {
   isReturnedFromPayment,
 } from '@/lib/paymentState';
 import { customerGate } from './customerGate';
+import { ErrorAlert } from './ErrorAlert';
 import { LoadingMessage } from './LoadingMessage';
 import { NotFoundPanel } from './NotFoundPanel';
 import { OrderDetails } from './OrderDetails';
@@ -52,12 +53,20 @@ export function OrderView({ id }: { id: string }) {
 
   const confirming = inWindow && data !== undefined && awaitsPaymentConfirmation(data);
 
+  const loadAlert = error && <ErrorAlert>The order could not be loaded.</ErrorAlert>;
+
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-semibold">Order</h1>
+      <Link
+        to="/orders"
+        activeOptions={{ exact: true }}
+        className="inline-flex min-h-6 items-center text-sm underline"
+      >
+        All orders
+      </Link>
+      {!data && <h1 className="text-2xl font-[650]">Order</h1>}
       {isPending && <LoadingMessage text="Loading order" />}
-      {error && <p role="alert">The order could not be loaded.</p>}
-      {data && <OrderDetails order={data} confirming={confirming} />}
+      {data ? <OrderDetails order={data} confirming={confirming} alert={loadAlert} /> : loadAlert}
     </div>
   );
 }

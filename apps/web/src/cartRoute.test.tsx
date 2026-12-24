@@ -57,12 +57,14 @@ describe('cart view', () => {
     expect(await screen.findByRole('link', { name: 'Cart (3)' })).toBeTruthy();
   });
 
-  it('says the cart is empty and disables checkout', async () => {
+  it('says the cart is empty and links to the catalog, without a total or Checkout', async () => {
     stubShop(customerMe, () => jsonResponse(cartOf([], 0)));
     renderApp('/cart');
 
     expect(await screen.findByText('Your cart is empty')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Checkout' }).hasAttribute('disabled')).toBe(true);
+    expect(screen.getByRole('link', { name: 'Browse products' }).getAttribute('href')).toBe('/');
+    expect(screen.queryByRole('button', { name: 'Checkout' })).toBeNull();
+    expect(screen.queryByText(/^Total/)).toBeNull();
   });
 
   it('marks unavailable lines and disables checkout', async () => {
@@ -72,7 +74,28 @@ describe('cart view', () => {
     renderApp('/cart');
 
     expect(await screen.findByText('Not available in this quantity')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Checkout' }).hasAttribute('disabled')).toBe(true);
+    const checkout = screen.getByRole('button', { name: 'Checkout' });
+    expect(checkout.hasAttribute('disabled')).toBe(true);
+    const reason = present(
+      document.getElementById(present(checkout.getAttribute('aria-describedby'), 'a description')),
+      'the description',
+    );
+    expect(reason.getAttribute('role')).toBe('status');
+    expect(reason.textContent).toBe('Change or remove the unavailable products to check out.');
+    expect(screen.queryByRole('link', { name: 'Oak chair' })).toBeNull();
+  });
+
+  it('links an available line to its product and keeps the reason empty', async () => {
+    stubShop(customerMe, () => jsonResponse(twoLines));
+    renderApp('/cart');
+
+    expect((await screen.findByRole('link', { name: 'Oak chair' })).getAttribute('href')).toBe(
+      '/products/oak-chair',
+    );
+    expect(
+      screen.getByRole('combobox', { name: 'Quantity of Oak chair' }).closest('li'),
+    ).toBeTruthy();
+    expect(screen.queryByText(/unavailable products/)).toBeNull();
   });
 
   it('goes to checkout', async () => {
@@ -119,7 +142,7 @@ describe('cart view', () => {
     expect(screen.getByLabelText('Quantity of Pine chair').getAttribute('aria-disabled')).toBe(
       'true',
     );
-    const removeButtons = screen.getAllByRole('button', { name: 'Remove' });
+    const removeButtons = screen.getAllByRole('button', { name: /^Remove / });
     for (const button of removeButtons) {
       expect(button.getAttribute('aria-disabled')).toBe('true');
     }
@@ -146,7 +169,7 @@ describe('cart view', () => {
       (await screen.findByText('Pine chair')).closest('li'),
       'the Pine chair line',
     );
-    const remove = within(row).getByRole('button', { name: 'Remove' });
+    const remove = within(row).getByRole('button', { name: 'Remove Pine chair' });
     remove.focus();
     fireEvent.click(remove);
 
@@ -167,7 +190,7 @@ describe('cart view', () => {
       (await screen.findByText('Pine chair')).closest('li'),
       'the Pine chair line',
     );
-    fireEvent.click(within(row).getByRole('button', { name: 'Remove' }));
+    fireEvent.click(within(row).getByRole('button', { name: 'Remove Pine chair' }));
 
     await waitFor(() => expect(screen.queryByText('Pine chair')).toBeNull());
   });
@@ -182,7 +205,7 @@ describe('cart view', () => {
       (await screen.findByText('Pine chair')).closest('li'),
       'the Pine chair line',
     );
-    fireEvent.click(within(row).getByRole('button', { name: 'Remove' }));
+    fireEvent.click(within(row).getByRole('button', { name: 'Remove Pine chair' }));
 
     expect((await screen.findByRole('alert')).textContent).toBe('Busy');
     await waitFor(() => expect(urlsRequested(fetchMock, '/api/cart').length).toBeGreaterThan(1));

@@ -23,7 +23,7 @@ function RootLayout() {
   if (isPaymentProvider) {
     return (
       <StoreNameInTitle value={false}>
-        <main className="mx-auto w-full max-w-md px-4 py-8">
+        <main className="mx-auto w-full max-w-md px-4 py-8 font-system">
           <LoginFailedAlert />
           <Outlet />
         </main>

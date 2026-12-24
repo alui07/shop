@@ -4,6 +4,7 @@ import { anonymousMe, cartLine, cartOf, customerMe, ORDER_ID, orderOf } from '@/
 import { jsonResponse, problemResponse, stubFetch, urlsRequested } from '@/test/fetchStub';
 import type { Responder } from '@/test/fetchStub';
 import { renderApp } from '@/test/renderApp';
+import { Route as OrderRoute } from '@/routes/orders.$id';
 
 const noop = () => {};
 
@@ -47,6 +48,36 @@ describe('checkout view', () => {
     expect(await screen.findByText('Oak chair × 2')).toBeTruthy();
     expect(screen.getByText('Total €150.00')).toBeTruthy();
     expect(document.title).toBe('Checkout | Pell & Marsh');
+    expect(screen.getByRole('link', { name: 'Edit cart' }).getAttribute('href')).toBe('/cart');
+    expect(screen.getByText('You pay after placing the order.')).toBeTruthy();
+  });
+
+  it('shows Placing order, not the empty cart, while the emptied cart waits for the order', async () => {
+    let cartCalls = 0;
+    stubCheckout(
+      () => jsonResponse(orderOf(), 201),
+      () => jsonResponse(++cartCalls > 1 ? cartOf([], 0) : cart),
+    );
+    const { options } = OrderRoute;
+    const { loader } = options;
+    let release: () => void = noop;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    options.loader = () => held;
+    const router = renderApp('/checkout');
+
+    try {
+      await placeOrderClick();
+
+      expect(await screen.findByText('Placing order')).toBeTruthy();
+      expect(screen.queryByText('Your cart is empty')).toBeNull();
+      expect(screen.queryByRole('link', { name: 'Browse products' })).toBeNull();
+    } finally {
+      release();
+      options.loader = loader;
+    }
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/orders/${ORDER_ID}`));
   });
 
   it('places the order, drops the key and opens the order', async () => {
@@ -190,17 +221,32 @@ describe('checkout view', () => {
 
     expect(await screen.findByText('Your cart is empty')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Place order' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Browse products' }).getAttribute('href')).toBe('/');
   });
 
   it('blocks placing an order while a line is unavailable', async () => {
     stubCheckout(
       () => jsonResponse(orderOf(), 201),
-      () => jsonResponse(cartOf([cartLine('oak-chair', 'Oak chair', 9, false)])),
+      () =>
+        jsonResponse(
+          cartOf([
+            cartLine('oak-chair', 'Oak chair', 9, false),
+            cartLine('pine-chair', 'Pine chair'),
+          ]),
+        ),
     );
     renderApp('/checkout');
 
     expect(await screen.findByText(/not available in this quantity/)).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Place order' }).hasAttribute('disabled')).toBe(true);
+    const placeOrder = screen.getByRole('button', { name: 'Place order' });
+    expect(placeOrder.hasAttribute('disabled')).toBe(true);
+    expect(
+      document.getElementById(placeOrder.getAttribute('aria-describedby') ?? '')?.textContent,
+    ).toBe('Some products are not available in this quantity. Check your cart.');
+    const markedLines = screen
+      .getAllByText('Not available in this quantity')
+      .map((message) => message.closest('li')?.textContent);
+    expect(markedLines).toEqual([expect.stringContaining('Oak chair × 9')]);
   });
 
   it('asks anonymous visitors to sign in', async () => {

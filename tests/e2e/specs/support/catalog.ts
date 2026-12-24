@@ -19,6 +19,12 @@ export async function sidewaysOverflow(page: Page): Promise<number> {
   );
 }
 
+export function naturalWidthOf(image: Locator): Promise<number> {
+  return image.evaluate((element) =>
+    'naturalWidth' in element ? Number(element.naturalWidth) : 0,
+  );
+}
+
 export function productCards(page: Page): Locator {
   return page.getByRole('article');
 }

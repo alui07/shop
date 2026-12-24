@@ -14,6 +14,7 @@ import { RETURNED_FROM_PAYMENT } from '@/lib/paymentState';
 import { orderIdFrom } from '@/lib/paymentUrls';
 import { formatPrice } from '@/lib/price';
 import { customerGate } from './customerGate';
+import { ErrorAlert } from './ErrorAlert';
 import { LoadingMessage } from './LoadingMessage';
 import { NotFoundPanel } from './NotFoundPanel';
 
@@ -74,10 +75,7 @@ export function FakePspView({ token }: { token: string }) {
     },
   });
 
-  const focusWhenShown = useCallback(
-    (element: HTMLParagraphElement | null) => element?.focus(),
-    [],
-  );
+  const focusWhenShown = useCallback((element: HTMLElement | null) => element?.focus(), []);
 
   const gate = customerGate(error);
   if (gate) {
@@ -95,14 +93,16 @@ export function FakePspView({ token }: { token: string }) {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-semibold">Fake payment provider</h1>
-      <p className="rounded-md border p-3 text-sm">Test page: no real payment is taken</p>
+      <p className="border-2 border-dashed border-warning bg-warning-surface p-3 font-medium">
+        Test page: no real payment is taken
+      </p>
+      <h1 className="text-2xl font-[650]">Fake payment provider</h1>
       {isPending && <LoadingMessage text="Loading payment" />}
-      {error && <p role="alert">The payment could not be loaded.</p>}
+      {error && <ErrorAlert className="rounded-none">The payment could not be loaded.</ErrorAlert>}
       {payment && (
         <>
-          <p className="text-lg font-semibold">Amount {formatPrice(payment)}</p>
-          <p className="text-sm">Merchant reference {payment.merchantReference}</p>
+          <p className="text-xl font-semibold tabular-nums">Amount {formatPrice(payment)}</p>
+          <p className="text-sm wrap-anywhere">Merchant reference {payment.merchantReference}</p>
           <p className="text-sm">
             Session ends{' '}
             <time dateTime={payment.expiresAt}>{formatDateTime(payment.expiresAt)}</time>
@@ -137,7 +137,7 @@ interface PendingPaymentProps {
   error: Error | null;
   busy: boolean;
   onChoose: (outcome: Outcome) => () => void;
-  focusWhenShown: (element: HTMLParagraphElement | null) => void;
+  focusWhenShown: (element: HTMLElement | null) => void;
 }
 
 /** The choices for an open session; once the session has ended, or the server says so, only the way back. */
@@ -146,15 +146,16 @@ function PendingPayment({ payment, error, busy, onChoose, focusWhenShown }: Pend
   const expired = sessionEnded || (error !== null && isPaymentStateConflict(error));
   const busyProps = {
     'aria-disabled': busy || undefined,
-    className: 'aria-disabled:pointer-events-none aria-disabled:opacity-50',
+    className:
+      'h-12 w-full rounded-none text-base aria-disabled:pointer-events-none aria-disabled:opacity-50',
   };
 
   if (expired) {
     return (
       <>
-        <p role="alert" tabIndex={-1} ref={error ? focusWhenShown : undefined}>
+        <ErrorAlert className="rounded-none" tabIndex={-1} ref={error ? focusWhenShown : undefined}>
           {EXPIRED_MESSAGE}
-        </p>
+        </ErrorAlert>
         <OrderLink returnUrl={payment.returnUrl} />
       </>
     );
@@ -162,11 +163,11 @@ function PendingPayment({ payment, error, busy, onChoose, focusWhenShown }: Pend
   return (
     <>
       {error && (
-        <p role="alert" tabIndex={-1} ref={focusWhenShown}>
+        <ErrorAlert className="rounded-none" tabIndex={-1} ref={focusWhenShown}>
           {completeFailedText(error)}
-        </p>
+        </ErrorAlert>
       )}
-      <div className="flex gap-2">
+      <div className="flex flex-col gap-3">
         <Button {...busyProps} onClick={onChoose('SUCCEEDED')}>
           Pay
         </Button>
@@ -184,7 +185,11 @@ function OrderLink({ returnUrl }: { returnUrl: string }) {
     return null;
   }
   return (
-    <Link to="/orders/$id" params={{ id: orderId }} className="underline">
+    <Link
+      to="/orders/$id"
+      params={{ id: orderId }}
+      className="inline-flex min-h-6 items-center underline"
+    >
       Back to order
     </Link>
   );
