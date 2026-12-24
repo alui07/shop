@@ -453,11 +453,12 @@ Agreed with the owner 2026-12-23; target 2027-01-20. Read `launch-plan.md` first
 | Step | State |
 |---|---|
 | Plan | done 2026-12-23 |
-| Rehearsal on a limited local cluster | next; the owner approved deleting and recreating the kind cluster (2026-12-23) |
-| Oracle account, domain | owner |
+| Rehearsal on a limited local cluster | done 2026-12-24 in a separate temporary cluster, since removed; the normal cluster was not touched. Kubernetes and Argo CD both fit at 2 CPU / 12 GB and at 1 CPU / 6 GB. Results and what slice 7 must watch: `launch-plan.md`, "Results" |
+| Owner decisions after the rehearsal | open: confirm k3s (L4) and Argo CD (L6); create the server with 8 GB instead of 12 |
+| Oracle account, domain | owner; Oracle's limits confirmed 2026-12-24 |
 | Scan gate fix and Spring Boot 4.1.4 | not started; not before 2026-12-24 14:36 UTC (4.1.4 is then 7 days old). Scope in `launch-plan.md`, "Before launch: scan gate and Spring Boot" |
 | Keycloak upgrade | not before 2026-12-30 12:04 UTC; steps under "Open after this fix" of the NSS fix |
-| Slice 7: server and public overlay | brief not written; depends on the rehearsal |
+| Slice 7: server and public overlay | brief not written; needs the owner decisions above |
 | Slice 8: demo sign-in | brief not written |
 | Go live | after the scan gate fix, the Spring Boot and Keycloak upgrades and slices 7 and 8 |
 | Walkthrough | chapter 0 (slice 0) is next |

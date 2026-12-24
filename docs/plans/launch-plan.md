@@ -38,6 +38,31 @@ Run on the local kind cluster with its node container limited to 2 CPUs and 12 G
 
 Decide L4 and L6 from the results. Limits of the test: a laptop x86 core is not an Oracle Arm core, and kind is not k3s.
 
+### Results (2026-12-24)
+
+One API replica. The node ran in a separate, temporary kind cluster, so the normal one was not recreated. Raw figures, the script and the logs: `build/reports/rehearsal/` (not in Git).
+
+| | 2 CPU, 12 GB, Argo CD | 2 CPU, 12 GB | 1 CPU, 6 GB, Argo CD | 1 CPU, 6 GB |
+|---|---|---|---|---|
+| Every pod ready after a reboot | 159 s | 149 s | 263 s | 240 s |
+| Catalog answers after a reboot | 79 s | 67 s | 149 s | 123 s |
+| API replaced | 17 s | 14 s | 40 s | 39 s |
+| Keycloak replaced | 101 s | 96 s | 152 s | 147 s |
+| Idle memory (working set) | 3.06 GiB | 2.46 GiB | 2.89 GiB | 2.37 GiB |
+| Peak memory, cache included | 3.65 GiB | 2.98 GiB | 3.47 GiB | 2.80 GiB |
+| Idle CPU | 0.42 cores | 0.37 cores | 0.44 cores | 0.40 cores |
+| Shop requests while browsing, p95 | 10 ms | 10 ms | 10 ms | 9 ms |
+| Checkout request, p95 | not measured | 99 ms | not measured | 493 ms |
+| Payment start to paid, p95 | not measured | 1.3 s | not measured | 2.0 s |
+
+Browsing was one visit (four or five requests) a second for a minute; checkout was five shoppers buying without pause for a minute. No container restarted during the load, nothing was OOM-killed, and no request failed. Checkout was not measured with Argo CD, because its overlay has no test sessions.
+
+- **L4 and L6 both fit.** Argo CD costs about 0.6 GiB and 0.05 cores at idle.
+- **CPU requests are the tight part, not usage.** On kind the pods without Argo CD request 2.1 CPUs (Argo CD requests none), more than the server has. kind hides this because it sees the laptop's 12 CPUs. About 0.65 of it is control-plane pods, which k3s runs inside its own process, and a second CoreDNS is another 0.1. That leaves roughly 1.35, plus 0.25 while a new API pod replaces the old one. Slice 7 must check this on k3s.
+- **The pods' 2-CPU limits had to be 1** for the one-CPU runs. cgroup v1 refuses a pod limit above the node's.
+- **Keycloak has 240 s to start** before Kubernetes restarts it. Replacing it took about 150 s on one CPU, so slice 7 should raise the limit if Arm is much slower.
+- **Memory may be low enough to look idle to Oracle.** 20% of 12 GB is 2.4 GB, and k3s should use less than kind. Creating the server with 8 GB instead moves the line to 1.6 GB and still leaves more than twice the measured peak. Proposed for the owner to decide.
+
 The owner approved deleting and recreating the local cluster for this on 2026-12-23.
 
 ## Before launch: scan gate and Spring Boot
@@ -94,5 +119,5 @@ Real email provider, privacy notice, self-service account deletion, removal of a
 
 ## To confirm
 
-- On Oracle's own pages: the Always Free Arm limits and the idle rule (reported: CPU, network and memory all under 20% over 7 days). Third-party sources disagreed on 2026-12-23.
+- Confirmed 2026-12-24 on [Oracle's Always Free page](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm): 2 OCPUs and 12 GB of Arm in total, split as we like, 200 GB of disk and 10 TB of outbound data a month. Oracle may reclaim a server when, over 7 days, the 95th percentile of CPU, the network use and the memory use are all under 20%.
 - Domain availability and price at checkout.
