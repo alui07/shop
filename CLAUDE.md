@@ -15,7 +15,7 @@ Update `STATUS.md` at every step change (brief written, challenge done, implemen
 Each slice runs through the global `agent-workflow` skill and ends with `git-handoff`. This repo sets these parameters:
 
 - **Brief:** `docs/plans/slice-N-brief.md`.
-- **Second challenger and reviewer:** only on the high-risk slices, 3 (auth, sessions, CSRF, roles), 4 (checkout, stock reservation, idempotency, payment webhooks) and 6 (supply chain, signing, GitOps).
+- **Second challenger and reviewer:** only on the high-risk slices, 3 (auth, sessions, CSRF, roles), 4 (checkout, stock reservation, idempotency, payment webhooks), 6 (supply chain, signing, GitOps), 7 (public server and overlay) and 8 (demo sign-in).
   - The challenger's lens is threat model and trust boundaries, authorisation design, replay and concurrency, secrets handling, and what breaks or leaks when a dependency fails.
   - The reviewer's lens is security only: authentication and sessions, authorisation on every endpoint, input abuse, concurrency and replay, secrets, and what an attacker can reach.
 - **Implementer split:** api, web, deploy, e2e, docs.
@@ -25,7 +25,7 @@ Each slice runs through the global `agent-workflow` skill and ends with `git-han
   - `make dev` where the slice changes the dev stack
 - **Records:** each review round's findings and resolutions go in `STATUS.md`.
 
-Why the second challenger and reviewer only on slices 3, 4 and 6 (decided 2026-11-17): agents with the same brief and lens mostly duplicate each other, while in slices 0 and 1 two reviewers with different focus each found real defects the other missed. A second agent earns its cost only with a different angle, on slices where a missed flaw is expensive.
+Why the second challenger and reviewer only on these slices (decided 2026-11-17; 7 and 8 added 2026-12-23 because they face the public internet): agents with the same brief and lens mostly duplicate each other, while in slices 0 and 1 two reviewers with different focus each found real defects the other missed. A second agent earns its cost only with a different angle, on slices where a missed flaw is expensive.
 
 ## Rules for every agent prompt
 
