@@ -1,10 +1,11 @@
-import AxeBuilder from '@axe-core/playwright';
 import type { Browser, BrowserContext, Page } from '@playwright/test';
 import { apiFetch, csrfTokenOf, signIn } from './support/auth';
 import { deactivateProduct, e2eDescription, uniqueProductNames } from './support/admin';
+import { naturalWidthOf } from './support/catalog';
 import { collectBrowserDiagnostics, isInsecureOriginNotice, settle } from './support/csp';
 import { resetShopper } from './support/shopper';
 import { expect, test } from './support/test';
+import { expectAccessibleAtBothWidths } from './support/widths';
 import { parseBody, z } from './support/json';
 import assert from 'node:assert';
 
@@ -14,7 +15,11 @@ import assert from 'node:assert';
 test.describe.configure({ mode: 'serial' });
 
 const unitPriceMinor = 1250;
-const wcagTags = ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'];
+const seededSlug = 'watering-can';
+const seededName = 'Watering Can';
+const unavailableCartText = 'Change or remove the unavailable products to check out.';
+const unavailableCheckoutText =
+  'Some products are not available in this quantity. Check your cart.';
 
 const orderSchema = z.object({
   id: z.string(),
@@ -95,13 +100,25 @@ function orderIdFromUrl(page: Page): string {
   return orderId;
 }
 
-async function putCartLine(page: Page, quantity: number): Promise<void> {
-  const response = await apiFetch(page, `/api/cart/lines/${product.slug}`, {
+async function putCartLine(page: Page, quantity: number, slug = product.slug): Promise<void> {
+  const response = await apiFetch(page, `/api/cart/lines/${slug}`, {
     method: 'PUT',
     csrfToken: await csrfTokenOf(page),
     json: { quantity },
   });
   expect(response.status, response.body).toBe(200);
+}
+
+async function removeCartLine(page: Page, slug: string): Promise<void> {
+  const response = await apiFetch(page, `/api/cart/lines/${slug}`, {
+    method: 'DELETE',
+    csrfToken: await csrfTokenOf(page),
+  });
+  expect(response.status, response.body).toBe(200);
+}
+
+function ordersList(page: Page) {
+  return page.getByRole('list', { name: 'Your orders, newest first' });
 }
 
 async function currentCart(page: Page): Promise<Cart> {
@@ -163,6 +180,24 @@ test('an anonymous visitor is asked to sign in to buy', async ({ page }) => {
   expect(cart.status).toBe(401);
 });
 
+test('an empty cart and checkout link to the catalog and offer nothing to buy', async () => {
+  for (const [path, heading] of [
+    ['/cart', 'Cart'],
+    ['/checkout', 'Checkout'],
+  ] as const) {
+    await customer.goto(path);
+    await expect(customer.getByRole('heading', { level: 1, name: heading })).toBeVisible();
+    await expect(customer.getByText('Your cart is empty')).toBeVisible();
+    await expect(customer.getByRole('link', { name: 'Browse products' })).toHaveAttribute(
+      'href',
+      '/',
+    );
+    await expect(customer.getByRole('button', { name: /^(Checkout|Place order)$/ })).toHaveCount(0);
+    await expect(customer.getByText(/^Total /)).toHaveCount(0);
+    await expectAccessibleAtBothWidths(customer, `empty ${path}`);
+  }
+});
+
 test('a customer adds two, places the order and sees it awaiting payment at the snapshot price', async () => {
   await addToCartThroughUi(customer, 2);
   await placeOrderThroughUi(customer);
@@ -180,7 +215,20 @@ test('a customer adds two, places the order and sees it awaiting payment at the 
 
   await customer.goto('/orders');
   await expect(customer.getByRole('heading', { level: 1, name: 'Your orders' })).toBeVisible();
-  await expect(customer.locator(`a[href="/orders/${customerOrderId}"]`)).toBeVisible();
+  const row = ordersList(customer)
+    .getByRole('listitem')
+    .filter({ has: customer.locator(`a[href="/orders/${customerOrderId}"]`) });
+  await expect(row).toContainText('Awaiting payment');
+  await expect(row).toContainText('2 items');
+  await expect(row).toContainText('€25.00');
+
+  // The whole row opens the order, not only the link text.
+  await row.click();
+  await expect(customer).toHaveURL(new RegExp(`/orders/${customerOrderId}$`));
+  await expect(customer.getByRole('link', { name: 'All orders' })).toHaveAttribute(
+    'href',
+    '/orders',
+  );
 });
 
 test('the admin, also a customer, cannot check out the same product and cannot read the order', async () => {
@@ -189,7 +237,19 @@ test('the admin, also a customer, cannot check out the same product and cannot r
   await admin.getByRole('link', { name: /^Cart/ }).click();
   await expect(admin.getByRole('heading', { level: 1, name: 'Cart' })).toBeVisible();
   await expect(admin.getByText('Not available in this quantity')).toBeVisible();
-  await expect(admin.getByRole('button', { name: 'Checkout' })).toBeDisabled();
+  const checkoutButton = admin.getByRole('button', { name: 'Checkout' });
+  await expect(checkoutButton).toBeDisabled();
+  await expect(admin.getByRole('status').filter({ hasText: unavailableCartText })).toBeVisible();
+  await expect(checkoutButton).toHaveAccessibleDescription(unavailableCartText);
+  await expect(admin.getByRole('link', { name: product.name })).toHaveCount(0);
+
+  await admin.goto('/checkout');
+  const placeButton = admin.getByRole('button', { name: 'Place order' });
+  await expect(
+    admin.getByRole('status').filter({ hasText: unavailableCheckoutText }),
+  ).toBeVisible();
+  await expect(placeButton).toBeDisabled();
+  await expect(placeButton).toHaveAccessibleDescription(unavailableCheckoutText);
 
   const cart = await currentCart(admin);
   const refused = await checkoutRequest(admin, await csrfTokenOf(admin), crypto.randomUUID(), cart);
@@ -270,14 +330,38 @@ test.describe('cart, checkout and order pages', () => {
     expect(diagnostics.consoleErrors.filter((error) => !isInsecureOriginNotice(error))).toEqual([]);
   });
 
-  test('have no accessibility violations', async () => {
+  test('have no accessibility violations or sideways scroll at 320 and 1280px', async () => {
     await putCartLine(customer, 1);
-    for (const path of ['/cart', '/checkout', '/orders', `/orders/${customerOrderId}`]) {
-      await customer.goto(path);
-      await expect(customer.getByRole('heading', { level: 1 }).first()).toBeVisible();
-      await settle(customer);
-      const result = await new AxeBuilder({ page: customer }).withTags(wcagTags).analyze();
-      expect(result.violations, path).toEqual([]);
+    await putCartLine(customer, 1, seededSlug);
+    try {
+      await customer.goto('/cart');
+      const seededLine = customer
+        .getByRole('main')
+        .getByRole('listitem')
+        .filter({ has: customer.getByRole('link', { name: seededName, exact: true }) });
+      await expect.poll(() => naturalWidthOf(seededLine.locator('img'))).toBeGreaterThan(0);
+      await expect(customer.getByRole('button', { name: 'Checkout' })).toBeEnabled();
+      await expectAccessibleAtBothWidths(customer, '/cart');
+
+      await customer.goto('/checkout');
+      await expect(customer.getByRole('link', { name: 'Edit cart' })).toHaveAttribute(
+        'href',
+        '/cart',
+      );
+      await expect(customer.getByRole('button', { name: 'Place order' })).toBeEnabled();
+      await expectAccessibleAtBothWidths(customer, '/checkout');
+
+      await customer.goto('/orders');
+      await expect(
+        ordersList(customer).locator(`a[href="/orders/${customerOrderId}"]`),
+      ).toBeVisible();
+      await expectAccessibleAtBothWidths(customer, '/orders');
+
+      await customer.goto(`/orders/${customerOrderId}`);
+      await expect(customer.getByText('Cancelled', { exact: true })).toBeVisible();
+      await expectAccessibleAtBothWidths(customer, 'a cancelled order');
+    } finally {
+      await removeCartLine(customer, seededSlug);
     }
   });
 });

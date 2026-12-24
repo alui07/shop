@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
 import { cancelOrder, orderQuery } from '@/api/orders';
 import { toProblemError } from '@/api/problemError';
 import type { components } from '@/api/schema';
@@ -6,15 +7,27 @@ import { Button } from '@/components/ui/button';
 import { useHasPassed } from '@/hooks/useHasPassed';
 import { formatDateTime } from '@/lib/dateTime';
 import { failureMessage } from '@/lib/failureMessage';
-import { effectiveStatus, PAYMENT_STATUS_LABELS, STATUS_LABELS } from '@/lib/orderStatus';
+import { effectiveStatus, PAYMENT_STATUS_LABELS } from '@/lib/orderStatus';
 import { formatPrice } from '@/lib/price';
+import { ErrorAlert } from './ErrorAlert';
+import { LineItem } from './LineItem';
 import { PayNowButton } from './PayNowButton';
+import { StatusBadge } from './StatusBadge';
+import { SummaryLayout, SummaryPanel } from './SummaryPanel';
 
 type Order = components['schemas']['Order'];
 
 const CANCEL_REFUSED_MESSAGE = 'This order can no longer be cancelled.';
 
-export function OrderDetails({ order, confirming }: { order: Order; confirming: boolean }) {
+export function OrderDetails({
+  order,
+  confirming,
+  alert,
+}: {
+  order: Order;
+  confirming: boolean;
+  alert: ReactNode;
+}) {
   const queryClient = useQueryClient();
   const holdEnded = useHasPassed(order.expiresAt);
   const status = effectiveStatus(order.status, holdEnded);
@@ -31,56 +44,78 @@ export function OrderDetails({ order, confirming }: { order: Order; confirming: 
   const cancelError = cancel.error === null ? null : toProblemError(cancel.error);
 
   return (
-    <>
-      {confirming ? (
-        <p role="status">Payment is being confirmed.</p>
-      ) : (
-        <p>
-          Status: <strong>{STATUS_LABELS[status]}</strong>
-        </p>
-      )}
-      {order.paymentStatus && (
-        <p className="text-sm">Payment: {PAYMENT_STATUS_LABELS[order.paymentStatus]}</p>
-      )}
-      {order.latePayment && <p className="text-sm">Paid after the reservation ended</p>}
-      <p className="text-sm">
-        Placed <time dateTime={order.createdAt}>{formatDateTime(order.createdAt)}</time>
-      </p>
-      {awaitingPayment && (
-        <p className="text-sm">
-          Reserved until <time dateTime={order.expiresAt}>{formatDateTime(order.expiresAt)}</time>
-        </p>
-      )}
-      <ul>
-        {order.lines.map((line) => (
-          <li key={line.productSlug} className="flex justify-between gap-4 border-b py-2">
-            <span>
-              {line.name} × {line.quantity}
-            </span>
-            <div className="text-right">
-              <p>{formatPrice(line.lineTotal)}</p>
-              <p className="text-sm">{formatPrice(line.unitPrice)} each</p>
-            </div>
-          </li>
-        ))}
-      </ul>
-      <p className="text-lg font-semibold">Total {formatPrice(order.total)}</p>
-      {cancel.isSuccess && <p role="status">Order cancelled</p>}
-      {cancelError && (
-        <p role="alert">
-          {cancelError.status === 409
-            ? CANCEL_REFUSED_MESSAGE
-            : failureMessage(cancelError, 'The order could not be cancelled. Try again.')}
-        </p>
-      )}
-      {awaitingPayment && (
-        <div className="flex flex-wrap gap-2">
-          <PayNowButton orderId={order.id} />
-          <Button variant="outline" disabled={cancel.isPending} onClick={() => cancel.mutate()}>
-            Cancel order
-          </Button>
+    <div className="space-y-6">
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <h1 className="text-2xl font-[650]">Order</h1>
+          {confirming ? (
+            <p role="status">Payment is being confirmed.</p>
+          ) : (
+            <StatusBadge status={status} />
+          )}
         </div>
-      )}
-    </>
+        <div className="text-sm text-muted-foreground">
+          <p>
+            Placed <time dateTime={order.createdAt}>{formatDateTime(order.createdAt)}</time>
+          </p>
+          {order.paymentStatus && <p>Payment: {PAYMENT_STATUS_LABELS[order.paymentStatus]}</p>}
+          {order.latePayment && <p>Paid after the reservation ended</p>}
+        </div>
+      </div>
+      {alert}
+      <SummaryLayout>
+        <SummaryPanel className="lg:col-start-2 lg:row-start-1">
+          {awaitingPayment && (
+            <p className="rounded-md border border-warning bg-warning-surface p-3 font-medium text-warning">
+              Reserved until{' '}
+              <time dateTime={order.expiresAt}>{formatDateTime(order.expiresAt)}</time>
+            </p>
+          )}
+          <p className="text-xl font-semibold tabular-nums">Total {formatPrice(order.total)}</p>
+          {cancel.isSuccess && <p role="status">Order cancelled</p>}
+          {cancelError && (
+            <ErrorAlert className="bg-background">
+              {cancelError.status === 409
+                ? CANCEL_REFUSED_MESSAGE
+                : failureMessage(cancelError, 'The order could not be cancelled. Try again.')}
+            </ErrorAlert>
+          )}
+          {awaitingPayment && (
+            <div className="flex flex-col gap-3">
+              <PayNowButton orderId={order.id} />
+              <Button
+                variant="outline"
+                className="h-12 w-full text-base"
+                disabled={cancel.isPending}
+                onClick={() => cancel.mutate()}
+              >
+                Cancel order
+              </Button>
+            </div>
+          )}
+        </SummaryPanel>
+        <ul className="lg:col-start-1 lg:row-start-1">
+          {order.lines.map((line) => (
+            <LineItem
+              key={line.productSlug}
+              slug={line.productSlug}
+              details={
+                <p className="font-medium">
+                  {line.name} × {line.quantity}
+                </p>
+              }
+              amounts={
+                <>
+                  <p className="font-medium whitespace-nowrap">{formatPrice(line.lineTotal)}</p>
+                  <p className="text-sm whitespace-nowrap text-muted-foreground">
+                    {formatPrice(line.unitPrice)} each
+                  </p>
+                </>
+              }
+            />
+          ))}
+        </ul>
+      </SummaryLayout>
+    </div>
   );
 }

@@ -1,0 +1,236 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-23T22:37:08Z",
+  "title": "Design System: Pell & Marsh",
+  "extensions": {
+    "colorMeta": {
+      "background": {
+        "role": "neutral",
+        "displayName": "White",
+        "canonical": "#ffffff"
+      },
+      "foreground": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#1b1f23"
+      },
+      "primary": {
+        "role": "primary",
+        "displayName": "Ink",
+        "canonical": "#1b1f23"
+      },
+      "primary-foreground": {
+        "role": "primary",
+        "displayName": "White on Ink",
+        "canonical": "#ffffff"
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Quiet Surface",
+        "canonical": "#f1f3f4"
+      },
+      "muted-foreground": {
+        "role": "neutral",
+        "displayName": "Slate",
+        "canonical": "#5a6268"
+      },
+      "border": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "#e3e6e8"
+      },
+      "input": {
+        "role": "neutral",
+        "displayName": "Field Edge",
+        "canonical": "#7f878d"
+      },
+      "destructive": {
+        "role": "status",
+        "displayName": "Error Red",
+        "canonical": "#b3261e"
+      },
+      "success": {
+        "role": "status",
+        "displayName": "Success Green",
+        "canonical": "#1e6b3a"
+      },
+      "success-surface": {
+        "role": "status",
+        "displayName": "Success Tint",
+        "canonical": "#e6f4ea"
+      },
+      "warning": {
+        "role": "status",
+        "displayName": "Warning Amber",
+        "canonical": "#8a5300"
+      },
+      "warning-surface": {
+        "role": "status",
+        "displayName": "Warning Tint",
+        "canonical": "#fdf1db"
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "The banner sentence."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Page headings."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Totals and the product page price."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Default text."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Field labels, badges and standard buttons."
+      }
+    },
+    "shadows": [
+      {
+        "name": "control-edge",
+        "value": "0 1px 2px 0 rgb(0 0 0 / 0.05)",
+        "purpose": "Inputs, selects and outline buttons."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(0.23, 1, 0.32, 1)",
+        "purpose": "Button presses and confirmation fades."
+      },
+      {
+        "name": "press",
+        "value": "150ms",
+        "purpose": "Button press, to a scale of 0.97."
+      },
+      {
+        "name": "confirm",
+        "value": "200ms",
+        "purpose": "Added to cart message and a rising cart count: fade in and move 4px."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "md",
+        "value": "768px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Main Action Button",
+      "kind": "button",
+      "refersTo": "button-main-action",
+      "description": "The one main action in a panel or column, such as Checkout or Pay now.",
+      "html": "<button class=\"ds-main-action\">Checkout</button>",
+      "css": ".ds-main-action { font-family: 'Figtree', 'Figtree Fallback', ui-sans-serif, system-ui, sans-serif; width: 100%; height: 48px; padding: 8px 16px; border: 0; border-radius: 8px; background: var(--primary); color: var(--primary-foreground); font-size: 16px; font-weight: 500; } .ds-main-action:hover { background: color-mix(in oklab, var(--primary) 90%, transparent); } .ds-main-action:focus-visible { outline: none; box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent); } .ds-main-action:disabled { opacity: 0.5; pointer-events: none; } @media (prefers-reduced-motion: no-preference) { .ds-main-action { transition: scale 150ms cubic-bezier(0.23, 1, 0.32, 1); } .ds-main-action:active { scale: 0.97; } }"
+    },
+    {
+      "name": "Outline Button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Secondary actions such as Remove, Cancel order and Sign out.",
+      "html": "<button class=\"ds-outline-button\">Remove</button>",
+      "css": ".ds-outline-button { font-family: 'Figtree', 'Figtree Fallback', ui-sans-serif, system-ui, sans-serif; height: 40px; padding: 8px 16px; border: 1px solid var(--border); border-radius: 8px; background: var(--background); color: var(--foreground); font-size: 14px; font-weight: 500; box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05); } .ds-outline-button:hover { background: var(--accent); } .ds-outline-button:focus-visible { outline: none; border-color: var(--ring); box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent); } .ds-outline-button:disabled { opacity: 0.5; pointer-events: none; } @media (prefers-reduced-motion: no-preference) { .ds-outline-button { transition: scale 150ms cubic-bezier(0.23, 1, 0.32, 1); } .ds-outline-button:active { scale: 0.97; } }"
+    },
+    {
+      "name": "Header Search",
+      "kind": "input",
+      "refersTo": "header-search",
+      "description": "Product search in the store header.",
+      "html": "<form class=\"ds-search\" role=\"search\"><input class=\"ds-search-input\" type=\"search\" aria-label=\"Search products\" placeholder=\"Search products\"><button class=\"ds-search-button\" type=\"submit\" aria-label=\"Search\"><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\"><circle cx=\"11\" cy=\"11\" r=\"7\"/><path d=\"m20 20-4-4\"/></svg></button></form>",
+      "css": ".ds-search { position: relative; max-width: 340px; } .ds-search-input { font-family: 'Figtree', 'Figtree Fallback', ui-sans-serif, system-ui, sans-serif; box-sizing: border-box; width: 100%; height: 44px; padding: 4px 48px 4px 20px; border: 1px solid var(--input); border-radius: 9999px; background: var(--muted); color: var(--foreground); font-size: 16px; box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05); } .ds-search-input::placeholder { color: var(--muted-foreground); opacity: 1; } .ds-search-input:focus-visible { outline: none; border-color: var(--ring); box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent); } .ds-search-button { position: absolute; top: 4px; right: 4px; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 9999px; background: transparent; color: var(--foreground); } .ds-search-button:hover { background: var(--border); } .ds-search-button:focus-visible { outline: none; box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent); } @media (prefers-reduced-motion: no-preference) { .ds-search-button { transition: scale 150ms cubic-bezier(0.23, 1, 0.32, 1); } .ds-search-button:active { scale: 0.97; } }"
+    },
+    {
+      "name": "Category Navigation",
+      "kind": "nav",
+      "description": "The category row under the header; the current category is underlined.",
+      "html": "<nav class=\"ds-categories\" aria-label=\"Categories\"><a class=\"ds-category\" href=\"#\" aria-current=\"page\">All products</a><a class=\"ds-category\" href=\"#\">Garden</a><a class=\"ds-category\" href=\"#\">Kitchen</a></nav>",
+      "css": ".ds-categories { font-family: 'Figtree', 'Figtree Fallback', ui-sans-serif, system-ui, sans-serif; display: flex; gap: 24px; min-height: 48px; padding: 4px; overflow-x: auto; } .ds-category { display: inline-flex; align-items: center; min-height: 40px; border-bottom: 2px solid transparent; color: var(--foreground); font-size: 16px; text-decoration: none; white-space: nowrap; } .ds-category:hover { border-color: var(--border); } .ds-category[aria-current='page'] { border-color: var(--foreground); font-weight: 600; } .ds-category:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }"
+    },
+    {
+      "name": "Status Badge",
+      "kind": "chip",
+      "refersTo": "badge-warning",
+      "description": "Order status on a tint; amber needs attention, green is paid, neutral is closed.",
+      "html": "<span class=\"ds-badge ds-badge-warning\">Awaiting payment</span> <span class=\"ds-badge ds-badge-success\">Paid</span> <span class=\"ds-badge ds-badge-neutral\">Cancelled</span>",
+      "css": ".ds-badge { font-family: 'Figtree', 'Figtree Fallback', ui-sans-serif, system-ui, sans-serif; display: inline-block; padding: 2px 8px; border-radius: 8px; font-size: 14px; line-height: 1.43; font-weight: 500; } .ds-badge-warning { background: var(--warning-surface); color: var(--warning); } .ds-badge-success { background: var(--success-surface); color: var(--success); } .ds-badge-neutral { background: var(--muted); color: var(--foreground); }"
+    },
+    {
+      "name": "Product Card",
+      "kind": "card",
+      "description": "A product in the catalog grid, shown here with the picture placeholder.",
+      "html": "<article class=\"ds-product\"><div class=\"ds-product-picture\"><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" width=\"32\" height=\"32\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"5\" width=\"18\" height=\"14\" rx=\"2\"/><circle cx=\"8.5\" cy=\"10\" r=\"1.5\"/><path d=\"m4 18 5-5 3 3 3-3 5 5\"/></svg></div><h2 class=\"ds-product-name\"><a class=\"ds-product-link\" href=\"#\">Watering Can</a></h2><p class=\"ds-product-category\">Garden</p><p class=\"ds-product-price\">€29.90</p></article>",
+      "css": ".ds-product { font-family: 'Figtree', 'Figtree Fallback', ui-sans-serif, system-ui, sans-serif; position: relative; display: flex; flex-direction: column; gap: 4px; max-width: 320px; border-radius: 10px; color: var(--foreground); } .ds-product:has(:focus-visible) { outline: 2px solid var(--ring); outline-offset: 4px; } .ds-product-picture { display: flex; align-items: center; justify-content: center; aspect-ratio: 4 / 3; margin-bottom: 8px; border-radius: 10px; background: var(--muted); color: var(--muted-foreground); } .ds-product-name { margin: 0; font-size: 22px; line-height: 1.375; font-weight: 500; } .ds-product-link { color: inherit; text-decoration: none; text-underline-offset: 4px; } .ds-product-link::after { content: ''; position: absolute; inset: 0; } .ds-product-link:focus-visible { outline: none; } .ds-product:hover .ds-product-link { text-decoration: underline; } .ds-product-category { margin: 0; color: var(--muted-foreground); font-size: 14px; } .ds-product-price { margin: 0; font-weight: 500; font-variant-numeric: tabular-nums; }"
+    },
+    {
+      "name": "Summary Panel",
+      "kind": "custom",
+      "refersTo": "summary-panel",
+      "description": "The total and main action beside the lines; the notice shows while payment is due.",
+      "html": "<div class=\"ds-summary\"><p class=\"ds-summary-notice\">Reserved until Dec 23, 2026, 10:42:38 PM UTC</p><p class=\"ds-summary-total\">Total €447.80</p></div>",
+      "css": ".ds-summary { font-family: 'Figtree', 'Figtree Fallback', ui-sans-serif, system-ui, sans-serif; display: grid; gap: 16px; max-width: 352px; box-sizing: border-box; padding: 20px; border-radius: 14px; background: var(--muted); color: var(--foreground); } .ds-summary-notice { margin: 0; padding: 12px; border: 1px solid var(--warning); border-radius: 8px; background: var(--warning-surface); color: var(--warning); font-weight: 500; } .ds-summary-total { margin: 0; font-size: 22px; line-height: 1.35; font-weight: 600; font-variant-numeric: tabular-nums; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Usual, Played Straight",
+    "overview": "A store that works the way shoppers expect: white ground, near-black ink, one photo banner and a neat product grid. Product pictures supply the color; the interface around them stays quiet.\n\nAdmin and status pages share the colors and type in a narrower layout. The fake payment page is the one deliberate exception (see Components). There is a light theme only.",
+    "keyCharacteristics": [
+      "White ground, ink text, ink primary buttons",
+      "Color outside the pictures only for success, warning and error",
+      "One typeface, Figtree",
+      "Hairline-separated lists instead of bordered cards",
+      "Short, sparse motion"
+    ],
+    "rules": [
+      {
+        "name": "The Status Color Rule",
+        "body": "Red, green and amber only report a state, and words always say the same thing.",
+        "section": "colors"
+      },
+      {
+        "name": "The Hairline Rule",
+        "body": "Hairline is too faint to identify a control. Use Field Edge for inputs and selects; an outline button relies on its text label.",
+        "section": "colors"
+      },
+      {
+        "name": "The Steady Numbers Rule",
+        "body": "Prices, totals and counts use tabular figures. Amounts in cart, checkout and order lines never wrap inside a number.",
+        "section": "typography"
+      }
+    ],
+    "dos": [
+      "Do use the tokens in `index.css`, and check new color pairs against the ratios above.",
+      "Do give each page one main action, 48px high and full width in its panel or column.",
+      "Do keep a visible focus style on every control.",
+      "Do serve new fonts and pictures from `apps/web/src/assets`, and record their source and licence there."
+    ],
+    "donts": [
+      "Don't load fonts, pictures, styles or scripts from another origin, or use `data:` URIs or inline styles. The built site's Content Security Policy blocks them; the Vite dev server does not, so the problem only shows in the built image.",
+      "Don't use color alone to show a status or the current page.",
+      "Don't put text directly on a photo; the banner text sits on a solid ink panel.",
+      "Don't bring the store's name, font or rounded corners to the fake payment page, or the dashed notice to the store.",
+      "Don't show delivery, review, discount or stock-count claims. The shopper API has no data for them."
+    ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "ff5d54334eb712d80657cdc83ccacb80af3ba4e087eb8d84330ab415ad66ded8"
+  }
+}

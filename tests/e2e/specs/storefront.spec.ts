@@ -8,6 +8,7 @@ import {
   productCards,
   storeName,
   wordmark,
+  naturalWidthOf,
 } from './support/catalog';
 
 const categories = [
@@ -27,9 +28,6 @@ const bannerLink = (page: Page) => page.getByRole('main').locator('a[href^="/?ca
 
 const headerSearchbox = (page: Page) =>
   page.getByRole('banner').getByRole('searchbox', { name: 'Search products' });
-
-const naturalWidthOf = (image: Locator) =>
-  image.evaluate((element) => ('naturalWidth' in element ? Number(element.naturalWidth) : 0));
 
 async function tabTo(page: Page, target: Locator): Promise<void> {
   const maxTabs = 40;

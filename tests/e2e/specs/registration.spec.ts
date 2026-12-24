@@ -1,5 +1,6 @@
 import { fetchMe, signOutButton } from './support/auth';
-import { searchMail } from './support/mailpit';
+import { storeName } from './support/catalog';
+import { searchMail, waitForMail } from './support/mailpit';
 import {
   newAccount,
   registerAndVerify,
@@ -19,6 +20,10 @@ test('a new customer registers, verifies the address, sets a password and is sig
   const registeringPage = await registering.newPage();
   await submitRegistration(registeringPage, account);
   await expect(registeringPage.getByRole('heading', { name: 'Email verification' })).toBeVisible();
+  const [verification] = await waitForMail(`to:"${account.email}"`, (message) =>
+    message.recipients.includes(account.email),
+  );
+  expect(verification?.senderName).toBe(storeName);
 
   // Before the link is followed there is no password, so a separate browser cannot sign in.
   const unverified = await browser.newContext();

@@ -1,4 +1,5 @@
 import { signInLink } from './support/auth';
+import { storeName } from './support/catalog';
 import { expect, frontDoorOrigin, idpOrigin, issuer, test } from './support/test';
 import { z } from './support/json';
 
@@ -124,11 +125,12 @@ test('the password grant (also on admin-cli), token exchange and device flow are
   expect(device.status()).toBeLessThan(500);
 });
 
-test('the sign-in page offers registration', async ({ page }) => {
+test('the sign-in page names the store and offers registration', async ({ page }) => {
   await page.goto('/');
   await signInLink(page).click();
   await expect(page).toHaveURL(new RegExp(`^${idpOrigin}/realms/shop/`));
   await expect(page.getByRole('link', { name: 'Register' })).toBeVisible();
+  await expect(page.getByText(storeName, { exact: true })).toBeVisible();
 });
 
 test('there is no password reset link and the reset-credentials form is not served', async ({

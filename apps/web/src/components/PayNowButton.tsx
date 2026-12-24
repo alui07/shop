@@ -5,6 +5,7 @@ import { ProblemError } from '@/api/problemError';
 import { Button } from '@/components/ui/button';
 import { failureMessage } from '@/lib/failureMessage';
 import { paymentTokenFrom } from '@/lib/paymentUrls';
+import { ErrorAlert } from './ErrorAlert';
 
 const NOT_PAYABLE_MESSAGE = 'This order can no longer be paid.';
 const START_FAILED_MESSAGE = 'The payment could not be started. Try again.';
@@ -32,10 +33,12 @@ export function PayNowButton({ orderId }: { orderId: string }) {
 
   return (
     <>
-      {start.error && <p role="alert">{startFailedText(start.error)}</p>}
+      {start.error && (
+        <ErrorAlert className="bg-background">{startFailedText(start.error)}</ErrorAlert>
+      )}
       <Button
         aria-disabled={start.isPending || undefined}
-        className="aria-disabled:pointer-events-none aria-disabled:opacity-50"
+        className="h-12 w-full text-base aria-disabled:pointer-events-none aria-disabled:opacity-50"
         onClick={() => {
           if (!start.isPending) {
             start.mutate();

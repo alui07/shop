@@ -4,6 +4,7 @@ import assert from 'node:assert';
 
 export interface MailMessage {
   id: string;
+  senderName: string;
   subject: string;
   recipients: Array<string>;
   text: string;
@@ -14,6 +15,7 @@ const searchBodySchema = z.object({
     z.object({
       ID: z.string(),
       Subject: z.string(),
+      From: z.object({ Name: z.string() }),
       To: z.array(z.object({ Address: z.string() })),
     }),
   ),
@@ -48,6 +50,7 @@ export async function searchMail(query: string): Promise<Array<MailMessage>> {
       const full = await getJson(z.object({ Text: z.string() }), `/api/v1/message/${summary.ID}`);
       return {
         id: summary.ID,
+        senderName: summary.From.Name,
         subject: summary.Subject,
         recipients: summary.To.map((to) => to.Address.toLowerCase()),
         text: full.Text,

@@ -13,8 +13,10 @@ export function LabeledSelect<V extends string>({
   onChange,
   busy = false,
   inline = false,
+  hiddenSuffix,
 }: {
   label: string;
+  hiddenSuffix?: string;
   value: V;
   options: ReadonlyArray<SelectOption<V>>;
   onChange: (value: V) => void;
@@ -28,6 +30,12 @@ export function LabeledSelect<V extends string>({
     >
       <label htmlFor={id} className="text-sm font-medium">
         {label}
+        {hiddenSuffix !== undefined && (
+          <>
+            {' '}
+            <span className="sr-only">{hiddenSuffix}</span>
+          </>
+        )}
       </label>
       <select
         id={id}

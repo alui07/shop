@@ -11,6 +11,7 @@ import { registerAndVerify, openAccountEmailForm, signInWithAccount } from './su
 import { resetShopper } from './support/shopper';
 import { createStockedProduct, uniqueWombat } from './support/stockedProduct';
 import { expect, test } from './support/test';
+import { expectAccessibleAtBothWidths } from './support/widths';
 import { parseBody, z } from './support/json';
 import assert from 'node:assert';
 
@@ -119,8 +120,21 @@ test('paying on the fake provider page marks the order paid and sends one confir
 
 test('declining keeps the order awaiting payment, sends no email and allows cancelling', async () => {
   const orderId = await addOneAndPlaceOrder(customer);
+  await expect(customer.getByText('Awaiting payment', { exact: true })).toBeVisible();
+  await expect(customer.getByText(/Reserved until/)).toBeVisible();
+  await expect(customer.getByRole('button', { name: 'Pay now' })).toBeVisible();
+  await expectAccessibleAtBothWidths(customer, 'the order awaiting payment');
 
   await payNow(customer);
+  await expect(customer.getByText(/^Amount /)).toBeVisible();
+  await expect(customer.getByRole('button', { name: 'Decline' })).toBeVisible();
+  // `or` matches in document order, so the first match is whichever comes earlier in the page.
+  const notice = customer.getByText('Test page: no real payment is taken');
+  await expect(notice.or(customer.getByRole('heading', { level: 1 })).first()).toHaveText(
+    'Test page: no real payment is taken',
+  );
+  await expectAccessibleAtBothWidths(customer, 'the fake payment page');
+
   await customer.getByRole('button', { name: 'Decline' }).click();
   await expect(customer).toHaveURL(new RegExp(`/orders/${orderId}$`));
 

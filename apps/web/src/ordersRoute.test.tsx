@@ -1,6 +1,15 @@
-import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { anonymousMe, cartOf, customerMe, ORDER_ID, orderOf, orderPage } from '@/test/fixtures';
+import {
+  anonymousMe,
+  cartLine,
+  cartOf,
+  customerMe,
+  ORDER_ID,
+  orderOf,
+  orderPage,
+} from '@/test/fixtures';
+import { comesBefore } from '@/test/documentOrder';
 import { jsonResponse, problemResponse, stubFetch, urlsRequested } from '@/test/fetchStub';
 import type { Responder } from '@/test/fetchStub';
 import { renderApp } from '@/test/renderApp';
@@ -32,6 +41,12 @@ describe('orders list', () => {
     expect((await screen.findByRole('heading', { level: 1 })).textContent).toBe('Your orders');
     expect(await screen.findByText('Awaiting payment')).toBeTruthy();
     expect(screen.getByText('Cancelled')).toBeTruthy();
+    const list = screen.getByRole('list', { name: 'Your orders, newest first' });
+    const [first] = within(list).getAllByRole('listitem');
+    expect(first?.textContent).toContain('Status: Awaiting payment');
+    expect(first?.textContent).toContain('2 items');
+    expect(first?.textContent).toContain('€100.00');
+    expect(screen.queryByRole('table')).toBeNull();
     expect(document.title).toBe('Your orders | Pell & Marsh');
     fireEvent.click(
       present(screen.getAllByRole('link', { name: /View order/ })[0], 'an order link'),
@@ -55,6 +70,17 @@ describe('orders list', () => {
     renderApp('/orders');
 
     expect(await screen.findByText('You have no orders yet')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Browse products' }).getAttribute('href')).toBe('/');
+  });
+
+  it('counts a single item', async () => {
+    stubOrders({
+      '/api/orders': () =>
+        jsonResponse(orderPage([orderOf({ lines: [cartLine('oak-chair', 'Oak chair')] })])),
+    });
+    renderApp('/orders');
+
+    expect(await screen.findByText('1 item')).toBeTruthy();
   });
 
   it('offers the Orders link in the user menu', async () => {
@@ -105,6 +131,18 @@ describe('order detail', () => {
     expect(screen.getByText('€50.00 each')).toBeTruthy();
     expect(screen.getByText('Total €100.00')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Cancel order' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'All orders' }).getAttribute('href')).toBe('/orders');
+  });
+
+  it('puts the reservation, total and actions before the lines, which hold no controls', async () => {
+    stubOrders({ [path]: () => jsonResponse(orderOf()) });
+    renderApp(`/orders/${ORDER_ID}`);
+
+    const pay = await screen.findByRole('button', { name: 'Pay now' });
+    const line = screen.getByRole('listitem');
+
+    expect(pay.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(line.querySelector('a, button, select, input')).toBeNull();
   });
 
   it.each([
@@ -169,8 +207,28 @@ describe('order detail', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Cancel order' }));
 
-    expect((await screen.findByRole('alert')).textContent).toBe(message);
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe(message);
+    expect(comesBefore(alert, screen.getByRole('button', { name: 'Pay now' }))).toBe(true);
     await waitFor(() => expect(urlsRequested(fetchMock, path).length).toBeGreaterThan(1));
+  });
+
+  it('shows a failed reload between the heading and the order', async () => {
+    let loads = 0;
+    stubOrders({
+      [path]: () => {
+        loads += 1;
+        return loads === 1 ? jsonResponse(orderOf()) : problemResponse(500);
+      },
+      [`${path}/cancel`]: () => problemResponse(409),
+    });
+    renderApp(`/orders/${ORDER_ID}`);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel order' }));
+
+    const alert = await screen.findByText('The order could not be loaded.');
+    expect(comesBefore(screen.getByRole('heading', { level: 1, name: 'Order' }), alert)).toBe(true);
+    expect(comesBefore(alert, screen.getByText('Oak chair × 2'))).toBe(true);
   });
 
   it.each([404, 400])('shows not found for a %d', async (status) => {

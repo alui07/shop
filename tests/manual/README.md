@@ -132,8 +132,8 @@ Run these on `make dev` (http://localhost:5173) as `customer@example.test` unles
 
 - [ ] **Cart, checkout and orders by keyboard and screen reader**
   - Why manual: axe does not judge focus order, announcements or wording.
-  - Steps: using only the keyboard, open a product, pick a quantity, add it to the cart, open the cart, change a quantity, remove a line, add again, check out, open the order from the list. Repeat with a screen reader.
-  - Expected: logical, visible focus on every step; the quantity select has a label; the cart count in the header, the `Not available in this quantity` marker, the totals, success and error messages are announced; the order page announces its status and `Reserved until` time; the orders list links make sense out of context (`View order <time>`).
+  - Steps: using only the keyboard, open a product, pick a quantity, add it to the cart, open the cart, change a quantity, remove a line, add again, check out, open the order from the list. Repeat with a screen reader, and once at a phone width.
+  - Expected: logical, visible focus on every step; each quantity select is announced as `Quantity of <name>` and each remove button as `Remove <name>`; the cart count in the header, the `Not available in this quantity` marker, the reason `Checkout` or `Place order` is off, the totals, success and error messages are announced; the order page announces its status (`Status: ...`) and `Reserved until` time; the orders list links make sense out of context (`View order <time>`) and the focus outline surrounds the whole row; on a wide screen the summary panel stays in view while a long cart scrolls.
 
 - [ ] **Reservation expiry observed in the UI**
   - Why manual: it needs real time to pass and a person watching the screen.
@@ -157,7 +157,7 @@ Run these on `make dev` (http://localhost:5173, Mailpit on http://localhost:8025
 - [ ] **Pay and decline on the fake provider page**
   - Why manual: it checks what a person sees across three pages and the wording of each state; e2e checks the effects.
   - Steps: as `customer@example.test`, place an order and choose `Pay now`. On the provider page choose `Decline`, then `Pay now` again and choose `Pay`.
-  - Expected: the provider page shows the amount, the merchant reference and when the session ends. After `Decline` the order is still `Awaiting payment` and `Pay now` is offered. After `Pay` the order page shows `Payment is being confirmed.`, then `Paid`; Mailpit holds exactly one message `Your order <first 8 characters of the id> is confirmed` for the customer's address.
+  - Expected: the provider page looks plain and unlike the store or a real payment provider, with the test notice above the heading; it shows the amount, the merchant reference and when the session ends. After `Decline` the order is still `Awaiting payment` and `Pay now` is offered. After `Pay` the order page shows `Payment is being confirmed.`, then `Paid`; Mailpit holds exactly one message `Your order <first 8 characters of the id> is confirmed` for the customer's address.
 
 - [ ] **Mailpit stopped, then started, delivers the email once**
   - Why manual: it needs a person to stop and start a container and to count messages.
