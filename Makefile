@@ -92,12 +92,12 @@ TRIVY := docker run --rm $(AS_HOST) -e TRIVY_CACHE_DIR=/cache/trivy -v $(CACHE_D
 
 # Scans once to JSON without failing, converts to SARIF, then gates on the same JSON.
 # `trivy convert` has no --ignore-unfixed, so it is applied at scan time and also affects the SARIF.
-# $(1) trivy subcommand and target, $(2) report name, $(3) optional cleanup once the scan has read its input, $(4) severities that fail the gate (default HIGH,CRITICAL)
+# $(1) trivy subcommand and target, $(2) report name, $(3) optional cleanup once the scan has read its input. TRIVY_GATE is in make/scan-gate.mk.
 define trivy_report
 $(TRIVY) $(1) --quiet --scanners vuln,secret,misconfig --ignore-unfixed --format json --exit-code 0 --output /build/reports/trivy/$(2).json
 $(3)
 $(TRIVY) convert --quiet --format sarif --output /build/reports/trivy/$(2).sarif /build/reports/trivy/$(2).json
-$(TRIVY) convert --scanners vuln,secret,misconfig --format table --severity $(or $(4),HIGH,CRITICAL) --exit-code 1 /build/reports/trivy/$(2).json
+$(TRIVY_GATE) /build/reports/trivy/$(2).json
 endef
 
 .PHONY: help secrets keycloak-build scan-keycloak dev down logs lint test build scan ci fmt clean renovate-validate cache-dirs \
@@ -115,6 +115,7 @@ include make/gitops.mk
 include make/argocd-config.mk
 include make/migration-lint.mk
 include make/admission.mk
+include make/scan-gate.mk
 
 help: ## Show this help
 	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z0-9_-]+:.*## / {printf "  %-18s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -159,7 +160,7 @@ api-stop: secrets ## Stop the API in the dev stack (to see the unavailable state
 api-start: secrets ## Start the API in the dev stack again
 	$(COMPOSE) start api
 
-lint: api-lint web-lint e2e-lint e2e-version-lock docker-lint workflow-lint compose-lint k8s-lint loadtest-lint prom-lint supply-chain-test gitops-guard-test cloud-guard-test versions-lint-test gitops-project-test gitops-application-test gitops-route-test argocd-config-check argocd-config-check-test migration-lint migration-lint-test ## Spotless, Oxlint, tsc, Prettier, hadolint, actionlint, zizmor, compose config, kubeconform, k6 inspect
+lint: api-lint web-lint e2e-lint e2e-version-lock docker-lint workflow-lint compose-lint k8s-lint loadtest-lint prom-lint supply-chain-test gitops-guard-test cloud-guard-test versions-lint-test gitops-project-test gitops-application-test gitops-route-test argocd-config-check argocd-config-check-test migration-lint migration-lint-test scan-gate-test ## Spotless, Oxlint, tsc, Prettier, hadolint, actionlint, zizmor, compose config, kubeconform, k6 inspect
 
 test: api-test web-test ## Unit and integration tests for both apps; fails below 100% coverage
 

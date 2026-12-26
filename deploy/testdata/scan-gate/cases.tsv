@@ -1,0 +1,4 @@
+good-medium		deploy/testdata/scan-gate/good-medium.json
+bad-high	CVE-2000-0002	deploy/testdata/scan-gate/bad-high.json
+bad-critical	CVE-2000-0003	deploy/testdata/scan-gate/bad-critical.json
+bad-critical-misconfig	TEST-0001	deploy/testdata/scan-gate/bad-critical-misconfig.json
