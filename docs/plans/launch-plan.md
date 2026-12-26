@@ -9,11 +9,11 @@ Agreed with the owner on 2026-12-23. This records decisions and scope; each slic
 | # | Decision | Why |
 |---|---|---|
 | L1 | The repo stays public | GitHub artifact attestations need a public repo below Enterprise Cloud, and `ci.yaml` and `codeql.yaml` skip SARIF and CodeQL on private repos |
-| L2 | Host on Oracle Cloud Always Free (Arm). No paid fallback set up now; a small x86 server is the alternative | Lowest cost. Reported limit since June 2026: 2 OCPUs, 12 GB |
+| L2 | Host on Oracle Cloud Always Free (Arm). No paid fallback set up now; a small x86 server is the alternative | Lowest cost. The free limit is 2 OCPUs and 12 GB; the server gets 2 OCPUs and 8 GB (owner, 2026-12-24), so that its memory use stays above Oracle's idle line |
 | L3 | No artificial load to avoid Oracle's idle reclaim | Risks the account, and memory use should keep the server above the reported threshold |
-| L4 | k3s with one API replica if the rehearsal fits, otherwise Docker Compose | Kubernetes is worth showing live, but 2 CPUs is tight |
+| L4 | k3s with one API replica (confirmed by the owner 2026-12-24, after the rehearsal) | Kubernetes is worth showing live, and it fits |
 | L5 | A new overlay for the public demo, not `overlays/cloud` | `cloud` requires managed services and rejects the fake payment provider, and no real one exists |
-| L6 | Releases: the owner merges the "Deploy" pull request and Argo CD on the server pulls it. If Argo CD does not fit, one deploy command from the laptop | GitHub never needs access to the server |
+| L6 | Releases: the owner merges the "Deploy" pull request and Argo CD on the server pulls it (confirmed by the owner 2026-12-24, after the rehearsal) | GitHub never needs access to the server |
 | L7 | "Try the demo" creates a new customer account per click, for a fixed 30 minutes | One click, no email address collected, no shared cart |
 | L8 | Demo limits: 10 new demos an hour per IP; 100 active overall, then a friendly "busy" message; small per-demo limits on quantity and unpaid orders. All adjustable without a code change | A request must pass every limit, so they do not conflict. Sharding was considered: it solves data size, not request volume |
 | L9 | A demo's cart and orders are deleted, and its stock returned, about one hour after its 30 minutes end | Unfinished payments and refunds can settle first. Each demo has its own account, so leftover carts and orders are never visible to others; only stock is shared |
@@ -61,11 +61,13 @@ Browsing was one visit (four or five requests) a second for a minute; checkout w
 - **CPU requests are the tight part, not usage.** On kind the pods without Argo CD request 2.1 CPUs (Argo CD requests none), more than the server has. kind hides this because it sees the laptop's 12 CPUs. About 0.65 of it is control-plane pods, which k3s runs inside its own process, and a second CoreDNS is another 0.1. That leaves roughly 1.35, plus 0.25 while a new API pod replaces the old one. Slice 7 must check this on k3s.
 - **The pods' 2-CPU limits had to be 1** for the one-CPU runs. cgroup v1 refuses a pod limit above the node's.
 - **Keycloak has 240 s to start** before Kubernetes restarts it. Replacing it took about 150 s on one CPU, so slice 7 should raise the limit if Arm is much slower.
-- **Memory may be low enough to look idle to Oracle.** 20% of 12 GB is 2.4 GB, and k3s should use less than kind. Creating the server with 8 GB instead moves the line to 1.6 GB and still leaves more than twice the measured peak. Proposed for the owner to decide.
+- **Memory may be low enough to look idle to Oracle.** 20% of 12 GB is 2.4 GB, and k3s should use less than kind. Creating the server with 8 GB instead moves the line to 1.6 GB and still leaves more than twice the measured peak. Decided by the owner 2026-12-24: 8 GB.
 
 The owner approved deleting and recreating the local cluster for this on 2026-12-23.
 
 ## Before launch: scan gate and Spring Boot
+
+Fixed 2026-12-26 on branch `fix/scan-gate-boot` (brief `fix-scan-gate-boot-brief.md`). The text below describes the state before.
 
 Found 2026-12-23. Nothing goes public before both parts are merged, and they ship in one pull request, because the fixed gate fails on the current versions.
 
@@ -83,7 +85,7 @@ Due 2026-12-30; steps are in `STATUS.md`, "Open after this fix" of the NSS fix. 
 - Its own guard, and digests that move with the "Deploy" pull request. `make/gitops-guard` pins the Argo CD Application to `overlays/gitops` today.
 - k3s differences from kind: CNI and NetworkPolicy enforcement, load balancer, storage. The base expects Envoy Gateway and CloudNativePG.
 - Real client IPs must reach Envoy, or per-IP limits treat all visitors as one.
-- Private access to `/admin`, the admin API, the Keycloak admin console and Argo CD. The admin sign-in shares a realm and hostname with the public site, so the brief must say how it is split.
+- Private access to `/admin`, the admin API and Argo CD (no Keycloak admin console at launch, owner 2026-12-26). The admin sign-in shares a realm and hostname with the public site, so the brief must say how it is split.
 - Server setup and rebuild script, secrets generated on the server, firewall, automatic OS updates, uptime check.
 
 ## Slice 8: demo sign-in

@@ -454,12 +454,12 @@ Agreed with the owner 2026-12-23; target 2027-01-20. Read `launch-plan.md` first
 |---|---|
 | Plan | done 2026-12-23 |
 | Rehearsal on a limited local cluster | done 2026-12-24 in a separate temporary cluster, since removed; the normal cluster was not touched. Kubernetes and Argo CD both fit at 2 CPU / 12 GB and at 1 CPU / 6 GB. Results and what slice 7 must watch: `launch-plan.md`, "Results" |
-| Owner decisions after the rehearsal | open: confirm k3s (L4) and Argo CD (L6); create the server with 8 GB instead of 12 |
-| Oracle account, domain | owner; Oracle's limits confirmed 2026-12-24 |
-| Scan gate fix and Spring Boot 4.1.4 | not started; not before 2026-12-24 14:36 UTC (4.1.4 is then 7 days old). Scope in `launch-plan.md`, "Before launch: scan gate and Spring Boot" |
+| Owner decisions after the rehearsal | 2026-12-24: k3s (L4) and Argo CD (L6) confirmed; the server gets 8 GB (L2) |
+| Oracle account, domain | Oracle account created by the owner 2026-12-26. Server: "out of capacity" for A1 in all 3 availability domains on 2026-12-26; the owner retries. 50 GB boot volume. Domain not bought. Oracle's limits confirmed 2026-12-24 |
+| Scan gate fix and Spring Boot 4.1.4 | in progress since 2026-12-26 (brief `fix-scan-gate-boot-brief.md`, branch `fix/scan-gate-boot`): brief and design challenge done 2026-12-26 (`build/reports/fix-scan-gate-boot/challenge.md`: sound, 1 major and 4 minor, all accepted as C1 to C5); implementation done 2026-12-26 (`t1.md`: API 385 unit and 704 integration tests, web 550, all at 100%; scans fail before the version change and pass after); review round 1 APPROVE (`review-r1.md`), 3 minor documentation findings, all fixed (branch base, the HIGH-only period recorded in ADR 0014 and R15, plan text); integration 2026-12-26 (`build/reports/fix-scan-gate-boot/integ/`): every other `make ci` target green, run as parallel parts (API 385 + 704 tests, web 550, all four scans, compose e2e), and `cluster-e2e` 149 passed, 1 skipped; GitHub answered about 40% of schema downloads with 503, so `make k8s-lint` never finished in one go: its guards passed, and its eight kubeconform parts (seven overlays and the single files) were run separately with the same images and arguments and all pass (`integ/k8s-overlays/`). Commit commands handed to the owner |
 | Keycloak upgrade | not before 2026-12-30 12:04 UTC; steps under "Open after this fix" of the NSS fix |
-| Slice 7: server and public overlay | brief not written; needs the owner decisions above |
-| Slice 8: demo sign-in | brief not written |
+| Slice 7: server and public overlay | brief written 2026-12-26 (`slice-7-brief.md`): 7a-1 and 7a-2 need neither the account nor the domain, 7b needs both; both design challenges done 2026-12-26 (`build/reports/slice-7/`: sound; 1 blocker, 12 major, all accepted as A1 to A22); the owner accepted all six recommendations 2026-12-26. Implementation (7a-1 first) starts after `fix/scan-gate-boot` merges |
+| Slice 8: demo sign-in | brief written 2026-12-26 (`slice-8-brief.md`); both design challenges done 2026-12-26 (`build/reports/slice-8/`: sound, no blocker, all findings accepted as B1 to B20); the owner accepted all three recommendations 2026-12-26. Implementation starts after `fix/scan-gate-boot` merges; it does not need slice 7 |
 | Go live | after the scan gate fix, the Spring Boot and Keycloak upgrades and slices 7 and 8 |
 | Walkthrough | chapter 0 (slice 0) is next |
 
