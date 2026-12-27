@@ -1,6 +1,6 @@
 # The kind stack with every image pulled by digest from GHCR (shop) or its upstream registry (Valkey, Mailpit).
 # The comment lines and the images: block below are rewritten by make gitops-bump; make k8s-gitops-guard and make verify-images define their shape.
-# source-commit: 72a145bbbf705a8c85af1b08c17e6ccbe5389b96
+# source-commit: ae165baa796c5ad33fef81808426a316691e1e59
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: shop
@@ -11,13 +11,13 @@ components:
 images:
   - name: shop-api
     newName: ghcr.io/alui07/shop/api
-    digest: sha256:dae4e27fb9f91058c6b9cf6774633165dfd1f1e2b64ca651d0cad844e927db64
+    digest: sha256:1b288993ca838a75256408171bd7f018d22c2fd6b4d6d67ea9cce83c7abff1a0
   - name: shop-web
     newName: ghcr.io/alui07/shop/web
-    digest: sha256:aec84f283bfd3009d8730d775a2ce972f7d6c661e63758fd5c95949c68bb8062
+    digest: sha256:3155516397ac2b7365cfaf17c2d1f8bec75249a026d908a56df1876f98ae3255
   - name: shop-keycloak
     newName: ghcr.io/alui07/shop/keycloak
-    digest: sha256:60569dfdc0e054beb6a681ddb4a3b5055be964f3aa5283d73097fc4be1a6e52d
+    digest: sha256:a40720aa023902f14c13a4ba58da218ce94ed5f45ad0e15be09bd7c89b3568cb
   # Valkey and Mailpit equal VALKEY_IMAGE and MAILPIT_IMAGE in deploy/versions.mk (the guard requires it).
   - name: valkey-image-placeholder
     newName: valkey/valkey
