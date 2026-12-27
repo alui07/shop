@@ -263,7 +263,7 @@ R2 and R40 narrow for the public site; R4 now also applies to the owner's privat
 
 1. **No public sign-in page at launch.** Visitors would only have "Try the demo"; you sign in through your private connection. The alternative is a public login page that only you could use, which invites password guessing. **Recommended: no public sign-in.** It returns with registration.
 2. **How you reach the private side.** An SSH tunnel: nothing extra to install and no new account, but the SSH port is open and you start a command first. Or Tailscale: more convenient and no open SSH port, but another company and another program on the server. **Recommended: SSH tunnel**; switching later changes no app config.
-3. **Automatic restarts.** Some security updates need a reboot, about 3 minutes offline (149 to 159 s in the rehearsal). **Recommended: allow it, at 04:30 UTC**, only when an update asks for it.
+3. **Automatic restarts.** Some security updates need a reboot, about 3 minutes offline (149 to 159 s in the rehearsal). **Recommended: allow it, at 11:00 UTC**, only when an update asks for it.
 4. **Uptime service.** **Recommended: UptimeRobot's free plan**: 5-minute checks and email alerts. You create the account, and it learns only the public address.
 
 When 7a-2 merges, please add `public-e2e` to the required checks on `main` (a repository setting).
@@ -327,4 +327,20 @@ Both challengers call the architecture sound. All findings are accepted; both re
 5. **No Keycloak admin console at launch.** `launch-plan.md` promised private access to it, but it does not work well here: creating its temporary admin needs Keycloak stopped, which Argo CD undoes, and the realm is imported again at every start, so changes made in the console are lost. Users and settings change through the repo's realm file instead. The admin pages of the shop itself are not affected. **Recommended: leave it out.** Then `/admin` and `/realms/master` are not routed on the private side either.
 6. **Connection limits on the public gateway.** The per-IP limits count requests, not open connections, so one address could tie up the small server by holding many open. The fix belongs in `deploy/k8s/base/gateway.yaml`, which is protected and needs your explicit approval. **Recommended: allow one change there: a connection limit and request timeouts.**
 
-**Decided by the owner 2026-12-26:** all six recommendations accepted: no public sign-in page at launch; SSH tunnel; automatic restarts at 04:30 UTC when an update needs one; UptimeRobot's free plan; no Keycloak admin console; connection limits and request timeouts in `deploy/k8s/base/gateway.yaml` (this approves that one change to the protected file, nothing else in it).
+**Decided by the owner 2026-12-26:** all six recommendations accepted: no public sign-in page at launch; SSH tunnel; automatic restarts at 11:00 UTC when an update needs one; UptimeRobot's free plan; no Keycloak admin console; connection limits and request timeouts in `deploy/k8s/base/gateway.yaml` (this approves that one change to the protected file, nothing else in it).
+
+**Interface of 7a-1 (orchestrator, 2026-12-26)**
+
+- **A23.** The scripts, the workflow and the docs meet at these names. `<arch>` is `amd64` or `arm64`; repository names and `PUBLISH_DIR` (`build/publish`) stay as they are.
+  - `make publish PUBLISH_TAG=sha-<commit> PUBLISH_ARCH=<arch>` checks that each local image is `linux/<arch>`, pushes it as `sha-<commit>-<arch>` and writes `platform-digests-<arch>.env`, in the format of `digests.env` (three digests, `SOURCE_COMMIT`), with platform digests.
+  - `make sbom` keeps writing `<name>.spdx.json`. New: it also writes `sbom.sha256`, the `sha256sum` lines of `api.spdx.json`, `web.spdx.json` and `keycloak.spdx.json`, in that order.
+  - Each build leg uploads the three SBOMs and `sbom.sha256` as artifact `sbom-<arch>` and outputs `needed_<arch>`, `api_digest_<arch>`, `web_digest_<arch>`, `keycloak_digest_<arch>`, `source_commit_<arch>` and `sbom_sha256_<arch>` (the SHA-256 of `sbom.sha256`).
+  - `index` runs when either leg reports `needed` true, and fails unless both do. It writes both `platform-digests-<arch>.env` files from the outputs, puts the artifacts in `sbom/<arch>/`, checks the hash of each `sbom.sha256` and then the files against it.
+  - `make publish-index PUBLISH_TAG=sha-<commit>` reads the two `platform-digests-<arch>.env`, does A1's checks on the children, creates the three indexes as `sha-<commit>`, checks each with `check-index.sh`, and writes `digests.env` with the index digests.
+  - `make verify-images` gets no new parameter. With `DIGESTS_ENV` (just published) every digest must be an index. With `OVERLAY_FILE` a single manifest is still accepted until 7b (Transition). The SBOM is checked on each child of an index.
+  - `index` has the outputs `needed`, `api_digest`, `web_digest`, `keycloak_digest` and `source_commit` that `bump-digests` and `open-digest-pr` read from `publish` today.
+
+**From review round 1 of 7a-1 (2026-12-26)**
+
+- **A24.** `check-index.sh` accepts only known keys, exactly spelled and without duplicates, in an index and at the top level of a single manifest: jq and Go read other spellings and duplicates differently, so a signed index could list other children for a container runtime than for our checks. `publish-index.sh` takes the digest from the create call, never from the tag it just wrote.
+- **A25.** A1's "builds nothing" means no shop image. `index` still builds the `k8s-tools` image, as every job that uses these make targets does; R80 says so.

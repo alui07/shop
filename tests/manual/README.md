@@ -296,6 +296,15 @@ Run these on `make dev` (http://localhost:5173, Mailpit on http://localhost:8025
     6. Confirm the merge's `CI` run: `publish` is skipped or a no-op (only the gitops overlay changed), so no new pull request appears.
   - Expected: `cosign verify` and both attestation checks pass on the pushed digests; the digest pull request merges; no second pull request follows. If `cosign verify-attestation` cannot find the `actions/attest` bundles (brief spike S1), the fix is verification with `gh attestation verify`; record it in the brief's amendments.
 
+- [ ] **First two-platform publish on `main` (slice 7a-1)**
+  - Why manual: the Arm runner, the real index, `actions/attest` on it and admission of it happen only after the merge; the dry run uses a stand-in second platform.
+  - Steps:
+    1. Watch the `CI` run on `main` after the merge: both `publish` legs, then `index`, `bump-digests` and `open-digest-pr`.
+    2. For each of `api`, `web` and `keycloak`, run `docker buildx imagetools inspect ghcr.io/alui07/shop/<name>:sha-<merge commit>`.
+    3. On the pull request "Deploy <merge commit>", wait for `gitops-verify` and `cluster-e2e`, then merge it.
+    4. On a fresh kind cluster (`make cluster-up gitops-up admission-up`), run `make gitops-status admission-check`.
+  - Expected: every index lists `linux/amd64` and `linux/arm64`; both checks pass on the pull request; after the merge the shop is synced on the new digests and `admission-check` passes. If `actions/attest` or policy-controller rejects the index, fix forward and record it in the slice 7 brief's amendments.
+
 - [ ] **Rotate the App key on suspicion (slice 6a)**
   - Why manual: it is an account setting.
   - Steps: open the App's settings, Private keys, generate a new key, replace secret `GITOPS_APP_PRIVATE_KEY` in environment `gitops-bot`, then delete the old key on the App page. Review the App page's key usage and the repository's recent branches and pull requests for anything the App opened that you did not expect. Close such pull requests.

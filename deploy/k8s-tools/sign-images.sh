@@ -8,7 +8,7 @@ set -euo pipefail
 : "${DIGESTS_ENV:?}"
 if [ -z "${SIGN_KEY:-}" ]; then
   [ -n "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ] && [ -n "${ACTIONS_ID_TOKEN_REQUEST_TOKEN:-}" ] \
-    || die "keyless signing needs the GitHub Actions OIDC token (job permission id-token: write); it only runs in the publish job"
+    || die "keyless signing needs the GitHub Actions OIDC token (job permission id-token: write); it only runs in the index job"
 fi
 
 resolved=$(tools_run -- sh deploy/k8s-tools/resolve-digests.sh env "$DIGESTS_ENV")
