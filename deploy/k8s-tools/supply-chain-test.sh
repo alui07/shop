@@ -1,6 +1,6 @@
 #!/bin/bash
-# Offline tests (plan A12) of bump-gitops-digests.sh, resolve-digests.sh, check-attestation.sh and check-signature-output.sh against a fixture
-# git repository built under $TEST_DIR. Every negative case must fail with its own message, so a case cannot pass for the wrong reason.
+# Offline tests of the bump, resolve and check scripts against a fixture git repository built under $TEST_DIR, and of publish-images.sh,
+# publish-index.sh and verify-images.sh against a fake registry. Every negative case must fail with its own message, so it cannot pass for the wrong reason.
 set -euo pipefail
 . "$(dirname "$0")/host-lib.sh"
 
@@ -285,6 +285,8 @@ done
 
 expect_ok "make verify-images no longer mentions SKIP_BOOTSTRAP" bash -c \
   "! SKIP_BOOTSTRAP=1 make -n verify-images OVERLAY_FILE=$rel/real/target.yaml | grep -q SKIP_BOOTSTRAP"
+
+. "$here/testdata/index-cases.sh"
 
 echo "== head-argocd-pins.sh"
 pins_dir=$TEST_DIR/pins

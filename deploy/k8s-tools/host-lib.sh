@@ -28,6 +28,16 @@ tools_run() {
   docker run --rm --pull=never -i --network none --user "$HOST_UID:$HOST_GID" -v "$PWD:/work:ro" -w /work "${flags[@]}" "$K8S_TOOLS_IMAGE" "$@"
 }
 
+# inspect_raw REF FILE: the manifest bytes exactly as the registry holds them.
+inspect_raw() {
+  docker buildx imagetools inspect --raw "$1" > "$2" || die "could not read the manifest of $1"
+}
+
+# check_index MODE DIGEST FILE: see check-index.sh.
+check_index() {
+  tools_run -- sh deploy/k8s-tools/check-index.sh "$1" "$2" < "$3"
+}
+
 # load_digests: reads KEY=value lines (from resolve-digests.sh) on stdin into API_DIGEST, WEB_DIGEST, KEYCLOAK_DIGEST and SOURCE_COMMIT.
 load_digests() {
   local key value

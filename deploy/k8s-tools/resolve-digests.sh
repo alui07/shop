@@ -1,6 +1,6 @@
 #!/bin/sh
 # Prints the validated digests and commit to verify as KEY=value lines.
-#   resolve-digests.sh env FILE               digests.env as `make publish` wrote it
+#   resolve-digests.sh env FILE               digests.env of `make publish-index`, or a platform-digests-<arch>.env of `make publish`
 #   resolve-digests.sh overlay HEAD [BASE]    the GitOps overlay of a pull request head, with the base overlay when there is one
 # Run in the k8s-tools container with the repository at /work. MAIN_REF (default origin/main) is the history a deployed commit must be on.
 set -eu
