@@ -1,0 +1,12 @@
+[
+  {"name": "bad-autoscaler-present", "expect": "no HorizontalPodAutoscaler is allowed", "base_edit": {"components/public/kustomization.yaml": "/# One replica on a two-CPU/,$d"}},
+  {"name": "bad-two-api-replicas", "expect": "Deployment api must have exactly one replica", "base_edit": {"components/public/kustomization.yaml": "/^      name: api$/,/^      name: keycloak$/ s/replicas: 1/replicas: 2/"}},
+  {"name": "bad-extra-profile", "expect": "must set SPRING_PROFILES_ACTIVE exactly once, to seed", "base_edit": {"components/public/kustomization.yaml": "/^      name: api$/,/^      name: keycloak$/ s/value: seed/value: seed,dev/"}},
+  {"name": "bad-profile-through-json", "expect": "env SPRING_APPLICATION_JSON can change the profile or provider", "overlay_jq": "api_env(\"SPRING_APPLICATION_JSON\"; \"{}\")"},
+  {"name": "bad-profile-through-java-option", "expect": "env JAVA_TOOL_OPTIONS can change the profile or provider", "overlay_jq": "api_env(\"JAVA_TOOL_OPTIONS\"; \"-Dspring.profiles.active=dev\")"},
+  {"name": "bad-payment-provider", "expect": "must set SHOP_PAYMENT_PROVIDER exactly once, to fake", "base_edit": {"components/public/kustomization.yaml": "/^      name: api$/,/^      name: keycloak$/ s/value: fake/value: stripe/"}},
+  {"name": "bad-localhost", "expect": "not allowed on the public server: http://localhost:9000", "overlay_jq": "api_env(\"SHOP_EXTRA_URL\"; \"http://localhost:9000\")"},
+  {"name": "bad-test-user-secret", "expect": "not allowed on the public server: keycloak-test-users", "overlay_jq": "add(\"Deployment\"; \"keycloak\"; \"/spec/template/spec/volumes/-\"; {name: \"test-users\", secret: {secretName: \"keycloak-test-users\"}})"},
+  {"name": "bad-second-realm-user", "expect": "the realm users must be exactly the owner", "base_edit": {"components/public/keycloak/shop-users-0.json": "s/\"users\": \\[/\"users\": [{\"username\": \"guest\"},/"}},
+  {"name": "bad-literal-owner-password", "expect": "the realm users must be exactly the owner", "base_edit": {"components/public/keycloak/shop-users-0.json": "s/\\${SHOP_OWNER_PASSWORD}/hunter2/"}}
+]

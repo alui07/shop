@@ -1,0 +1,9 @@
+[
+  {"name": "bad-admin-proxy-node-port", "expect": "server/envoy-proxy-admin.yaml must be exactly EnvoyProxy shop-admin-proxy with envoyService type ClusterIP", "deploy_sed": {"server/envoy-proxy-admin.yaml": "s/type: ClusterIP/type: NodePort/"}},
+  {"name": "bad-admin-proxy-second-object", "expect": "server/envoy-proxy-admin.yaml must be exactly", "deploy_sed": {"server/envoy-proxy-admin.yaml": "$a---\\napiVersion: v1\\nkind: Service\\nmetadata:\\n  name: extra\\nspec:\\n  type: NodePort"}},
+  {"name": "bad-admin-deny-policy-changed", "expect": "server/network-policies-admin.yaml NetworkPolicy/envoy-gateway-system/shop-admin-deny-ingress spec.podSelector", "deploy_sed": {"server/network-policies-admin.yaml": "s|owning-gateway-name: shop-admin|owning-gateway-name: none|"}},
+  {"name": "bad-k3s-node-port-range", "expect": "server/k3s-config.yaml service-node-port-range: expected \"80-443\", found \"80-32767\"", "deploy_sed": {"server/k3s-config.yaml": "s/80-443/80-32767/"}},
+  {"name": "bad-k3s-duplicate-key", "expect": "server/k3s-config.yaml: ", "deploy_sed": {"server/k3s-config.yaml": "$asecrets-encryption: false"}},
+  {"name": "bad-solver-service-type", "expect": "solvers.0.http01.gatewayHTTPRoute.serviceType: expected \"ClusterIP\", found \"NodePort\"", "deploy_sed": {"server/issuer-production.yaml": "s/serviceType: ClusterIP/serviceType: NodePort/"}},
+  {"name": "bad-unchecked-server-manifest", "expect": "unchecked manifest in", "deploy_files": {"server/extra.yaml": "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: extra\n"}}
+]

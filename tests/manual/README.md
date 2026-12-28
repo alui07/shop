@@ -414,6 +414,25 @@ Run these on `make dev` (http://localhost:5173, Mailpit on http://localhost:8025
   - Steps: replace them, run `make k8s-cloud-guard`, then work through the guide's first-run checks on a staging cluster.
   - Expected: every check passes; record the External Secrets and cert-manager versions you installed, with the date.
 
+## Public server (slice 7)
+
+The server steps for slice 7b are in [the server runbook](../../docs/server-runbook.md). Tick them there as you go.
+
+- [ ] **Required checks on `main`**
+  - Why manual: it is a repository setting that only the owner can change.
+  - Steps: in the ruleset for `main`, add `public-e2e` once the job has run on a pull request, and confirm `gitops-verify` is listed.
+  - Expected: both are required. The server has no admission control, so `gitops-verify` is the signature check.
+
+- [ ] **Argo CD deploys `overlays/public` from `main` on local k3s (once, after 7a-2 merges)**
+  - Why manual: it needs `main` to hold the overlay, and CI must test the pull request's own files, not `main`'s. Not run yet.
+  - Steps: from a clean checkout of `main`, run `make public-up`. `platform.sh --application` refuses the `example.com` name, so apply the Application by hand, in this throwaway cluster only: `docker exec -i shop-public kubectl patch --local -f - --type merge -p '{"spec":{"source":{"path":"deploy/k8s/overlays/public"}}}' -o yaml < deploy/gitops/application.yaml | docker exec -i shop-public kubectl apply --server-side --field-manager=shop-deploy -f -`. Watch `docker exec shop-public kubectl -n argocd get application shop` until `Synced` and `Healthy`. Seed the stock with `make -s --eval='one: ; $(PUBLIC_RUN) sh deploy/server/seed-stock.sh' one`, then run `make public-e2e PUBLIC_IMAGES=published` and `make public-down`.
+  - Expected: Argo CD syncs the overlay with the GHCR digests and every check passes.
+
+- [ ] **Real server, tunnel, certificate and uptime check (7b)**
+  - Why manual: it needs the Oracle account, the server, the domain and the owner's machine.
+  - Steps: work through [the server runbook](../../docs/server-runbook.md) from "What you need first".
+  - Expected: every check in the runbook passes. Record the reboot time, the rebuild time and the memory use in `docs/plans/STATUS.md`.
+
 ## Recurring
 
 - [ ] **Content Security Policy in browser dev tools, on the built image**

@@ -5,7 +5,8 @@
 #   yaml-json <in.yaml> <out.json>            split into documents, parse each with Helm's parser, write one v1 List
 #   values-json <values.yaml> <out.json>      Helm's values loader (all documents merged), checked by make/gitops-values.jq, write the values as JSON
 #   check <route|project|application> <in.yaml> [<out.json> [<whitelist.tsv>]]   yaml-json, then the jq program of that kind (whitelist: project only)
-#   check-tree <stage> <trust dir> <valkey image> <mailpit image>   one container: the staged overlay, every kustomization, the render and the AppProject and Application, checked as parsed JSON (make/gitops-guard.sh)
+#   check-tree <stage> <trust dir> <valkey image> <mailpit image> <gitops|public> [update]   one container: the staged overlay, every kustomization, the render and the
+#                                             AppProject and Application, checked as parsed JSON (make/gitops-guard.sh); update writes <stage>/expected.new.json
 #   trust-check <source dir> <out dir>        check project.yaml, application.yaml, argocd-route.yaml and argocd-values.yaml; write project.json, application.json,
 #                                             route.json, values.json and whitelist.tsv to the out directory (none of them remain after a failure)
 # Environment: K8S_TOOLS_IMAGE (required), RUN_USER (uid:gid, default the caller's).
@@ -77,10 +78,18 @@ trust_check() {
 check_tree() {
 	stage=$1; trust=$2
 	safe_name "stage directory" "$stage"; safe_name "trust directory" "$trust"
-	result=$(isolated_tools -v "$repo_root/$stage:/stage:ro" -v "$repo_root/$trust:/trust:ro" \
-		"$K8S_TOOLS_IMAGE" sh make/gitops-yaml-tools.sh check-tree /stage /trust "$3" "$4") \
-		|| { printf '%s\n' "gitops-guard: the tree check did not finish" >&2; return 1; }
-	print_errors gitops-guard "tree check" "$result"
+	# GUARD_IN_TOOLS: make public-guard-test runs many cases inside one tools container, where there is no Docker to start another.
+	if [ -n "${GUARD_IN_TOOLS:-}" ]; then
+		result=$(sh make/gitops-yaml-tools.sh check-tree "$stage" "$trust" "$3" "$4" "$5" "${6:-}")
+	else
+		result=$(isolated_tools -v "$repo_root/$stage:/stage:ro" -v "$repo_root/$trust:/trust:ro" \
+			"$K8S_TOOLS_IMAGE" sh make/gitops-yaml-tools.sh check-tree /stage /trust "$3" "$4" "$5" "${6:-}")
+	fi || { printf '%s\n' "gitops-guard: the tree check did not finish" >&2; return 1; }
+	print_errors gitops-guard "tree check" "$(printf '%s\n' "$result" | sed '/^SNAP /d')" || return 1
+	[ -z "${6:-}" ] && return 0
+	snapshot=$(printf '%s\n' "$result" | sed -n 's/^SNAP //p')
+	[ -n "$snapshot" ] || { printf '%s\n' "gitops-guard: the update left no expected file" >&2; return 1; }
+	write_file "$snapshot" "$stage/expected.new.json"
 }
 
 command=${1:-}
@@ -89,7 +98,7 @@ case "$command" in
 yaml-json) [ $# -eq 2 ] || die "usage: yaml-json <in.yaml> <out.json>"; yaml_json "$1" "$2" ;;
 values-json) [ $# -eq 2 ] || die "usage: values-json <values.yaml> <out.json>"; values_json "$1" "$2" ;;
 check) [ $# -ge 2 ] && [ $# -le 4 ] || die "usage: check <kind> <in.yaml> [<out.json> [<whitelist.tsv>]]"; check_file "$@" ;;
-check-tree) [ $# -eq 4 ] || die "usage: check-tree <stage> <trust dir> <valkey image> <mailpit image>"; check_tree "$@" ;;
+check-tree) [ $# -ge 5 ] && [ $# -le 6 ] || die "usage: check-tree <stage> <trust dir> <valkey image> <mailpit image> <gitops|public> [update]"; check_tree "$@" ;;
 trust-check) [ $# -eq 2 ] || die "usage: trust-check <source dir> <out dir>"; trust_check "$1" "$2" ;;
 *) die "unknown command '$command'" ;;
 esac

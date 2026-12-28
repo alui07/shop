@@ -1,0 +1,8 @@
+# The local proof only (platform.sh --local).
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: shop
+  namespace: shop
+spec:
+  selfSigned: {}

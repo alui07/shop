@@ -1,5 +1,6 @@
 #!/bin/sh
-# Prints the deploy mode of the cluster-e2e job: gitops when a pull request changes only files under deploy/k8s/overlays/gitops, otherwise local.
+# Prints the deploy mode of the cluster-e2e job: gitops when a pull request changes only files under deploy/k8s/overlays/gitops or
+# deploy/k8s/overlays/public, otherwise local.
 # Environment: EVENT_NAME, BASE_SHA and HEAD_SHA (the pull request's, 40 lowercase hex). Run in the repository with both commits fetched.
 # Fails closed: a bad SHA fails the job; an empty diff or a quoted path (git quotes unusual names) means local.
 set -eu
@@ -14,7 +15,7 @@ if [ "$EVENT_NAME" = "pull_request" ]; then
   # Not a pipe into the loop: the loop must set mode in this shell.
   while IFS= read -r path; do
     case "$path" in
-      deploy/k8s/overlays/gitops/*) ;;
+      deploy/k8s/overlays/gitops/* | deploy/k8s/overlays/public/*) ;;
       *) mode=local ;;
     esac
   done <<EOT

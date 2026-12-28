@@ -1,0 +1,36 @@
+# Probe pod for the public overlay, applied by network-policy-test.sh when NETPOL_VARIANT=public, after the shop and argocd probes.
+# It carries the labels of the private shop-admin Envoy; netpol-probe-envoy (argocd probes) stands for the public one.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: netpol-probe-envoy-admin
+  namespace: envoy-gateway-system
+  labels:
+    shop.dev/netpol-probe: 'true'
+    gateway.envoyproxy.io/owning-gateway-name: shop-admin
+    gateway.envoyproxy.io/owning-gateway-namespace: shop
+spec:
+  automountServiceAccountToken: false
+  terminationGracePeriodSeconds: 1
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 26
+    runAsGroup: 26
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: probe
+      image: PROBE_IMAGE
+      command: ['sleep', '600']
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: [ALL]
+      resources:
+        requests:
+          cpu: 10m
+          memory: 16Mi
+        limits:
+          cpu: 100m
+          memory: 64Mi

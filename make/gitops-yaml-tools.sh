@@ -2,12 +2,13 @@
 # The part of make/gitops-yaml.sh that runs inside the k8s-tools image (offline, read-only mounts). Except for check-tree, the repository is mounted at /work, current directory /work;
 # check-tree sees the tooling at /tools (current directory), the staged k8s tree at /stage and the trust files at /trust, and nothing else of the repository (T22).
 # Usage: gitops-yaml-tools.sh yaml-json <in.yaml> | check <route|project|application> <in.yaml> | values-json <values.yaml>
-#        | check-tree <stage> <trust dir> <valkey image> <mailpit image> | check-kustomization <stage> <file>
+#        | check-tree <stage> <trust dir> <valkey image> <mailpit image> <gitops|public> [update] | check-kustomization <stage> <file>
 # Standard output: for yaml-json, check and values-json the first line is the JSON (a v1 List of the documents, or the merged values); the following lines are "ERR <reason>" and, for project, "WL <group><TAB><kind>".
-# For check-tree every line is "ERR <reason>" (none: the input passed).
+# For check-tree every line is "ERR <reason>" (none: the input passed); with update, the lines "SNAP <line>" are the new expected file of the public overlay.
 set -u
 tool_prefix=gitops-yaml
 . make/yaml-lib.sh
+[ -z "${GUARD_PARSE_CACHE:-}" ] || . make/gitops-parse-cache.sh
 
 check_kustomization() {
 	stage=$1; file=$2
@@ -97,15 +98,27 @@ check_trust() {
 	fi
 	if parse_into parse_documents "$trust/application.yaml" "Application"; then
 		run_jq Application make/gitops-application.jq | sed 's/^ERR /ERR Application: /'
+		[ "$2" != public ] || check_patched_application
 	fi
 }
 
+# A14: deploy/server/platform.sh points the Application at overlays/public with a merge patch of spec.source.path; the same change is applied here.
+check_patched_application() {
+	public_path=deploy/k8s/overlays/public
+	if ! jq -c --arg path "$public_path" '.items[].spec.source.path = $path' "$scratch/json" > "$scratch/patched.json" 2> "$scratch/err"; then
+		report_jq_failure "patched Application" "$scratch/err"
+		return 0
+	fi
+	cp "$scratch/patched.json" "$scratch/json"
+	run_jq "patched Application" make/gitops-application.jq --arg path "$public_path" | sed 's/^ERR /ERR Application as platform.sh patches it: /'
+}
+
 check_tree() {
-	stage=$1; trust=$2; valkey=$3; mailpit=$4
+	stage=$1; trust=$2; valkey=$3; mailpit=$4; name=$5; update=$6
 	scratch=$(mktemp -d) || die "cannot create a scratch directory"
 	trap 'rm -rf -- "$scratch"' EXIT
 	. deploy/k8s-tools/overlay-lib.sh
-	overlay=$stage/k8s/overlays/gitops/kustomization.yaml
+	overlay=$stage/k8s/overlays/$name/kustomization.yaml
 	check_overlay "$overlay" "$valkey" "$mailpit"
 	find "$stage/k8s" -type f \( -name kustomization.yaml -o -name kustomization.yml -o -name Kustomization \) -exec sh -c '
 		stage=$1; shift
@@ -113,14 +126,15 @@ check_tree() {
 			sh make/gitops-yaml-tools.sh check-kustomization "$stage" "$file" ||
 				printf "ERR %s: the kustomization check did not finish\n" "$(printf "%s" "${file#"$stage/"}" | tr -c "A-Za-z0-9 .,:_/@()=+[]-" "?")"
 		done' sh "$stage" {} +
-	check_trust "$trust"
+	check_trust "$trust" "$name"
 	base_cnpg_images "$stage/k8s/base"
-	if ! kubectl kustomize "$stage/k8s/overlays/gitops" > "$scratch/render.yaml" 2> "$scratch/err"; then
+	if ! kubectl kustomize "$stage/k8s/overlays/$name" > "$scratch/render.yaml" 2> "$scratch/err"; then
 		report_stderr "kustomize failed on the overlay" "$scratch/err"
 		return 0
 	fi
 	parse_into parse_documents "$scratch/render.yaml" "render" || return 0
 	run_jq render make/gitops-render.jq --arg valkey "$valkey" --arg mailpit "$mailpit" --argjson shop "$shop" --argjson cnpg "$cnpg" --argjson whitelist "$whitelist"
+	[ "$name" != public ] || check_public "$stage" "$update"
 }
 
 command=${1:-}
@@ -143,8 +157,9 @@ values-json)
 	printf '%s\n' "$json"
 	[ -z "$result" ] || printf '%s\n' "$result" ;;
 check-tree)
-	[ $# -eq 5 ] || die "usage: check-tree <stage> <trust dir> <valkey image> <mailpit image>"
-	check_tree "$2" "$3" "$4" "$5" ;;
+	[ $# -eq 7 ] || die "usage: check-tree <stage> <trust dir> <valkey image> <mailpit image> <gitops|public> <update or empty>"
+	[ "$6" != public ] || . make/gitops-yaml-public.sh
+	check_tree "$2" "$3" "$4" "$5" "$6" "$7" ;;
 check-kustomization)
 	[ $# -eq 3 ] || die "usage: check-kustomization <stage> <file>"
 	check_kustomization "$2" "$3" ;;

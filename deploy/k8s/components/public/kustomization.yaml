@@ -1,0 +1,109 @@
+# The public server (slice 7). Gateway shop is on the internet with an allow-list of paths; Gateway shop-admin is ClusterIP,
+# reached through the owner's SSH tunnel, and carries the whole site and Keycloak. Needs component mailpit.
+# The hostname pellandmarsh.example.com is reserved until the domain is bought.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+resources:
+  - admin-gateway.yaml
+  - redirect-route.yaml
+  - envoy-proxy.yaml
+  - network-policies-public.yaml
+configMapGenerator:
+  # The hash suffix changes with the content, so an edited users file rolls the Keycloak pod.
+  - name: keycloak-owner-user
+    files:
+      - shop-users-0.json=keycloak/shop-users-0.json
+# The Deployment patches are inline: Trivy scans a patch file as a whole Deployment and reports the security settings it leaves to base.
+patches:
+  - target:
+      kind: Gateway
+      name: shop
+    path: public-gateway.yaml
+  - path: public-route.yaml
+  - path: keycloak-route.yaml
+  - target:
+      kind: Deployment
+      name: api
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: api
+      spec:
+        replicas: 1
+        template:
+          spec:
+            containers:
+              - name: api
+                env:
+                  - name: SHOP_PAYMENT_PROVIDER
+                    value: fake
+                  - name: SPRING_MAIL_HOST
+                    value: mailpit
+                  - name: SPRING_MAIL_PORT
+                    value: '1025'
+                  - name: SPRING_PROFILES_ACTIVE
+                    value: seed
+                  - name: SHOP_CHECKOUT_MAX_RESERVED_PER_PRODUCT
+                    value: '3'
+                  - name: SHOP_PUBLIC_ORIGIN
+                    value: https://pellandmarsh.example.com
+                  - name: SHOP_AUTH_ISSUER
+                    value: https://pellandmarsh.example.com:8089/realms/shop
+                  - name: SHOP_AUTH_INTERNAL_REALM_URL
+                    value: http://keycloak:8080/realms/shop
+  - target:
+      kind: Deployment
+      name: keycloak
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: keycloak
+      spec:
+        template:
+          spec:
+            initContainers:
+              - name: import
+                command:
+                  - bash
+                  - -c
+                  - ': "${SHOP_AUTH_CLIENT_SECRET:?}" "${SHOP_PUBLIC_ORIGIN:?}" "${SHOP_OWNER_PASSWORD:?}" "${SHOP_SMTP_HOST:?}"; exec /opt/keycloak/bin/kc.sh import --dir /opt/keycloak/data/import --override true --optimized'
+                env:
+                  - name: SHOP_PUBLIC_ORIGIN
+                    value: https://pellandmarsh.example.com
+                  - name: SHOP_OWNER_PASSWORD
+                    valueFrom:
+                      secretKeyRef:
+                        name: keycloak-owner
+                        key: SHOP_OWNER_PASSWORD
+                volumeMounts:
+                  - name: users
+                    mountPath: /opt/keycloak/data/import/shop-users-0.json
+                    subPath: shop-users-0.json
+                    readOnly: true
+            containers:
+              - name: keycloak
+                env:
+                  - name: KC_HOSTNAME
+                    value: https://pellandmarsh.example.com:8089
+                  - name: KC_PROXY_HEADERS
+                    value: xforwarded
+                  - name: KC_PROXY_TRUSTED_ADDRESSES
+                    value: 10.244.0.0/16
+                # Ten minutes: a start on the server's two CPUs can take longer than base's four.
+                startupProbe:
+                  failureThreshold: 120
+            volumes:
+              - name: users
+                configMap:
+                  name: keycloak-owner-user
+  - path: keycloak-ingress.yaml
+  - path: mailpit-ingress.yaml
+  # One replica on a two-CPU server, so no autoscaler.
+  - patch: |-
+      $patch: delete
+      apiVersion: autoscaling/v2
+      kind: HorizontalPodAutoscaler
+      metadata:
+        name: api

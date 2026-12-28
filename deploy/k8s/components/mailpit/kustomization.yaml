@@ -1,0 +1,6 @@
+# The mail sink and its NetworkPolicies, shared by components/kind and overlays/public. No route: each user of this component decides how it is reached.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+resources:
+  - mailpit.yaml
+  - network-policies-mail.yaml

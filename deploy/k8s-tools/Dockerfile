@@ -13,7 +13,7 @@ ENV CGO_ENABLED=0 GOTOOLCHAIN=local GOFLAGS=-trimpath GOBIN=/out
 RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
     go install "sigs.k8s.io/kind@${KIND_VERSION}" && \
-    go install "helm.sh/helm/v4/cmd/helm@${HELM_VERSION}"
+    go install -ldflags "-X helm.sh/helm/v4/internal/version.version=${HELM_VERSION}" "helm.sh/helm/v4/cmd/helm@${HELM_VERSION}"
 
 FROM ${ALPINE_IMAGE}
 ARG GIT_APK_VERSION

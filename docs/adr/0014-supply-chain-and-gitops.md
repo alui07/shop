@@ -1,6 +1,6 @@
 # ADR 0014: Supply chain, signing and the GitOps loop
 
-Status: accepted (slice 6, 2026-11-27; 6b part 2026-11-30; two-platform images, slice 7a-1, 2026-12-26: section "Images for Arm and x86 (7a-1)"). This file holds the 6a part (publish, attest, sign, verify, the GitOps overlay, the digest pull request) and the 6b part (Argo CD, admission, release and rollback, migration-lint; section "Decisions (6b)"). Owner decisions are D55 to D72 in `docs/plans/slice-6-brief.md` and D73 to D83 in `docs/plans/slice-6b-brief.md`; their amendments (A0 to A51, M1 to M49) override the bodies. Threat model: "Supply chain and delivery" in `docs/threat-model.md` (R78 to R92).
+Status: accepted (slice 6, 2026-11-27; 6b part 2026-11-30; two-platform images, slice 7a-1, 2026-12-26: section "Images for Arm and x86 (7a-1)"; a second overlay, slice 7a-2, 2026-12-27: section "Public overlay (7a-2)"). This file holds the 6a part (publish, attest, sign, verify, the GitOps overlay, the digest pull request) and the 6b part (Argo CD, admission, release and rollback, migration-lint; section "Decisions (6b)"). Owner decisions are D55 to D72 in `docs/plans/slice-6-brief.md` and D73 to D83 in `docs/plans/slice-6b-brief.md`; their amendments (A0 to A51, M1 to M49) override the bodies. Threat model: "Supply chain and delivery" in `docs/threat-model.md` (R78 to R92).
 
 ## Context
 
@@ -107,9 +107,20 @@ The public server of slice 7 is to be Arm, while kind and the fallback server ar
 
 **Rejected.** QEMU on one runner: slow for `kc.sh build`, needs a privileged third-party helper in the signing job, and gives no native Arm machine to test an image on. Arm only: kind on the laptop and the x86 fallback server need amd64. SBOMs on the index: nothing says which platform each describes.
 
+## Public overlay (7a-2)
+
+`deploy/k8s/overlays/public` is deployed by Argo CD on the public server (ADR 0018). It holds the same three shop digests, `# source-commit` and `images:` block as `overlays/gitops`.
+
+- **One pull request, two files.** `bump-digests` and `open-digest-pr` write both overlay files with the same script and digests, each hash-checked. A `# rollback-to:` line goes in both.
+- **No publish loop.** `publish-needed` treats a change under either overlay folder as "no new images", and `cluster-e2e-mode.sh` accepts both folders, so a digest pull request still tests the published images.
+- **One verification.** `make k8s-public-guard` requires the images and markers of both files to be equal, so `verify-images` on the gitops overlay covers both.
+- **The guard in `gitops-verify`.** It runs `main`'s guard on the pull request's `deploy/k8s`, `deploy/server`, the `deploy/kind` and `deploy/gitops` files the server installs from, and `make/public-render.expected.json`, and writes the diff of the expected file to the job summary. That reviewed diff is the control, as with the Argo CD expected file.
+- **No admission on the server.** `gitops-verify` is the only signature check before the server runs an image, so it must be a required check on `main`.
+- **Arm.** The CI job `public-e2e` builds the images on an Arm runner and runs them on k3s; on a digest pull request it runs the published Arm images.
+
 ## Consequences
 
-- A merge to `main` that passes CI produces three signed, attested two-platform images and one pull request that moves the deployed digests; nothing deploys until that pull request is reviewed and merged.
+- A merge to `main` that passes CI produces three signed, attested two-platform images and one pull request that moves the deployed digests in both overlays; nothing deploys until that pull request is reviewed and merged.
 - The first real run happens only on `main`. `make publish-needed` compares with `git diff --no-renames`, so a file moved into the overlay folder still counts as a code change. `make deploy` and `deploy-apply` refuse `OVERLAY=gitops|cloud` before building anything. Not provable before it: keyless signing under Docker, whether `verify --output json` prints `githubWorkflowSha` for a Fulcio certificate (enforced by the flag either way), the shape of `verify-attestation` output for `actions/attest` bundles (the dry run covers cosign-made ones), and anonymous pulls of public packages. Expect one fix-forward pull request for what the dry run cannot see (S1: whether `cosign verify-attestation` finds `actions/attest` bundles on GHCR; GHCR package visibility; the App token). If S1 fails, attestations are verified with `gh attestation verify` instead.
 - New GHCR packages start private. Until the owner makes them public, `gitops-verify` on a fork pull request cannot pull them; see the first-run steps in `tests/manual/README.md`.
 - Merge is the trust root: signatures prove that the `main` workflow built the image, not that the change was wise. Residuals are R78 to R92.

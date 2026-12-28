@@ -1,12 +1,13 @@
-# What the kind cluster adds to base: Mailpit, the EnvoyProxy (NodePort), the mail listener, the Keycloak users and the settings
+# What the kind cluster adds to base: Mailpit (component mailpit) with its route, the EnvoyProxy (NodePort), the mail listener, the Keycloak users and the settings
 # of the fake-payment, seeded, localhost-origin stack. Shared by overlays/local (images built on the host) and overlays/gitops
 # (images pinned by digest). Nothing here names an image tag, an imagePullPolicy or a placeholder.
 apiVersion: kustomize.config.k8s.io/v1alpha1
 kind: Component
 resources:
   - envoy-proxy.yaml
-  - mailpit.yaml
-  - network-policies-mail.yaml
+  - mail-route.yaml
+components:
+  - ../mailpit
 configMapGenerator:
   # The hash suffix changes with the content, so an edited users file rolls the Keycloak pod.
   - name: keycloak-users

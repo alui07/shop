@@ -68,6 +68,8 @@ DOCKER_CLI_IMAGE := docker:29.9.2-cli@sha256:5e6baf67325a79f64ed3bed6863954d5e05
 
 # renovate: datasource=docker depName=docker.io/envoyproxy/gateway-helm
 ENVOY_GATEWAY_CHART_VERSION := v1.10.0
+# sha256 of the chart file, for the server (platform.sh): the digest of the chart layer in the OCI manifest. Bump by hand with the version.
+ENVOY_GATEWAY_CHART_SHA256 := 0f72c9050c33dbaab39b865e8cb5ed77f263720b22368eda4ce687077649e659
 # The controller image equals the chart's appVersion; `make envoy-gateway-pin-check` (in k8s-lint) fails when its tag differs from ENVOY_GATEWAY_CHART_VERSION. Passed to the chart as global.images.envoyGateway.image,
 # which also covers certgen and the shutdown manager. The proxy image is the digest-pinned default compiled into that controller release.
 # renovate: datasource=docker depName=docker.io/envoyproxy/gateway
@@ -75,6 +77,8 @@ ENVOY_GATEWAY_IMAGE := docker.io/envoyproxy/gateway:v1.10.0@sha256:c2243d43518be
 # Calico is pinned in deploy/kind/calico/kustomization.yaml (manifest commit, image tags and digests), bumped by hand; Renovate is off for it.
 # renovate: datasource=helm depName=cloudnative-pg registryUrl=https://cloudnative-pg.github.io/charts
 CNPG_CHART_VERSION := 0.29.1
+# sha256 of the chart file, for the server (platform.sh): the `digest` of this version in https://cloudnative-pg.github.io/charts/index.yaml. Bump by hand with the version.
+CNPG_CHART_SHA256 := b53d3991fe84bcf38767e7702cae78666265427a127a26fff168ab4207d2b1df
 # Operator image of chart 0.29.1 (appVersion 1.30.1), passed to the chart as image.tag; it also becomes the init container of every instance pod. Bump together with CNPG_CHART_VERSION.
 # renovate: datasource=docker depName=ghcr.io/cloudnative-pg/cloudnative-pg
 CNPG_OPERATOR_IMAGE := ghcr.io/cloudnative-pg/cloudnative-pg:1.30.1@sha256:923c267ec29636db3bee20f993d0ec4973fa22998e1adad37da79e4d32b5bc07
@@ -130,3 +134,22 @@ POLICY_CONTROLLER_IMAGE := ghcr.io/sigstore/policy-controller/policy-controller:
 # Schema commits for k8s-lint; update by hand together with the node image and chart versions (the CRD schemas must match the charts).
 K8S_SCHEMAS_REF := 9367d1ce1c88b8bbf6ee06d0e80510f26394913f
 CRD_SCHEMAS_REF := 49729e49e8f062933e3716a26540d41b0cd0856c
+
+# The public server and its local proof (deploy/server, make/public.mk). k3s stays on the kind node's minor. The k3s hashes (release sha256sum-<arch>.txt and install.sh at the release tag) are bumped by hand with the image.
+# renovate: datasource=docker depName=rancher/k3s
+K3S_IMAGE := rancher/k3s:v1.36.8-k3s1@sha256:be6b5f16c4979560eb7a6450470bff646e84e7c1f00d6cfc473c6c0894b2a834
+K3S_ARM64_SHA256 := dff6dde891bb7f08b23b78380e000514688c02253843a3790e3ea917ddb1c233
+K3S_AMD64_SHA256 := 6f549a6b19f92a3626de9490ac63ae5286504e42de05aca58de85a7d95ac0ae8
+K3S_INSTALL_SHA256 := 46177d4c99440b4c0311b67233823a8e8a2fc09693f6c89af1a7161e152fbfad
+# The release tarballs of HELM_VERSION from get.helm.sh, for the server.
+HELM_ARM64_SHA256 := 8cf8f66ecbc252ac8f7f06cca68aba88508ddfde3a6a34feb1678ad1694b4f88
+HELM_AMD64_SHA256 := 0403a88ae20913d11b10a2467b50087721fea7581736da6b9d3992f5357fe54b
+# The chart's sha256 is the `digest` of this version in https://charts.jetstack.io/index.yaml. It and the five images (quay.io gives no release timestamps) are bumped by hand with the chart.
+# renovate: datasource=helm depName=cert-manager registryUrl=https://charts.jetstack.io
+CERT_MANAGER_CHART_VERSION := v1.21.4
+CERT_MANAGER_CHART_SHA256 := 5c5c7bc9ef81192ea5b4e3f32cf5d1524557d39c26b86ef4f3ebd96429750ae2
+CERT_MANAGER_CONTROLLER_IMAGE := quay.io/jetstack/cert-manager-controller:v1.21.4@sha256:797e6681925f16de9db1661c1aa59404ee47588e0a0a2ab2223a5747bc81a287
+CERT_MANAGER_WEBHOOK_IMAGE := quay.io/jetstack/cert-manager-webhook:v1.21.4@sha256:28d1af89de94754473c10924624a9089cf6eaaf5881e119ec2ea89a53ce71924
+CERT_MANAGER_CAINJECTOR_IMAGE := quay.io/jetstack/cert-manager-cainjector:v1.21.4@sha256:453ca3e493397081a3331ae22109eda02c37cda0f6798d6117c2645f3127f520
+CERT_MANAGER_ACMESOLVER_IMAGE := quay.io/jetstack/cert-manager-acmesolver:v1.21.4@sha256:f057492e8473fdb09018bd534fa293dfe554356a90a0e753b3bdd3b680a7c3fa
+CERT_MANAGER_STARTUPAPICHECK_IMAGE := quay.io/jetstack/cert-manager-startupapicheck:v1.21.4@sha256:a8da9ba6a5c154c29c63d3724958ca59a08f450b04fbc6d6dbe770b451644e4b

@@ -1,0 +1,12 @@
+# Nothing in the cluster may connect to the private Gateway's proxy; the owner's tunnel connects from the node itself, which a NetworkPolicy never blocks for its own pods.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: shop-admin-deny-ingress
+  namespace: envoy-gateway-system
+spec:
+  podSelector:
+    matchLabels:
+      gateway.envoyproxy.io/owning-gateway-name: shop-admin
+      gateway.envoyproxy.io/owning-gateway-namespace: shop
+  policyTypes: [Ingress]

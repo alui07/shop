@@ -1,0 +1,9 @@
+[
+  {"name": "bad-hostname-second-on-route", "expect": "HTTPRoute shop: hostnames must be exactly pellandmarsh.example.com", "overlay_jq": "add(\"HTTPRoute\"; \"shop\"; \"/spec/hostnames/-\"; \"other.example.com\")"},
+  {"name": "bad-hostname-on-listener", "expect": "Gateway shop listener http: hostname must be pellandmarsh.example.com", "overlay_jq": "replace(\"Gateway\"; \"shop\"; \"/spec/listeners/0/hostname\"; \"other.example.com\")"},
+  {"name": "bad-hostname-public-origin", "expect": "Deployment api container api must set SHOP_PUBLIC_ORIGIN exactly once", "base_edit": {"components/public/kustomization.yaml": "/^      name: api$/,/^      name: keycloak$/ s|value: https://pellandmarsh.example.com$|value: https://other.example.com|"}},
+  {"name": "bad-hostname-issuer", "expect": "Deployment api container api must set SHOP_AUTH_ISSUER exactly once", "base_edit": {"components/public/kustomization.yaml": "/^      name: api$/,/^      name: keycloak$/ s|https://pellandmarsh.example.com:8089|https://other.example.com:8089|"}},
+  {"name": "bad-hostname-keycloak", "expect": "Deployment keycloak container keycloak must set KC_HOSTNAME exactly once", "base_edit": {"components/public/kustomization.yaml": "/^      name: keycloak$/,$ s|value: https://pellandmarsh.example.com:8089|value: https://other.example.com:8089|"}},
+  {"name": "bad-hostname-realm-import", "expect": "Deployment keycloak container import must set SHOP_PUBLIC_ORIGIN exactly once", "base_edit": {"components/public/kustomization.yaml": "/^      name: keycloak$/,$ s|value: https://pellandmarsh.example.com$|value: https://other.example.com|"}},
+  {"name": "bad-hostname-certificate", "expect": "server/certificate.yaml: dnsNames must be exactly pellandmarsh.example.com", "deploy_sed": {"server/certificate.yaml": "s/- pellandmarsh.example.com/- other.example.com/"}}
+]

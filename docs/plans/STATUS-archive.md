@@ -418,3 +418,32 @@ PR #12 (`slice-5c-limits`) merged to `main` 2026-11-25 (`e3279d9`). PR #13 (`fix
 
 - A1 to A13 from the design challenge (see the brief). Notable: "could not confirm" message and cart refresh after a final 0/5xx/in-progress failure (A1); a missing key gives Spring's default 400, not `validation` (A2); expired-key tests age rows in SQL (A3); one "most allowed" text at 10 (A4); rollout 404 accepted as a risk (A5).
 
+## Chore: ESLint to Oxlint (branch `chore-oxlint`, merged via PR #24)
+
+Owner request 2026-12-07 via the `migrate-oxlint-config` skill: `apps/web` and `tests/e2e` move to `@cloudflare/oxlint-config` 0.2.0 (`oxlint` 1.95.0, `tsrs` 7.1.0-beta.tsrs6, all past the gate). One baseline commit, then one commit per rule; `tsc --noEmit` stays the type check. Logs are in `build/oxlint/`.
+
+- **Baseline** (`597199f`). ESLint ignores, restricted imports and the k6 `__ENV` global carried over; newly failing rules off (web 18 plus a scoped `typescript/only-throw-error`, e2e 12); `eslint-plugin-react-hooks` dropped for the native `react/*` rules; e2e TypeScript 6 alias dropped. ci green except the `scan-web` nginx CVEs (also after `--no-cache`); no cluster run, since no runtime code changed.
+- **Rules enabled.** Each was committed after `make web-lint e2e-lint` (plus `web-test`/`e2e` where code changed) went green; logs `20-` to `40-*.log`.
+  - `curly` (`5c9279b`).
+  - `typescript/no-unsafe-type-assertion` (`40d51f5`). The owner chose to fix all 67 findings (web 39, e2e 28). Web: `toProblemError`/`toAdminProblemError` narrow caught errors (non-matching values become status 0); `present()` for flow-guaranteed values; generic `LabeledSelect`; `errorMessage` checks the shape; a `HistoryState` intersection replaces `as never`; zod for the sign-out and test bodies. e2e: `zod` 4.6.7, schema-parsed JSON (`support/json.ts`), `node:assert`, and a `Window` augmentation for the CSP binding. ci and cluster green (`13-ci.log`, `14-cluster.log`).
+  - `typescript/array-type` (62 autofixed to `Array<T>`, `a4ffedb`).
+  - `import/consistent-type-specifier-style` (29 autofixed; every rewritten import keeps a value import, so no side-effect import is dropped under `verbatimModuleSyntax`; `64870ce`).
+  - `no-promise-executor-return` (24 braced, one in `lib/placeOrder.ts`; `6c7d1ff`).
+  - `quality/no-chained-type-assertions` (no findings left; `23c6f91`).
+  - `unicorn/numeric-separators-style` (17 autofixed with the preset defaults: from 5 digits, `5_000` → `5000`, hex in pairs; `fe7dd02`).
+  - `quality/no-unsafe-dictionary-type` (9: search parsers take `unknown`, flags read through zod, `stringifySearch` typed; `254115d`).
+  - `typescript/no-unnecessary-type-assertion` (25: Testing Library casts become type arguments, a `CheckoutView.tsx` cast dropped; `ac5dd03`).
+  - `unicorn/consistent-function-scoping` (15 test helpers moved to module scope, per-file `noop`; `137831a`).
+  - `quality/no-known-value-widening` (6: duplicate status-message tables merged behind `statusMessage()`, `satisfies`, a `Headers` object in e2e `apiFetch`; `02ed34c`).
+  - `typescript/no-misused-spread` (4: `for…of` in two validators, `new URL(href)` stubs; `c0e4d5a`).
+  - `unicorn/prefer-top-level-await`: off for `catalogSearch.ts` and `admin.products.$id.tsx`, where all 5 findings are zod `.catch(value)` (`04fb36c`).
+  - `import/no-namespace`: off for `components/ui/**`, the vendored shadcn output (`cf0d159`).
+  - `unicorn/prefer-set-has` (`CART_CHANGED_TYPES`; `0821481`).
+  - `unicorn/prefer-string-raw` (`45febc8`).
+  - `quality/no-object-parameters` (the `Pagination.tsx` updater infers the route search type; `3e58306`).
+  - `quality/no-unknown-returns` (`submitAndFocus` typed; the temporary `rules` block removed; `db718e2`).
+  - `typescript/only-throw-error`: override removed; `throw notFound()` allowed by type (`NotFoundError` from `@tanstack/router-core`) (`c2686fb`).
+  - `unicorn/prefer-string-replace-all` (`63be65e`).
+  - `no-console` (e2e): off for `admin-writes`, `checkout`, `payment` specs (their cleanup logs never hide the test's own failure, and CI keeps no HTML report) and `cluster/limits-test.js` (`make cluster-e2e` reads its markers) (`59d708d`).
+  - `react/rules-of-hooks` (e2e): off for `specs/support/test.ts`, where Playwright fixtures call `use`. No temporary disables remain.
+- **Final.** ci green with web 501 (`41-final-ci.log`), cluster green (`42-final-cluster.log`). The nginx CVEs were fixed by PR #19, merged into the branch as `7471ad2`.

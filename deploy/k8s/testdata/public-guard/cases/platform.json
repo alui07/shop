@@ -1,0 +1,8 @@
+[
+  {"name": "bad-envoy-gateway-values-extra", "expect": "kind/envoy-gateway-values.yaml extraEnv: unexpected", "deploy_sed": {"kind/envoy-gateway-values.yaml": "$aextraEnv: x"}},
+  {"name": "bad-cnpg-values-extra", "expect": "kind/cnpg-values.yaml additionalEnv: unexpected", "deploy_sed": {"kind/cnpg-values.yaml": "$aadditionalEnv: x"}},
+  {"name": "bad-gatewayclass-parameters", "expect": "kind/gatewayclass.yaml GatewayClass/-/envoy-gateway spec.parametersRef.name: unexpected", "deploy_sed": {"kind/gatewayclass.yaml": "$a\\  parametersRef: {group: gateway.envoyproxy.io, kind: EnvoyProxy, name: other}"}},
+  {"name": "bad-argocd-values-extra", "expect": "gitops/argocd-values.yaml extraObjects", "deploy_sed": {"gitops/argocd-values.yaml": "$aextraObjects: [a]"}},
+  {"name": "bad-argocd-network-policy-changed", "expect": "gitops/network-policies.yaml NetworkPolicy/", "deploy_sed": {"gitops/network-policies.yaml": "9s/{}/{matchLabels: {none: none}}/"}},
+  {"name": "bad-values-duplicate-key", "expect": "kind/cnpg-values.yaml: ", "deploy_sed": {"kind/cnpg-values.yaml": "$aresources: {}"}}
+]

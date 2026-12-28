@@ -1,13 +1,13 @@
 # Release and rollback
 
-How a change reaches the cluster and how to take it back. Design reasons: `docs/adr/0014-supply-chain-and-gitops.md`. Threats: "Supply chain and delivery" in `docs/threat-model.md`. This page describes the kind setup (`make gitops-up`); the cloud overlay is slice 6c.
+How a change reaches the cluster and how to take it back. Design reasons: `docs/adr/0014-supply-chain-and-gitops.md`. Threats: "Supply chain and delivery" in `docs/threat-model.md`. This page describes the kind setup (`make gitops-up`) and, in the section "The public server", what differs there; the cloud overlay is slice 6c.
 
 ## Release
 
 A release is the merge of a digest pull request.
 
-1. A merge to `main` that changes more than `deploy/k8s/overlays/gitops/` publishes. `publish` runs once on an x86 runner and once on an Arm runner: each builds, scans and pushes the three images for its platform (tag `sha-<commit>-<arch>`) and makes their SBOMs. `index` joins each pair into one image index (tag `sha-<commit>`), attests provenance on the index and each SBOM on its platform manifest, signs the index and verifies the result. Then `bump-digests` and `open-digest-pr` open the pull request `gitops/bump-images` ("Deploy <source commit>") that changes the three `digest:` lines (index digests) and `# source-commit:` in `deploy/k8s/overlays/gitops/kustomization.yaml`.
-2. The pull request runs `ci`, `cluster-e2e` and `gitops-verify`. Because it changes only that folder, `cluster-e2e` runs in `gitops` mode (`make cluster-up deploy-gitops cluster-e2e`): the overlay is applied as Argo CD would apply it, with the images pulled from GHCR by digest. Any other pull request runs `cluster-e2e` in `local` mode. A failure of the mode step fails the job.
+1. A merge to `main` that changes more than `deploy/k8s/overlays/gitops/` and `deploy/k8s/overlays/public/` publishes. `publish` runs once on an x86 runner and once on an Arm runner: each builds, scans and pushes the three images for its platform (tag `sha-<commit>-<arch>`) and makes their SBOMs. `index` joins each pair into one image index (tag `sha-<commit>`), attests provenance on the index and each SBOM on its platform manifest, signs the index and verifies the result. Then `bump-digests` and `open-digest-pr` open the pull request `gitops/bump-images` ("Deploy <source commit>") that changes the three `digest:` lines (index digests) and `# source-commit:` in `deploy/k8s/overlays/gitops/kustomization.yaml` and, the same way, in `deploy/k8s/overlays/public/kustomization.yaml`.
+2. The pull request runs `ci`, `cluster-e2e`, `public-e2e` and `gitops-verify`. Because it changes only those two folders, `cluster-e2e` runs in `gitops` mode (`make cluster-up deploy-gitops cluster-e2e`): the overlay is applied as Argo CD would apply it, with the images pulled from GHCR by digest. Any other pull request runs `cluster-e2e` in `local` mode. A failure of the mode step fails the job.
 3. After the code owner approves and merges, the Application `shop` (tracks `refs/heads/main`, path `deploy/k8s/overlays/gitops`) polls every 60 s, so it shows `Synced` to the new revision within about 60 s. The rollout is complete within about 5 min (CNPG, Keycloak and the API roll in order).
 4. Check with `make gitops-status`. It prints the sync status, health and synced revision, then compares the images in Argo CD's render of that revision with each shop Deployment's pod template (compared per Deployment, by name and image), and requires every `rollout status` to be complete. It exits 1 on a mismatch or an unfinished rollout. When the local `origin/main` differs from the synced revision it prints a note instead of failing: run `git fetch` or wait for the next poll. `make gitops-sync` asks Argo CD to refresh now.
 
@@ -17,8 +17,8 @@ The UI is at http://argocd.localhost:8088 (anonymous, read-only).
 
 Fast path: a pull request that restores the previous overlay.
 
-1. `git revert` the digest pull request's merge commit on a new branch. The overlay now holds the old digests and the old `# source-commit`.
-2. Add a line `# rollback-to: <old commit>` to the overlay file, equal to its `# source-commit`. Without it `gitops-verify` fails: a head `source-commit` must descend from the base's (the descent check), and an older commit does not. The line makes the rollback visible in the diff.
+1. `git revert` the digest pull request's merge commit on a new branch. Both overlay files now hold the old digests and the old `# source-commit`. `make k8s-public-guard` requires them equal. If the reverted pull request is older than the public overlay, it changed only `gitops`: edit `overlays/public` by hand to match.
+2. Add a line `# rollback-to: <old commit>` to both overlay files, equal to their `# source-commit`. Without it `gitops-verify` fails: a head `source-commit` must descend from the base's (the descent check), and an older commit does not. The line makes the rollback visible in the diff.
 3. Open the pull request. It is reviewed like any other: `gitops-verify` checks that the old digests are still signed and attested by `main`'s workflow for that one commit; `cluster-e2e` runs in `gitops` mode. Merge it; Argo CD syncs it as in a release.
 4. Revert the bad code on `main` as well, in a normal pull request. The next push that changes code publishes `HEAD` and opens a digest pull request, which would redeploy the bad code otherwise (threat model R82). A revert of the overlay alone is not a rollback of the code.
 
@@ -27,6 +27,19 @@ A digest published before images were built for two platforms (slice 7a-1) is a 
 Never `kubectl set image` (or edit a Deployment) in gitops mode: `selfHeal` undoes it within seconds, and the change is invisible to review. Old signatures stay valid, so a rollback to an old digest is accepted by the checks; the reviewer is the control (R82).
 
 Argo CD never deletes the CNPG `Cluster` objects `shop-db` and `keycloak-db`: both carry `argocd.argoproj.io/sync-options: Prune=false,Delete=false`, so neither a pruning sync nor deleting the Application (`make gitops-down`) removes the databases. An overlay that drops that annotation fails the gitops guard.
+
+## The public server
+
+Argo CD there tracks `deploy/k8s/overlays/public` on `main` (`docs/server-runbook.md`). The same Deploy pull request releases to it. Differences from kind:
+
+- **A manifest change reaches the server when the code merges, before the new images.** The digests change only with the Deploy pull request. Every manifest change must work with the images already running.
+- The job `public-e2e` also runs on the Deploy pull request, with the published Arm images.
+- There is no admission control. `gitops-verify` is the check of signatures, so it must be a required check.
+- A digest from before slice 7a-1 is x86 only and cannot run on an Arm server. Do not roll back past it there.
+- Argo CD does not update k3s, Envoy Gateway, CloudNativePG, cert-manager, Argo CD or `deploy/server`. Those are applied by hand on the server.
+- Database migrations follow the same rules below. There are no backups, and a rebuild starts with empty data.
+
+The server does not exist yet, so none of this has run for real.
 
 ## Database migrations
 

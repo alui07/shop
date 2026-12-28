@@ -327,8 +327,10 @@ jobs:
       contents: read
       packages: read
     outputs:
-      overlay_sha256: ${{ steps.hash.outputs.sha256 }}
-      base_overlay_sha256: ${{ steps.patch.outputs.base_sha256 }}
+      gitops_sha256: ${{ steps.patch.outputs.gitops_sha256 }}
+      public_sha256: ${{ steps.patch.outputs.public_sha256 }}
+      base_gitops_sha256: ${{ steps.patch.outputs.base_gitops_sha256 }}
+      base_public_sha256: ${{ steps.patch.outputs.base_public_sha256 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -362,32 +364,32 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Verify the signatures and attestations, then patch the overlay file
+      - name: Verify the signatures and attestations, then patch both overlay files
         id: patch
         run: |
           make verify-images
-          git show origin/main:deploy/k8s/overlays/gitops/kustomization.yaml > build/publish/main-overlay.yaml
-          base_hash=$(sha256sum build/publish/main-overlay.yaml | cut -d ' ' -f 1)
-          [[ "$base_hash" =~ ^[0-9a-f]{64}$ ]]
-          echo "base_sha256=$base_hash" >> "$GITHUB_OUTPUT"
-          make gitops-bump GITOPS_KUSTOMIZATION=build/publish/main-overlay.yaml
+          mkdir -p build/publish/overlays
+          for name in gitops public; do
+            file=build/publish/overlays/$name.yaml
+            git show "origin/main:deploy/k8s/overlays/$name/kustomization.yaml" > "$file"
+            base_hash=$(sha256sum "$file" | cut -d ' ' -f 1)
+            [[ "$base_hash" =~ ^[0-9a-f]{64}$ ]]
+            echo "base_${name}_sha256=$base_hash" >> "$GITHUB_OUTPUT"
+            make gitops-bump GITOPS_KUSTOMIZATION="$file"
+            hash=$(sha256sum "$file" | cut -d ' ' -f 1)
+            [[ "$hash" =~ ^[0-9a-f]{64}$ ]]
+            echo "${name}_sha256=$hash" >> "$GITHUB_OUTPUT"
+          done
 
       - name: Log out of ghcr.io
         if: always()
         run: docker logout ghcr.io
 
-      - name: Hash the patched overlay file
-        id: hash
-        run: |
-          hash=$(sha256sum build/publish/main-overlay.yaml | cut -d ' ' -f 1)
-          [[ "$hash" =~ ^[0-9a-f]{64}$ ]]
-          echo "sha256=$hash" >> "$GITHUB_OUTPUT"
-
-      - name: Upload the patched overlay file
+      - name: Upload the patched overlay files
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: gitops-overlay
-          path: build/publish/main-overlay.yaml
+          path: build/publish/overlays
           if-no-files-found: error
           retention-days: 1
 
@@ -407,27 +409,35 @@ jobs:
           ref: main
           persist-credentials: false
 
-      - name: Download the patched overlay file
+      - name: Download the patched overlay files
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: gitops-overlay
           path: build/gitops-overlay
 
-      - name: Check the hash and install the overlay file
+      - name: Check the hashes and install the overlay files
         env:
-          EXPECTED_SHA256: ${{ needs.bump-digests.outputs.overlay_sha256 }}
-          BASE_SHA256: ${{ needs.bump-digests.outputs.base_overlay_sha256 }}
+          GITOPS_SHA256: ${{ needs.bump-digests.outputs.gitops_sha256 }}
+          PUBLIC_SHA256: ${{ needs.bump-digests.outputs.public_sha256 }}
+          BASE_GITOPS_SHA256: ${{ needs.bump-digests.outputs.base_gitops_sha256 }}
+          BASE_PUBLIC_SHA256: ${{ needs.bump-digests.outputs.base_public_sha256 }}
         run: |
-          [[ "$EXPECTED_SHA256" =~ ^[0-9a-f]{64}$ ]]
-          [[ "$BASE_SHA256" =~ ^[0-9a-f]{64}$ ]]
-          overlay=deploy/k8s/overlays/gitops/kustomization.yaml
-          if [ "$(sha256sum "$overlay" | cut -d ' ' -f 1)" != "$BASE_SHA256" ]; then
-            echo "::error::main's overlay changed after the digests were patched; installing the patched file would revert that change. The next push to main redoes the bump."
-            exit 1
-          fi
-          grep -E '^# source-commit: [0-9a-f]{40}$' "$overlay" | cut -d ' ' -f 3 > build/previous-source-commit
-          [ "$(sha256sum build/gitops-overlay/main-overlay.yaml | cut -d ' ' -f 1)" = "$EXPECTED_SHA256" ]
-          cp build/gitops-overlay/main-overlay.yaml "$overlay"
+          for name in gitops public; do
+            expected=${name^^}_SHA256
+            base=BASE_${name^^}_SHA256
+            overlay=deploy/k8s/overlays/$name/kustomization.yaml
+            patched=build/gitops-overlay/$name.yaml
+            [[ "${!expected}" =~ ^[0-9a-f]{64}$ ]]
+            [[ "${!base}" =~ ^[0-9a-f]{64}$ ]]
+            if [ "$(sha256sum "$overlay" | cut -d ' ' -f 1)" != "${!base}" ]; then
+              echo "::error::main's $name overlay changed after the digests were patched; installing the patched file would revert that change. The next push to main redoes the bump."
+              exit 1
+            fi
+            # Read before the copy; k8s-public-guard holds both overlays to one source-commit.
+            [ "$name" != gitops ] || grep -E '^# source-commit: [0-9a-f]{40}$' "$overlay" | cut -d ' ' -f 3 > build/previous-source-commit
+            [ "$(sha256sum "$patched" | cut -d ' ' -f 1)" = "${!expected}" ]
+            cp "$patched" "$overlay"
+          done
 
       - name: Write the pull request body
         env:
@@ -480,7 +490,7 @@ jobs:
           token: ${{ steps.app-token.outputs.token }}
           base: main
           branch: gitops/bump-images
-          add-paths: deploy/k8s/overlays/gitops/kustomization.yaml
+          add-paths: deploy/k8s/overlays/gitops/kustomization.yaml,deploy/k8s/overlays/public/kustomization.yaml
           commit-message: "Deploy ${{ needs.index.outputs.source_commit }}"
           title: "Deploy ${{ needs.index.outputs.source_commit }}"
           body-path: build/pr-body.md

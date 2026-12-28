@@ -54,7 +54,23 @@
       "allowedVersions": "<1.37"
     },
     {
-      "description": "CloudNativePG operand tags look like 18.6-202611090812-minimal-trixie; a major upgrade needs a planned pg_upgrade",
+      "description": "k3s tags look like v1.36.8-k3s1. It stays on the kind node's Kubernetes minor, like kubectl; raise them together",
+      "matchPackageNames": ["rancher/k3s"],
+      "versioning": "regex:^v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-k3s(?<build>\\d+)$",
+      "allowedVersions": "/^v1\\.36\\./"
+    },
+    {
+      "description": "The cert-manager images are bumped by hand with the chart (quay.io gives no release timestamps for the age gate)",
+      "matchPackageNames": ["quay.io/jetstack/**"],
+      "enabled": false
+    },
+    {
+      "description": "A cert-manager chart bump also needs CERT_MANAGER_CHART_SHA256 (the digest in https://charts.jetstack.io/index.yaml) and the five CERT_MANAGER_*_IMAGE pins by hand",
+      "matchPackageNames": ["cert-manager"],
+      "groupName": "cert-manager"
+    },
+    {
+      "description": "CloudNativePG operand tags look like 18.6-202611090812-minimal-trixie; a major upgrade needs a planned pg_upgrade. Its imageName is part of make/public-render.expected.json: a PR that bumps it needs `make public-guard-expected-update` on the same branch and a review of that diff; k8s-public-guard fails until then",
       "matchPackageNames": ["ghcr.io/cloudnative-pg/postgresql"],
       "versioning": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)-(?<patch>\\d{12})-(?<compatibility>\\S+)$",
       "allowedVersions": "<19"
@@ -65,7 +81,7 @@
       "enabled": false
     },
     {
-      "description": "The digests of the shop images in deploy/k8s/overlays/gitops are written only by the bump-digests and open-digest-pr jobs after cosign and attestation verification; the bot must never touch them",
+      "description": "The digests of the shop images in deploy/k8s/overlays/gitops and public are written only by the bump-digests and open-digest-pr jobs after cosign and attestation verification; the bot must never touch them",
       "matchPackageNames": ["ghcr.io/alui07/shop/**"],
       "enabled": false
     },
@@ -80,8 +96,8 @@
       "groupName": "gitops platform"
     },
     {
-      "description": "Cluster-breaking updates stay out of the general non-major PR; the cluster-e2e job gates them. A bump of helm.sh/helm/v4 (HELM_VERSION, used by k8s-tools to render the Argo CD chart) can change the rendered settings: run make argocd-config-update and review the diff of deploy/gitops/argocd-config.expected.yaml",
-      "matchPackageNames": ["sigs.k8s.io/kind", "helm.sh/helm/v4", "docker.io/envoyproxy/gateway-helm", "cloudnative-pg", "metrics-server", "registry.k8s.io/metrics-server/metrics-server", "docker.io/envoyproxy/gateway", "ghcr.io/cloudnative-pg/postgresql", "ghcr.io/cloudnative-pg/cloudnative-pg", "registry.k8s.io/kubectl", "ghcr.io/yannh/kubeconform", "quay.io/keycloak/keycloak"],
+      "description": "Cluster-breaking updates stay out of the general non-major PR; the cluster-e2e job gates them. A bump of helm.sh/helm/v4 (HELM_VERSION, used by k8s-tools to render the Argo CD chart) can change the rendered settings: run make argocd-config-update and review the diff of deploy/gitops/argocd-config.expected.yaml; also set HELM_ARM64_SHA256 and HELM_AMD64_SHA256 (the server's tarballs) by hand. A bump of rancher/k3s needs K3S_ARM64_SHA256, K3S_AMD64_SHA256 and K3S_INSTALL_SHA256 of the same release by hand, and a bump of the gateway-helm or cloudnative-pg chart its ENVOY_GATEWAY_CHART_SHA256 or CNPG_CHART_SHA256",
+      "matchPackageNames": ["sigs.k8s.io/kind", "helm.sh/helm/v4", "docker.io/envoyproxy/gateway-helm", "cloudnative-pg", "metrics-server", "registry.k8s.io/metrics-server/metrics-server", "docker.io/envoyproxy/gateway", "ghcr.io/cloudnative-pg/postgresql", "ghcr.io/cloudnative-pg/cloudnative-pg", "registry.k8s.io/kubectl", "ghcr.io/yannh/kubeconform", "quay.io/keycloak/keycloak", "rancher/k3s"],
       "groupName": "cluster platform"
     }
   ],

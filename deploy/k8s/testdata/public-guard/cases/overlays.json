@@ -1,0 +1,7 @@
+[
+  {"name": "bad-digest-differs-from-gitops", "expect": "the images differ from overlays/gitops: shop-web", "base_edit": {"overlays/gitops/kustomization.yaml": "/name: shop-web/,/digest:/s/sha256:.*/sha256:1111111111111111111111111111111111111111111111111111111111111111/"}},
+  {"name": "bad-source-commit-differs", "expect": "source-commit differs from overlays/gitops", "base_edit": {"overlays/gitops/kustomization.yaml": "s/^# source-commit: .*/# source-commit: 1111111111111111111111111111111111111111/"}},
+  {"name": "bad-rollback-marker-in-one-overlay", "expect": "rollback-to differs from overlays/gitops", "base_edit": {"overlays/gitops/kustomization.yaml": "s/^# source-commit: \\(.*\\)/# source-commit: \\1\\n# rollback-to: \\1/"}},
+  {"name": "bad-new-tag-on-shop-image", "expect": "newTag is not allowed", "overlay_jq": "set_image(\"shop-api\"; {newTag: \"dev\"})"},
+  {"name": "bad-application-committed-with-public-path", "expect": "Application: spec.source.path must be deploy/k8s/overlays/gitops", "trust_sed": {"application.yaml": "s|overlays/gitops|overlays/public|"}}
+]
