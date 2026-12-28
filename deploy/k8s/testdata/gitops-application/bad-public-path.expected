@@ -1,0 +1,1 @@
+spec.source.path must be deploy/k8s/overlays/gitops, found "deploy/k8s/overlays/public"

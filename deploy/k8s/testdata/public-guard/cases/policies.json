@@ -1,0 +1,6 @@
+[
+  {"name": "bad-public-envoy-reaches-keycloak", "expect": "keycloak-ingress must admit exactly the shop-admin Envoy and the api pods", "base_edit": {"components/public/keycloak-ingress.yaml": "s|owning-gateway-name: shop-admin|owning-gateway-name: shop|"}},
+  {"name": "bad-second-policy-reaches-keycloak", "expect": "NetworkPolicy extra also allows ingress to the Keycloak pods", "base_edit": {"components/public/network-policies-public.yaml": "$a---\\napiVersion: networking.k8s.io/v1\\nkind: NetworkPolicy\\nmetadata:\\n  name: extra\\nspec:\\n  podSelector: {}\\n  ingress:\\n    - {}"}},
+  {"name": "bad-extra-policy", "expect": "NetworkPolicy/shop/extra: not in the expected file", "base_edit": {"components/public/network-policies-public.yaml": "$a---\\napiVersion: networking.k8s.io/v1\\nkind: NetworkPolicy\\nmetadata:\\n  name: extra\\nspec:\\n  podSelector: {matchLabels: {app.kubernetes.io/name: web}}\\n  ingress:\\n    - {}"}},
+  {"name": "bad-removed-policy", "expect": "NetworkPolicy/shop/acme-solver-from-gateway: in the expected file, missing from the tree", "base_edit": {"components/public/network-policies-public.yaml": "/# cert-manager's HTTP-01 solver pods/,$d"}}
+]

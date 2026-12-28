@@ -1,0 +1,13 @@
+# Both Gateways serve this Secret. The hostname here and in deploy/k8s/components/public change together.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: shop
+  namespace: shop
+spec:
+  secretName: shop-tls
+  dnsNames:
+    - pellandmarsh.example.com
+  issuerRef:
+    name: shop
+    kind: Issuer

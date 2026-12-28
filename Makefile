@@ -116,6 +116,7 @@ include make/argocd-config.mk
 include make/migration-lint.mk
 include make/admission.mk
 include make/scan-gate.mk
+include make/public.mk
 
 help: ## Show this help
 	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z0-9_-]+:.*## / {printf "  %-18s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -160,7 +161,7 @@ api-stop: secrets ## Stop the API in the dev stack (to see the unavailable state
 api-start: secrets ## Start the API in the dev stack again
 	$(COMPOSE) start api
 
-lint: api-lint web-lint e2e-lint e2e-version-lock docker-lint workflow-lint compose-lint k8s-lint loadtest-lint prom-lint supply-chain-test gitops-guard-test cloud-guard-test versions-lint-test gitops-project-test gitops-application-test gitops-route-test argocd-config-check argocd-config-check-test migration-lint migration-lint-test scan-gate-test ## Spotless, Oxlint, tsc, Prettier, hadolint, actionlint, zizmor, compose config, kubeconform, k6 inspect
+lint: api-lint web-lint e2e-lint e2e-version-lock docker-lint workflow-lint compose-lint k8s-lint loadtest-lint prom-lint supply-chain-test gitops-guard-test public-guard-test cloud-guard-test versions-lint-test gitops-project-test gitops-application-test gitops-route-test argocd-config-check argocd-config-check-test migration-lint migration-lint-test scan-gate-test ## Spotless, Oxlint, tsc, Prettier, hadolint, actionlint, zizmor, compose config, kubeconform, k6 inspect
 
 test: api-test web-test ## Unit and integration tests for both apps; fails below 100% coverage
 
@@ -366,7 +367,7 @@ endef
 deploy-overlay-check: export OVERLAY := $(OVERLAY)
 deploy-overlay-check:
 	@case "$$OVERLAY" in ''|*[!a-z0-9-]*) echo "OVERLAY must match [a-z0-9-]+" >&2; exit 1;; esac
-	@case "$$OVERLAY" in gitops|cloud) echo "make deploy loads :dev images; OVERLAY=$$OVERLAY is for Argo CD or render-only use" >&2; exit 1;; esac
+	@case "$$OVERLAY" in gitops|cloud|public) echo "make deploy loads :dev images; OVERLAY=$$OVERLAY is for Argo CD, the public server or render-only use" >&2; exit 1;; esac
 
 deploy-apply: deploy-overlay-check argo-check
 	$(KIND) load docker-image --name $(CLUSTER_NAME) $(API_IMAGE) $(WEB_IMAGE) $(KEYCLOAK_DEV_IMAGE)
@@ -456,7 +457,7 @@ cluster-traffic: ## Request /api/status every 100 ms through the gateway and pri
 			sleep 0.1; \
 		done'
 
-k8s-lint: cache-dirs versions-lint k8s-loadtest-guard k8s-rate-limit-guard k8s-gitops-guard k8s-cloud-guard calico-pins-check envoy-gateway-pin-check
+k8s-lint: cache-dirs versions-lint k8s-loadtest-guard k8s-rate-limit-guard k8s-gitops-guard k8s-public-guard k8s-cloud-guard calico-pins-check envoy-gateway-pin-check
 	for overlay in $(K8S_OVERLAYS); do \
 		docker run --rm --user $(HOST_UID):$(HOST_GID) -v $(CURDIR)/deploy:/deploy:ro $(KUBECTL_IMAGE) kustomize /deploy/k8s/overlays/$$overlay \
 			| docker run --rm -i --user $(HOST_UID):$(HOST_GID) -v $(CACHE_DIR)/kubeconform:/cache $(KUBECONFORM_IMAGE) $(KUBECONFORM_ARGS) - || exit 1; \
@@ -464,4 +465,5 @@ k8s-lint: cache-dirs versions-lint k8s-loadtest-guard k8s-rate-limit-guard k8s-g
 	docker run --rm --user $(HOST_UID):$(HOST_GID) -v $(CACHE_DIR)/kubeconform:/cache -v $(CURDIR):/work:ro -w /work $(KUBECONFORM_IMAGE) \
 		$(KUBECONFORM_ARGS) deploy/kind/gatewayclass.yaml deploy/observability/grafana-route.yaml tests/e2e/cluster/network-policy-probes.yaml \
 		deploy/observability/network-policies.yaml tests/e2e/cluster/network-policy-probes-obs.yaml \
-		deploy/gitops/project.yaml deploy/gitops/application.yaml deploy/gitops/network-policies.yaml deploy/gitops/argocd-route.yaml
+		deploy/gitops/project.yaml deploy/gitops/application.yaml deploy/gitops/network-policies.yaml deploy/gitops/argocd-route.yaml \
+		deploy/server/envoy-proxy-admin.yaml deploy/server/network-policies-admin.yaml deploy/server/certificate.yaml deploy/server/issuer-selfsigned.yaml deploy/server/issuer-staging.yaml deploy/server/issuer-production.yaml

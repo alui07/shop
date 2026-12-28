@@ -145,6 +145,22 @@ git_in_repo "add deploy && git -c user.name=t -c user.email=t@example.test commi
 needed() { run sh /tools/publish-needed.sh deploy/k8s/overlays/gitops/kustomization.yaml 2> /dev/null; }
 [ "$(needed)" = false ] || { echo "FAIL publish-needed: an overlay-only change must not need a publish" >&2; exit 1; }
 echo "ok   overlay-only change: publish not needed"; passed=$((passed + 1))
+commit_in_needed() { git_in_repo "add -A && git -c user.name=t -c user.email=t@example.test commit -q -m $1"; }
+echo k >> "$repo/.git/info/exclude"
+mkdir -p "$repo/deploy/k8s/overlays/public"
+overlay deploy/k8s/overlays/public/kustomization.yaml $D1 $D2 $D3 "# source-commit: $K"
+commit_in_needed public
+[ "$(needed)" = false ] || { echo "FAIL publish-needed: a change of both overlays must not need a publish" >&2; exit 1; }
+echo "ok   gitops and public overlay change: publish not needed"; passed=$((passed + 1))
+for path in deploy/k8s/overlays/public-next/a.yaml deploy/k8s/overlays/public.yaml deploy/k8s/components/public/a.yaml copy/deploy/k8s/overlays/public/a.yaml; do
+  mkdir -p "$repo/$(dirname "$path")"
+  printf 'x\n' > "$repo/$path"
+  commit_in_needed other
+  [ "$(needed)" = true ] || { echo "FAIL publish-needed: a change of $path must need a publish" >&2; exit 1; }
+  echo "ok   $path changed: publish needed"; passed=$((passed + 1))
+  rm "$repo/$path"
+  commit_in_needed undo
+done
 git_in_repo "mv src/a.txt deploy/k8s/overlays/gitops/a.txt && git -c user.name=t -c user.email=t@example.test commit -q -am rename"
 [ "$(needed)" = true ] || { echo "FAIL publish-needed: a file renamed into the overlay folder must need a publish" >&2; exit 1; }
 echo "ok   file renamed into the overlay folder: publish needed"; passed=$((passed + 1))
@@ -176,6 +192,17 @@ expect_mode() { # expect_mode LABEL WANT EVENT BASE HEAD
   echo "ok   $1: $2"; passed=$((passed + 1))
 }
 expect_mode "overlay-only pull request" gitops pull_request "$MB" "$MO"
+# mode_of PATH: a commit on top of the base that adds only PATH.
+mode_of() {
+  run sh -c "git checkout -q $MB && mkdir -p $(dirname "$1") && printf 'x\n' > $1 && git add $1 && git -c user.name=t -c user.email=t@example.test commit -q -m path && git rev-parse HEAD && git checkout -q main"
+}
+MP=$(mode_of deploy/k8s/overlays/public/kustomization.yaml)
+expect_mode "public-overlay-only pull request" gitops pull_request "$MB" "$MP"
+git_in_repo "checkout -q $MP && printf 'three\\\n' > deploy/k8s/overlays/gitops/kustomization.yaml && git -c user.name=t -c user.email=t@example.test commit -q -am both && git rev-parse HEAD > both-head && git checkout -q main"
+expect_mode "pull request on both overlays" gitops pull_request "$MB" "$(cat "$repo/both-head")"
+for path in deploy/k8s/overlays/public-next/a.yaml deploy/k8s/overlays/public.yaml deploy/k8s/components/public/a.yaml; do
+  expect_mode "pull request on $path" local pull_request "$MB" "$(mode_of "$path")"
+done
 expect_mode "mixed pull request" local pull_request "$MB" "$MM"
 expect_mode "empty diff" local pull_request "$MO" "$MO"
 expect_mode "quoted path in the diff" local pull_request "$MO" "$MQ"

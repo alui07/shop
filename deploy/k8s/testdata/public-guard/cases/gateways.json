@@ -1,0 +1,12 @@
+[
+  {"name": "bad-extra-listener", "expect": "Gateway shop must listen on http 80 and https 443 only", "overlay_jq": "add(\"Gateway\"; \"shop\"; \"/spec/listeners/-\"; {name: \"extra\", protocol: \"HTTP\", port: 8089, hostname: \"pellandmarsh.example.com\", allowedRoutes: {namespaces: {from: \"Same\"}}})"},
+  {"name": "bad-allowed-routes-all", "expect": "Gateway shop-admin listener https: allowedRoutes must be exactly namespaces from Same", "overlay_jq": "replace(\"Gateway\"; \"shop-admin\"; \"/spec/listeners/0/allowedRoutes/namespaces/from\"; \"All\")"},
+  {"name": "bad-public-gateway-uses-other-proxy", "expect": "Gateway shop must exist and reference EnvoyProxy shop-proxy", "overlay_jq": "replace(\"Gateway\"; \"shop\"; \"/spec/infrastructure/parametersRef/name\"; \"shop-admin-proxy\")"},
+  {"name": "bad-admin-gateway-uses-public-proxy", "expect": "Gateway shop-admin must exist and reference EnvoyProxy shop-admin-proxy", "overlay_jq": "replace(\"Gateway\"; \"shop-admin\"; \"/spec/infrastructure/parametersRef/name\"; \"shop-proxy\")"},
+  {"name": "bad-extra-node-port", "expect": "envoyService.patch.value.spec.ports.2.port: unexpected 8089", "overlay_jq": "add(\"EnvoyProxy\"; \"shop-proxy\"; \"/spec/provider/kubernetes/envoyService/patch/value/spec/ports/-\"; {port: 8089, nodePort: 8089})"},
+  {"name": "bad-random-node-port", "expect": "ports.0.nodePort: missing, expected 80", "overlay_jq": "remove(\"EnvoyProxy\"; \"shop-proxy\"; \"/spec/provider/kubernetes/envoyService/patch/value/spec/ports/0/nodePort\")"},
+  {"name": "bad-cluster-traffic-policy", "expect": "shop-proxy: externalTrafficPolicy must be Local", "overlay_jq": "replace(\"EnvoyProxy\"; \"shop-proxy\"; \"/spec/provider/kubernetes/envoyService/externalTrafficPolicy\"; \"Cluster\")"},
+  {"name": "bad-proxy-differs-from-applied-file", "expect": "components/public/envoy-proxy.yaml (applied by platform.sh) differs from EnvoyProxy shop-proxy", "overlay_jq": "replace(\"EnvoyProxy\"; \"shop-proxy\"; \"/spec/provider/kubernetes/envoyDeployment/replicas\"; 2)"},
+  {"name": "bad-load-balancer-service", "expect": "Service web: type LoadBalancer not allowed", "overlay_jq": "add(\"Service\"; \"web\"; \"/spec/type\"; \"LoadBalancer\")"},
+  {"name": "bad-service-selects-other-pods", "expect": "Service/shop/web spec.selector.\"app.kubernetes.io/name\": expected", "overlay_jq": "replace(\"Service\"; \"web\"; \"/spec/selector/app.kubernetes.io~1name\"; \"api\")"}
+]

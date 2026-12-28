@@ -2,7 +2,7 @@
 
 `docs/plans/` is the source of truth for plans: `master-plan.md` (build order, slices 0 to 6; supersedes `~/.claude/plans/splendid-noodling-dewdrop.md`), `slice-N-brief.md` and fix/chore briefs (with challenge amendments), and this file, updated at every step change.
 
-**Archive.** Slices 0 to 5c and the fixes before slice 6 (all merged) are in `STATUS-archive.md`. This file holds slice 6 onward. The resume point is the last section whose table is not all done.
+**Archive.** Slices 0 to 5c, the fixes before slice 6 and the Oxlint chore (all merged) are in `STATUS-archive.md`. This file holds slice 6 onward. The resume point is the last section whose table is not all done.
 
 ## Process per slice
 
@@ -191,36 +191,6 @@ Started 2026-11-29 at `6cb08ac`. Design from `slice-6-brief.md` (D62 to D64, D72
 1. Post-merge items in `tests/manual/README.md`: the route curl list (encoded paths, streams with `curl -m 25`); a `gitops-down` then `deploy` round trip keeping the CNPG Clusters; the first PR exercising the `gitops-verify` pins/trust/settings step. `GITOPS_ALLOW_DIRTY` is no longer needed. Then slice 6c (`slice-6c-cloud`).
 2. Intermittent tests, each failed once and in code 6b did not touch. `RateLimitIT.anotherAccountIsUnaffectedAndTheBucketRefillsWhenTheClockMoves`: the 11th checkout got 409, not 429; suspect the limiter's 5 s skip after a failed connect. `WebhookIT.aValidSuccessPaysTheOrderAndTakesTheHeldStock`: 30 s Awaitility timeout under Docker load. Also `PaymentRaceIT.theSameEventDeliveredManyTimesAtOnceHasOneEffect` timed out once (nginx fix).
 3. The `create-pull-request` commit author (6a follow-up).
-
-## Chore: ESLint to Oxlint (branch `chore-oxlint`, merged via PR #24)
-
-Owner request 2026-12-07 via the `migrate-oxlint-config` skill: `apps/web` and `tests/e2e` move to `@cloudflare/oxlint-config` 0.2.0 (`oxlint` 1.95.0, `tsrs` 7.1.0-beta.tsrs6, all past the gate). One baseline commit, then one commit per rule; `tsc --noEmit` stays the type check. Logs are in `build/oxlint/`.
-
-- **Baseline** (`597199f`). ESLint ignores, restricted imports and the k6 `__ENV` global carried over; newly failing rules off (web 18 plus a scoped `typescript/only-throw-error`, e2e 12); `eslint-plugin-react-hooks` dropped for the native `react/*` rules; e2e TypeScript 6 alias dropped. ci green except the `scan-web` nginx CVEs (also after `--no-cache`); no cluster run, since no runtime code changed.
-- **Rules enabled.** Each was committed after `make web-lint e2e-lint` (plus `web-test`/`e2e` where code changed) went green; logs `20-` to `40-*.log`.
-  - `curly` (`5c9279b`).
-  - `typescript/no-unsafe-type-assertion` (`40d51f5`). The owner chose to fix all 67 findings (web 39, e2e 28). Web: `toProblemError`/`toAdminProblemError` narrow caught errors (non-matching values become status 0); `present()` for flow-guaranteed values; generic `LabeledSelect`; `errorMessage` checks the shape; a `HistoryState` intersection replaces `as never`; zod for the sign-out and test bodies. e2e: `zod` 4.6.7, schema-parsed JSON (`support/json.ts`), `node:assert`, and a `Window` augmentation for the CSP binding. ci and cluster green (`13-ci.log`, `14-cluster.log`).
-  - `typescript/array-type` (62 autofixed to `Array<T>`, `a4ffedb`).
-  - `import/consistent-type-specifier-style` (29 autofixed; every rewritten import keeps a value import, so no side-effect import is dropped under `verbatimModuleSyntax`; `64870ce`).
-  - `no-promise-executor-return` (24 braced, one in `lib/placeOrder.ts`; `6c7d1ff`).
-  - `quality/no-chained-type-assertions` (no findings left; `23c6f91`).
-  - `unicorn/numeric-separators-style` (17 autofixed with the preset defaults: from 5 digits, `5_000` → `5000`, hex in pairs; `fe7dd02`).
-  - `quality/no-unsafe-dictionary-type` (9: search parsers take `unknown`, flags read through zod, `stringifySearch` typed; `254115d`).
-  - `typescript/no-unnecessary-type-assertion` (25: Testing Library casts become type arguments, a `CheckoutView.tsx` cast dropped; `ac5dd03`).
-  - `unicorn/consistent-function-scoping` (15 test helpers moved to module scope, per-file `noop`; `137831a`).
-  - `quality/no-known-value-widening` (6: duplicate status-message tables merged behind `statusMessage()`, `satisfies`, a `Headers` object in e2e `apiFetch`; `02ed34c`).
-  - `typescript/no-misused-spread` (4: `for…of` in two validators, `new URL(href)` stubs; `c0e4d5a`).
-  - `unicorn/prefer-top-level-await`: off for `catalogSearch.ts` and `admin.products.$id.tsx`, where all 5 findings are zod `.catch(value)` (`04fb36c`).
-  - `import/no-namespace`: off for `components/ui/**`, the vendored shadcn output (`cf0d159`).
-  - `unicorn/prefer-set-has` (`CART_CHANGED_TYPES`; `0821481`).
-  - `unicorn/prefer-string-raw` (`45febc8`).
-  - `quality/no-object-parameters` (the `Pagination.tsx` updater infers the route search type; `3e58306`).
-  - `quality/no-unknown-returns` (`submitAndFocus` typed; the temporary `rules` block removed; `db718e2`).
-  - `typescript/only-throw-error`: override removed; `throw notFound()` allowed by type (`NotFoundError` from `@tanstack/router-core`) (`c2686fb`).
-  - `unicorn/prefer-string-replace-all` (`63be65e`).
-  - `no-console` (e2e): off for `admin-writes`, `checkout`, `payment` specs (their cleanup logs never hide the test's own failure, and CI keeps no HTML report) and `cluster/limits-test.js` (`make cluster-e2e` reads its markers) (`59d708d`).
-  - `react/rules-of-hooks` (e2e): off for `specs/support/test.ts`, where Playwright fixtures call `use`. No temporary disables remain.
-- **Final.** ci green with web 501 (`41-final-ci.log`), cluster green (`42-final-cluster.log`). The nginx CVEs were fixed by PR #19, merged into the branch as `7471ad2`.
 
 ## Fix: nginx CVEs (branch `fix-nginx-cves`, PR #19, merged 2026-12-07)
 
@@ -445,6 +415,7 @@ None is started. Each came from an earlier section, named in brackets.
 2. Ignore-file expiry check in `make lint`, on parsed YAML: fail when a `.trivyignore.yaml` entry has no `expired_at` or one past its cap; an entry without a date suppresses its CVE forever ("Open after this fix" of the glibc and sqlite fix, A5).
 3. Manual checks after slice 6, in `tests/manual/README.md`: the route curl list, and the `gitops-down` then `deploy` round trip keeping the CNPG Clusters ("Open after slice 6", item 2).
 4. Order times show in UTC with seconds; the owner decides the format ("Shopper UI redesign", P3).
+5. `make k8s-lint` fails at random on this laptop: kubeconform looks for each CRD kind in the Kubernetes schema repository first, those files do not exist, and GitHub answers some of the lookups with 503 instead of 404. Look CRDs up in the CRD catalogue only (found in slice 7a-2, 2026-12-27).
 
 ## Launch: public demo (plan `launch-plan.md`)
 
@@ -458,7 +429,7 @@ Agreed with the owner 2026-12-23; target 2027-01-20. Read `launch-plan.md` first
 | Oracle account, domain | Oracle account created by the owner 2026-12-26. Server: "out of capacity" for A1 in all 3 availability domains on 2026-12-26; the owner retries. 50 GB boot volume. Domain not bought. Oracle's limits confirmed 2026-12-24 |
 | Scan gate fix and Spring Boot 4.1.4 | **merged 2026-12-26 as PR #45 (`ae165ba`)**; started 2026-12-26 (brief `fix-scan-gate-boot-brief.md`, branch `fix/scan-gate-boot`): brief and design challenge done 2026-12-26 (`build/reports/fix-scan-gate-boot/challenge.md`: sound, 1 major and 4 minor, all accepted as C1 to C5); implementation done 2026-12-26 (`t1.md`: API 385 unit and 704 integration tests, web 550, all at 100%; scans fail before the version change and pass after); review round 1 APPROVE (`review-r1.md`), 3 minor documentation findings, all fixed (branch base, the HIGH-only period recorded in ADR 0014 and R15, plan text); integration 2026-12-26 (`build/reports/fix-scan-gate-boot/integ/`): every other `make ci` target green, run as parallel parts (API 385 + 704 tests, web 550, all four scans, compose e2e), and `cluster-e2e` 149 passed, 1 skipped; GitHub answered about 40% of schema downloads with 503, so `make k8s-lint` never finished in one go: its guards passed, and its eight kubeconform parts (seven overlays and the single files) were run separately with the same images and arguments and all pass (`integ/k8s-overlays/`) |
 | Keycloak upgrade | not before 2026-12-30 12:04 UTC; steps under "Open after this fix" of the NSS fix |
-| Slice 7: server and public overlay | brief written 2026-12-26 (`slice-7-brief.md`): 7a-1 and 7a-2 need neither the account nor the domain, 7b needs both; both design challenges done 2026-12-26 (`build/reports/slice-7/`: sound; 1 blocker, 12 major, all accepted as A1 to A22); the owner accepted all six recommendations 2026-12-26. 7a-1 in progress, see "Slice 7a-1" below |
+| Slice 7: server and public overlay | brief written 2026-12-26 (`slice-7-brief.md`): 7a-1 and 7a-2 need neither the account nor the domain, 7b needs both; both design challenges done 2026-12-26 (`build/reports/slice-7/`: sound; 1 blocker, 12 major, all accepted as A1 to A22); the owner accepted all six recommendations 2026-12-26. 7a-1 merged; 7a-2 in progress, see the sections below |
 | Slice 8: demo sign-in | brief written 2026-12-26 (`slice-8-brief.md`); both design challenges done 2026-12-26 (`build/reports/slice-8/`: sound, no blocker, all findings accepted as B1 to B20); the owner accepted all three recommendations 2026-12-26. Can start now (`fix/scan-gate-boot` is merged); it does not need slice 7 |
 | Go live | after the scan gate fix, the Spring Boot and Keycloak upgrades and slices 7 and 8 |
 | Walkthrough | chapter 0 (slice 0) is next |
@@ -473,14 +444,40 @@ Agreed with the owner 2026-12-23; target 2027-01-20. Read `launch-plan.md` first
 | Implementation | done 2026-12-26 from `ae165ba` (`build/reports/slice-7/7a-1/{scripts,ci,docs}.md`; interface in A23): `supply-chain-test`, dry run and `workflow-lint` pass. The three Arm images also build under emulation and pass the scan gate (`arm/`) |
 | Integration | done 2026-12-26 (`build/reports/slice-7/7a-1/integ/`): API 704 integration tests, web 550 at 100%, all four scans, compose e2e and `cluster-e2e` 149 passed, 1 skipped each; `publish-dry-run` and every other lint target green on the final code; the digests live on `main` verify with the new `verify-images`. `k8s-lint`: its guards pass, but kubeconform never finished in one go because GitHub's schema downloads fail at random (no invalid resource in any run). The manifests it reads are identical to `main`, where CI passed on 2026-12-26 (run 52042683033) |
 | Review (general and security) | both **APPROVE** in round 2, 2026-12-26 (`build/reports/slice-7/7a-1/{review,security-review}-r{1,2}.md`); rounds below |
-| Owner commits, PR | commands handed to the owner 2026-12-26; merge Deploy PR #46 (PR #45's images) first |
-| First publish on `main`, Deploy pull request | not started |
+| Owner commits, PR | merged as PR #47 (`7b4bb47`), after Deploy PR #46 |
+| First publish on `main`, Deploy pull request | done 2026-12-28 UTC: run 52196450875 green in 32 min, both build legs about 4 min each, `index` 4 min; the three published indexes each hold exactly `linux/amd64` and `linux/arm64`. Deploy PR #48 passed `gitops-verify` and `cluster-e2e` with the published digests and is merged (`80aacee`). Not yet done: admission of an index in kind (`make gitops-status admission-check`; needs a fresh cluster, so the owner's approval) |
 
 Review rounds:
 
 - **Round 1.** General: APPROVE, 3 minor (R80 did not say that `index` builds the `k8s-tools` image; a stale comment in `resolve-digests.sh`; the `tests/README.md` row). Security: CHANGES REQUESTED. S1 (major): jq and Go read a key such as `Manifests` differently, and `publish-index` read the digest to sign back from the tag, so someone with only `packages: write` could get another index signed and verified (reproduced). S2 to S4 (minor): an index that also has `config` and `layers`; a digest with a trailing newline; two documentation claims that needed S1. All accepted and fixed: key allow-lists, no duplicate keys, digest from `imagetools create --metadata-file` (buildx 0.32 or later; the runner has 0.39.1), tests for each (`supply-chain-test` now 152 cases, split into `testdata/index-cases.sh`).
 - **Round 2.** Both APPROVE. General: this file was out of date (fixed). Security: optional ADR 0014 sentence on known keys (added).
 
-Provable only by the first publish on `main`: time and disk use of the Arm leg, index creation on GHCR, `actions/attest` on an index, admission of an index, and matrix outputs after a partial re-run.
+The first publish on `main` proved the Arm leg, index creation on GHCR and `actions/attest` on an index. Still unproven: admission of an index, and matrix outputs after a partial re-run.
 
 Changes to the brief: A23 (interface), A24 (known keys, digest from the create call), A25 (what "builds nothing" means).
+
+## Slice 7a-2: public overlay, server scripts, k3s proof (brief `slice-7-brief.md`, suggested branch `slice-7a-2-public-overlay` from `main` at `80aacee`)
+
+| Step | State |
+|---|---|
+| Brief, challenges, owner decisions | done 2026-12-26 (A1 to A22) |
+| Spike A7: NodePort range `80-443` | done 2026-12-27 on the pinned k3s image: accepted, NodePort 80 answers with `externalTrafficPolicy: Local`, Secrets encryption enabled with the flag |
+| Interface between the tasks | done 2026-12-27 (A26 to A32) |
+| Implementation: overlay | done 2026-12-27 (`build/reports/slice-7/7a-2/deploy-overlay.md`): existing overlays render the same objects before and after the Mailpit move; existing guards and their fixtures pass |
+| Implementation: e2e | written 2026-12-27 (`e2e.md`): lint and type check pass; A33 and A34 added; not yet run against the stack |
+| Implementation: server | done 2026-12-27 (`server.md`): `public-up`, `public-deploy`, `public-e2e` (38 Playwright tests, all shell checks) pass on the laptop; `host.sh` cannot run before 7b. Envoy Gateway and CNPG charts then pinned by sha256 too (orchestrator) |
+| Implementation: guard | done 2026-12-27 (`deploy-guard.md`): `public-guard-test` 3 good, 55 bad; `gitops-guard-test` unchanged at 6 good, 131 bad; `supply-chain-test` 162. A35, A36 |
+| Implementation: CI, docs | done 2026-12-27 (`deploy-ci.md`, `docs.md`). The CI task closed an existing hole in `gitops-verify`: a pull request's `.gitattributes` could hide files from the guards (`export-ignore`); reproduced and the fix confirmed in a scratch repository |
+| Protected `deploy/k8s/base/gateway.yaml`: connection limit and request timeouts (owner decision 6) | exact change put to the owner 2026-12-27, not applied |
+| Integration | round 1, 2026-12-27 (`build/reports/slice-7/7a-2/integ/`): k3s proof, API 385 + 704 tests, web tests, build, all scans, compose e2e and `cluster-e2e` green. `scan-fs` first reported the public component's Deployment patch files as Deployments without a security context; the patches are now inline, as in `components/kind`. `k8s-lint`: every guard passes; kubeconform run per overlay with retries, all eight overlays and the 15 single files valid (backlog item 5). Final tree: `make -k ci` green except `k8s-lint` (schema downloads answered 503; the same manifests validated with retries), `public-up` and `public-e2e` green. `cluster-e2e` green (149 passed) before A41, which touches nothing in kind |
+| Review (general and security) | round 1 2026-12-27: both CHANGES REQUESTED (`review-r1.md`, `security-review-r1.md`); all findings accepted and fixed. Round 2: general **APPROVE** with 4 minor, security CHANGES REQUESTED with 1 major and 4 minor; all fixed. Round 3: both **APPROVE** (3 minor from the general reviewer, fixed). The tunnel change A41 came after that; round 4 on it: both **APPROVE** |
+
+Review rounds:
+
+- **Round 1.** No blocker. General, 2 major: M1 `host.sh` installs a new k3s binary in an order that never restarts k3s; M2 an interrupted Helm run leaves the release `pending-*` and blocks every later run. 7 minor: the `example.com` refusal fails open, the forward container ended unnoticed, the staging to production switch does not wait for the new issuer, a query before the readiness wait, unchecked server hashes, a stale comment, this file over 500 lines. Security, 3 major, with ten harmful edits passing the guard in tests: S1 the traffic policies (client address, rate limits) are not in the expected file; S2 pod templates and Namespace labels are not either; S3 the realm user and profile rules can be bypassed. 4 minor: Helm values files unchecked, an oversized or non-canonical expected file hides its diff, pull requests checked before the merge skip the public guard, firewall gaps (IPv6, pods to host ports).
+  Fixes: the expected file covers the whole render except image references, plus the Helm values files, and must be canonical; the fixed rules for the realm user, Spring, JVM and Keycloak settings are exact lists; the reviewer's 13 bypasses are refused and are now fixtures (`public-guard-test` 3 good, 82 bad, 39 s instead of 85 s). `host.sh` restarts k3s when it runs older than its binary or config; `platform.sh` recovers a `pending-*` release (reproduced by killing Helm) and takes a lock; `admin-forward.sh` restarts a dropped forward (cause: one reset connection ended `kubectl port-forward`, and with it all four); pods reach only TCP 6443 on the host; inbound IPv6 is rejected; `make public-pins-check` runs in `public-up`. After the fixes `public-up`, `public-deploy`, `public-e2e` and `platform.sh --check` pass again.
+- **Round 2.** General (`review-r2.md`): APPROVE; 4 minor (ADR 0018 and R98 out of date, no test for the pod-to-host rules, the Postgres image left out of the expected file). Security (`security-review-r2.md`): T1 (major) the comparison joined paths with a dot, so a key named `path.value` hid a changed route; T2 `platform.sh` applies the raw namespace file but the guard checked only the patched one; T3 a repeated `users` key of another type was missed (reproduced in Keycloak); T4 a diff over 1 MiB is dropped from the job summary; T5 the lock file in `/tmp`. All fixed: plain JSON equality, every file `platform.sh` applies compared raw, repeated keys found by stream comparison, `gitops-verify` fails on a diff over 500 kB, lock in `/run`, pod-to-node probes in `metadata-firewall.sh`. `public-guard-test` is 3 good, 97 bad. Accepted residual: R120 (platform pins in `deploy/versions.mk` are guarded by review only).
+- **Round 3.** General (`review-r3.md`): APPROVE; 3 minor (threat model range, ADR 0018 wording, no check that the IPv6 reject is loaded), all fixed. Security (`security-review-r3.md`): APPROVE, no new finding.
+- **After round 3: the tunnel (A41).** The final `public-e2e` failed once on a dropped connection. Repeating that test failed 7 of 15 times: Envoy resets a connection when a browser closes it, and each reset ends `kubectl port-forward`. `admin-tunnel.sh` now prints an `ssh -L` command to the cluster addresses instead; the same test passes 30 of 30. cert-manager restarted once in the local proof because the WSL clock jumped (its liveness check compares clocks).
+- **Round 4, A41 only.** General (`review-r4.md`): APPROVE; 2 minor (an outdated threat model row; `--pass-with-no-tests` hid a renamed spec file). Security (`security-review-r4.md`): APPROVE; 1 minor (name the loopback address in the `-L` options). All fixed.
+- **Open for the owner:** approve the connection limit in `deploy/k8s/base/gateway.yaml` (A32); after the merge, make `gitops-verify` and `public-e2e` required and require up-to-date branches (A40).

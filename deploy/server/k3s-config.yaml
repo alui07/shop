@@ -1,0 +1,12 @@
+# /etc/rancher/k3s/config.yaml of the public server, used unchanged by the local proof (make public-up).
+disable:
+  - traefik
+  - servicelb
+  - metrics-server
+secrets-encryption: true
+# The ranges of deploy/kind/cluster.yaml: the API's trusted proxy range and Argo CD's egress policy name them.
+cluster-cidr: 10.244.0.0/16
+service-cidr: 10.96.0.0/16
+# Envoy takes NodePorts 80 and 443; the range holds neither 6443 nor 10250.
+service-node-port-range: 80-443
+write-kubeconfig-mode: "0600"

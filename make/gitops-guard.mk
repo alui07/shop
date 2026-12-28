@@ -13,10 +13,14 @@ GITOPS_PROJECT_FIXTURES := deploy/k8s/testdata/gitops-project
 GITOPS_APPLICATION_FIXTURES := deploy/k8s/testdata/gitops-application
 GITOPS_ROUTE_FIXTURES := deploy/k8s/testdata/gitops-route
 GITOPS_ROUTE_FILE := deploy/gitops/argocd-route.yaml
+# overlays/public: the server files and the expected file of the tree under test (gitops-verify passes the pull request's copies; both are only parsed).
+PUBLIC_SERVER_DIR ?= deploy/server
+PUBLIC_EXPECTED ?= make/public-render.expected.json
+PUBLIC_GUARD_FIXTURES := deploy/k8s/testdata/public-guard
 gitops_yaml = K8S_TOOLS_IMAGE=$(K8S_TOOLS_IMAGE) RUN_USER=$(HOST_UID):$(HOST_GID) sh make/gitops-yaml.sh
 gitops_guard_run = K8S_TOOLS_IMAGE=$(K8S_TOOLS_IMAGE) VERSIONS_FILE=$(GITOPS_VERSIONS_FILE) BASE_VERSIONS_FILE=$(GITOPS_BASE_VERSIONS_FILE) TRUST_DIR=$(GITOPS_TRUST_DIR) RUN_USER=$(HOST_UID):$(HOST_GID) sh make/gitops-guard.sh
 
-.PHONY: k8s-gitops-guard gitops-guard-test gitops-project-test gitops-application-test gitops-route-test gitops-yaml-json argocd-values-json gitops-route-check gitops-project-check gitops-application-check gitops-trust-check
+.PHONY: k8s-public-guard public-guard-test public-guard-expected-update k8s-gitops-guard gitops-guard-test gitops-project-test gitops-application-test gitops-route-test gitops-yaml-json argocd-values-json gitops-route-check gitops-project-check gitops-application-check gitops-trust-check
 
 # The files gitops-up applies from the working tree (AppProject, Application, route, Argo CD values) are parsed with Helm's parser and checked as JSON by
 # make/gitops-yaml.sh and the make/gitops-*.jq programs (M56 to M58, M62). Variables go on the make command line; paths are repo-relative.
@@ -47,6 +51,19 @@ gitops-trust-check: k8s-tools
 # Static checks of the overlay file (A0, A5), of every kustomization under the tree (A18, A19) and of the render of $(GITOPS_K8S_DIR)/overlays/gitops. GITOPS_K8S_DIR may name another repo-relative tree, such as a pull request head.
 k8s-gitops-guard: k8s-tools
 	@$(gitops_guard_run) $(GITOPS_K8S_DIR) $(GITOPS_GUARD_DIR)/tree
+
+# The same checks on overlays/public, plus make/public-render.jq: the parsed render and the server files against PUBLIC_EXPECTED and fixed rules,
+# the images and markers against overlays/gitops, and the Application as platform.sh patches it.
+k8s-public-guard: k8s-tools ## Check overlays/public and deploy/server against the rules and the expected file
+	@PUBLIC_SERVER_DIR=$(PUBLIC_SERVER_DIR) PUBLIC_EXPECTED=$(PUBLIC_EXPECTED) $(gitops_guard_run) --overlay public $(GITOPS_K8S_DIR) $(GITOPS_GUARD_DIR)/public-tree
+
+# Review the diff: it is the list of what changes on the public server's surface. Always from this checkout, never from GITOPS_K8S_DIR.
+public-guard-expected-update: k8s-tools ## Rewrite make/public-render.expected.json from overlays/public and deploy/server (review the diff)
+	@$(gitops_guard_run) --overlay public --update deploy/k8s $(GITOPS_GUARD_DIR)/public-update
+
+public-guard-test: k8s-tools ## Run the public guard fixtures
+	@K8S_TOOLS_IMAGE=$(K8S_TOOLS_IMAGE) RUN_USER=$(HOST_UID):$(HOST_GID) GUARD_OVERLAY=public \
+	sh make/gitops-guard-test.sh $(PUBLIC_GUARD_FIXTURES)/cases $(GITOPS_GUARD_TRUST)
 
 # deploy/k8s/testdata/gitops-guard/cases/*.json list the guard cases, one file per rule group (long YAML bodies are in files/): each edits the real overlay (jq over its parsed form, or sed over its text), adds files under deploy/k8s, or
 # swaps the versions file, the AppProject and Application copy or the k8s directory (the header of make/gitops-guard-test.sh lists every input). good-* cases must pass; bad-* cases must

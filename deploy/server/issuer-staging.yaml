@@ -1,0 +1,20 @@
+# Let's Encrypt staging (untrusted certificates, generous limits: try here first), HTTP-01 through the public Gateway's port 80 listener.
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: shop
+  namespace: shop
+spec:
+  acme:
+    server: https://acme-staging-v02.api.letsencrypt.org/directory
+    privateKeySecretRef:
+      name: shop-acme-staging
+    solvers:
+      - http01:
+          gatewayHTTPRoute:
+            serviceType: ClusterIP
+            parentRefs:
+              - name: shop
+                namespace: shop
+                kind: Gateway
+                sectionName: http

@@ -1,0 +1,9 @@
+# cert-manager on the public server. Images come from deploy/versions.mk through --set.
+crds:
+  enabled: true
+  keep: true
+config:
+  gatewayAPI:
+    enabled: true
+startupapicheck:
+  enabled: false

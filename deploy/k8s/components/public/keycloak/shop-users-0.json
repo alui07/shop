@@ -1,0 +1,17 @@
+{
+  "realm": "shop",
+  "users": [
+    {
+      "id": "6f1d6c0a-0b0e-4f6e-9a55-1a2b3c4d5e10",
+      "username": "owner@pellandmarsh.example.com",
+      "email": "owner@pellandmarsh.example.com",
+      "emailVerified": true,
+      "firstName": "Shop",
+      "lastName": "Owner",
+      "enabled": true,
+      "requiredActions": [],
+      "credentials": [{ "type": "password", "value": "${SHOP_OWNER_PASSWORD}", "temporary": false }],
+      "realmRoles": ["customer", "admin"]
+    }
+  ]
+}

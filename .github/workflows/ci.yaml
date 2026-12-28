@@ -183,11 +183,88 @@ jobs:
           if-no-files-found: ignore
           retention-days: 3
 
+  public-e2e:
+    # The public server's proof: k3s in a container on an Arm runner, as on the server. 45 minutes: an Arm runner has no cached image layers, so it builds the tools and shop images
+    # from nothing (about half as long as the whole ci job), then k3s on 2 CPUs pulls the platform and Keycloak starts slowly; cluster-e2e's 35 does the same without that limit.
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # The architecture leads the key: the x86 jobs' restore prefix deps-<os>- must not match an Arm cache (A3).
+      - name: Cache Maven and pnpm downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .cache/m2
+            .cache/pnpm
+            .cache/home/.cache/pnpm
+          key: deps-${{ runner.arch }}-${{ runner.os }}-${{ hashFiles('services/api/pom.xml', 'apps/web/pnpm-lock.yaml', 'tests/e2e/pnpm-lock.yaml', 'deploy/versions.mk') }}
+          restore-keys: |
+            deps-${{ runner.arch }}-${{ runner.os }}-
+
+      - name: Choose the images to deploy
+        id: images
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          mode=$(sh deploy/k8s-tools/cluster-e2e-mode.sh)
+          case "$mode" in
+            gitops) images=published ;;
+            local) images=local ;;
+            *) echo "::error::unknown deploy mode"; exit 1 ;;
+          esac
+          echo "::notice::public-e2e images: $images"
+          echo "images=$images" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy to k3s and run the public end-to-end tests
+        env:
+          PUBLIC_IMAGES: ${{ steps.images.outputs.images }}
+        run: make public-up public-deploy public-e2e "PUBLIC_IMAGES=$PUBLIC_IMAGES"
+
+      # The runner has 14 GB of disk.
+      - name: Report disk use
+        if: always()
+        run: |
+          df -h /
+          docker system df
+
+      - name: Collect k3s diagnostics
+        if: failure() || cancelled()
+        run: make public-diagnostics
+
+      - name: Fail if public end-to-end reports hold traces or videos
+        id: public-e2e-media-check
+        if: failure() || cancelled()
+        run: |
+          if find build/reports/public-e2e \( -name '*.zip' -o -name '*.webm' \) 2>/dev/null | grep -q .; then echo '::error::Traces or videos in build/reports/public-e2e'; exit 1; fi
+
+      - name: Upload public end-to-end reports
+        if: (failure() || cancelled()) && steps.public-e2e-media-check.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: public-e2e-reports
+          path: |
+            build/reports/public-e2e
+            !build/reports/public-e2e/**/*.zip
+            !build/reports/public-e2e/**/*.webm
+            !build/reports/public-e2e/**/html/**
+          if-no-files-found: ignore
+          retention-days: 3
+
   supply-chain:
     # Load-bearing: the repository condition below keeps forks out; the called workflow repeats it on every job (its SAN is the same for any caller at @main).
     # Pushes to main of this repository only. Images are pushed, attested and signed in the called workflow, and never again.
     # The signing identity is that workflow's job_workflow_ref, so keep the permissions here to what its jobs need.
-    needs: [ci, cluster-e2e]
+    needs: [ci, cluster-e2e, public-e2e]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'alui07/shop'
     permissions:
       contents: read
@@ -199,7 +276,7 @@ jobs:
       GITOPS_APP_PRIVATE_KEY: ${{ secrets.GITOPS_APP_PRIVATE_KEY }}
 
   gitops-verify:
-    # Runs main's tooling (the base commit), never the pull request's. Only deploy/k8s, deploy/versions.mk and the Argo CD trust, values, route and expected-render files in deploy/gitops are taken from the pull request, extracted as data and never executed.
+    # Runs main's tooling (the base commit), never the pull request's. Only deploy/k8s, deploy/versions.mk, deploy/server, the deploy/kind files the server installs from, make/public-render.expected.json and the Argo CD trust, values, route, network policy and expected-render files in deploy/gitops are taken from the pull request, extracted as data and never executed.
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -230,18 +307,26 @@ jobs:
           auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w 0)
           git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" fetch --no-tags origin "refs/pull/$PR_NUMBER/head"
           [ "$(git rev-parse FETCH_HEAD)" = "$HEAD_SHA" ]
+          head_paths=(deploy/k8s deploy/versions.mk deploy/gitops/project.yaml deploy/gitops/application.yaml deploy/gitops/argocd-values.yaml deploy/gitops/argocd-route.yaml deploy/gitops/argocd-config.expected.yaml)
+          # A head may predate these; once the base has overlays/public, the public guard below fails without them.
+          for optional in deploy/server make/public-render.expected.json deploy/kind/cnpg-values.yaml deploy/kind/envoy-gateway-values.yaml deploy/kind/gatewayclass.yaml deploy/gitops/network-policies.yaml; do
+            present=$(git ls-tree --name-only "$HEAD_SHA" -- "$optional")
+            [ -z "$present" ] || head_paths+=("$optional")
+          done
           # A symlink in the head could point the render at files outside the head tree (A35).
-          if git ls-tree -r "$HEAD_SHA" -- deploy/k8s deploy/versions.mk deploy/gitops/project.yaml deploy/gitops/application.yaml deploy/gitops/argocd-values.yaml deploy/gitops/argocd-route.yaml deploy/gitops/argocd-config.expected.yaml | awk '$1 == "120000" { found = 1 } END { exit !found }'; then
-            echo "::error::the pull request head has a symbolic link under deploy/k8s, deploy/versions.mk or deploy/gitops"
+          if git ls-tree -r "$HEAD_SHA" -- "${head_paths[@]}" | awk '$1 == "120000" { found = 1 } END { exit !found }'; then
+            echo "::error::the pull request head has a symbolic link among the files taken from it"
             exit 1
           fi
           # A submodule gitlink (mode 160000) would make the renderer or Argo CD fetch from elsewhere (M22).
-          if git ls-tree -r "$HEAD_SHA" -- deploy/k8s deploy/versions.mk deploy/gitops/project.yaml deploy/gitops/application.yaml deploy/gitops/argocd-values.yaml deploy/gitops/argocd-route.yaml deploy/gitops/argocd-config.expected.yaml | awk '$1 == "160000" { found = 1 } END { exit !found }'; then
-            echo "::error::the pull request head has a submodule under deploy/k8s, deploy/versions.mk or deploy/gitops"
+          if git ls-tree -r "$HEAD_SHA" -- "${head_paths[@]}" | awk '$1 == "160000" { found = 1 } END { exit !found }'; then
+            echo "::error::the pull request head has a submodule among the files taken from it"
             exit 1
           fi
           mkdir -p build/gitops-verify/head
-          git archive "$HEAD_SHA" deploy/k8s deploy/versions.mk deploy/gitops/project.yaml deploy/gitops/application.yaml deploy/gitops/argocd-values.yaml deploy/gitops/argocd-route.yaml deploy/gitops/argocd-config.expected.yaml | tar -x -C build/gitops-verify/head
+          # Load-bearing: git archive obeys the head's own .gitattributes, which could hide a file from the checks (export-ignore) or rewrite one (export-subst).
+          echo '* -export-ignore -export-subst' >> .git/info/attributes
+          git archive "$HEAD_SHA" "${head_paths[@]}" | tar -x -C build/gitops-verify/head
           for trust_file in project.yaml application.yaml argocd-values.yaml argocd-route.yaml; do
             [ -f "build/gitops-verify/head/deploy/gitops/$trust_file" ]
           done
@@ -267,6 +352,33 @@ jobs:
           head_overlay=build/gitops-verify/head/deploy/k8s/overlays/gitops/kustomization.yaml
           make verify-images OVERLAY_FILE="$head_overlay" BASE_OVERLAY_FILE=build/gitops-verify/base.yaml
           make k8s-gitops-guard GITOPS_K8S_DIR=build/gitops-verify/head/deploy/k8s GITOPS_VERSIONS_FILE=build/gitops-verify/head/deploy/versions.mk
+
+      - name: Check the head's overlays/public and server files with the base's tooling
+        run: |
+          # Only a base without the public overlay may skip (the pull request that adds it); any other base missing a tool or a head file fails.
+          present=$(git ls-tree --name-only "$BASE_SHA" -- deploy/k8s/overlays/public)
+          if [ -z "$present" ]; then
+            echo "::notice::base has no deploy/k8s/overlays/public; skipping the public guard"
+            exit 0
+          fi
+          head=build/gitops-verify/head
+          make k8s-public-guard GITOPS_K8S_DIR="$head/deploy/k8s" GITOPS_VERSIONS_FILE="$head/deploy/versions.mk" PUBLIC_SERVER_DIR="$head/deploy/server" PUBLIC_EXPECTED="$head/make/public-render.expected.json"
+          # The guard takes the head's own expected file, so reviewing its diff is the control (A36).
+          diff_file=build/gitops-verify/public-render.diff
+          diff -u make/public-render.expected.json "$head/make/public-render.expected.json" > "$diff_file" || [ "$?" -eq 1 ]
+          # GitHub drops a step summary over 1 MiB, and the reviewer would then see no diff at all.
+          [ "$(wc -c < "$diff_file")" -le 500000 ] || { echo "::error::the diff of make/public-render.expected.json is too large to show for review"; exit 1; }
+          {
+            echo "### Public server surface: the reviewer must approve this diff"
+            echo
+            if [ -s "$diff_file" ]; then
+              echo '```diff'
+              cat "$diff_file"
+              echo '```'
+            else
+              echo "no change"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Check the head's Argo CD pins, trust, route and rendered settings files with the base's tooling
         run: |
