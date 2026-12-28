@@ -37,8 +37,6 @@ export function send(request: RawRequest): Promise<RawResponse> {
   };
   if (secure) {
     options.servername = host.split(':')[0];
-    // The local proof's certificate is self-signed.
-    options.rejectUnauthorized = false;
   }
   return new Promise((resolve, reject) => {
     const outgoing = (secure ? https : http).request(options, (response) => {

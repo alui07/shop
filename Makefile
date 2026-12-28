@@ -307,7 +307,8 @@ cluster-up: cache-dirs k8s-tools ## Create the kind cluster with Calico, Envoy G
 	@docker port $(CLUSTER_NAME)-control-plane 30025 >/dev/null 2>&1 || echo "Mailpit UI not on 127.0.0.1:8026; recreate with make cluster-down cluster-up to get it" >&2
 	@( umask 077; $(KIND) get kubeconfig --internal --name $(CLUSTER_NAME) > $(KIND_DIR)/kubeconfig ); chmod 600 $(KIND_DIR)/kubeconfig
 	@for attempt in $$(seq 60); do $(KUBECTL) get --raw /readyz >/dev/null 2>&1 && exit 0; sleep 2; done; echo "the API server did not become ready (/readyz)" >&2; exit 1
-	$(KUBECTL) apply --server-side -k deploy/kind/calico
+	@# The manifest comes from raw.githubusercontent.com, which fails at times.
+	@for attempt in $$(seq 5); do $(KUBECTL) apply --server-side -k deploy/kind/calico && exit 0; sleep 10; done; echo "could not apply deploy/kind/calico" >&2; exit 1
 	$(KUBECTL) -n kube-system rollout status ds/calico-node --timeout=300s
 	$(KUBECTL) -n kube-system rollout status deploy/calico-kube-controllers --timeout=300s
 	$(KUBECTL) wait --for=condition=Ready node --all --timeout=300s

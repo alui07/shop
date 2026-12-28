@@ -90,6 +90,7 @@ endif
 # $(1) is the Playwright project, $(2) the network it runs in. SHOP_OWNER_PASSWORD and E2E_TUNNEL come from the environment.
 PUBLIC_PLAYWRIGHT = docker run --rm --init --shm-size 1g --network $(2) --user $(HOST_UID):$(HOST_GID) -e HOME=/cache/home -e CI=true -e GITHUB_ACTIONS \
 	-e E2E_PUBLIC_HOST=$(PUBLIC_HOST) -e E2E_PUBLIC_NODE=$(PUBLIC_NAME) -e E2E_REPORT_DIR=/reports/$(1) -e SHOP_OWNER_PASSWORD -e E2E_TUNNEL \
+	-e NODE_EXTRA_CA_CERTS=/reports/shop-tls.crt \
 	-v $(CURDIR)/tests/e2e:/e2e:ro -v $(CACHE_DIR)/home:/cache/home -v $(CURDIR)/$(PUBLIC_REPORT_DIR):/reports -w /e2e \
 	$(PLAYWRIGHT_IMAGE) ./node_modules/.bin/playwright test -c public/playwright.config.ts --project=$(1) $(if $(E2E_ARGS),--pass-with-no-tests) $(E2E_ARGS)
 
@@ -97,6 +98,8 @@ PUBLIC_PLAYWRIGHT = docker run --rm --init --shm-size 1g --network $(2) --user $
 public-e2e: e2e-deps k8s-tools cache-dirs ## Playwright and shell checks of the k3s proof (run make public-up public-deploy first, with the same PUBLIC_IMAGES)
 	rm -rf $(PUBLIC_REPORT_DIR)
 	mkdir -p $(PUBLIC_REPORT_DIR)
+	@# The proof's certificate is self-signed: Node trusts it on top of its built-in roots, so the raw client keeps validating.
+	@$(PUBLIC_KUBECTL) -n shop get secret shop-tls -o 'go-template={{index .data "tls.crt" | base64decode}}' > $(PUBLIC_REPORT_DIR)/shop-tls.crt
 	@# The server's firewall rules, with the API port left open for the tool containers (A4).
 	docker exec -i -e SHOP_FIREWALL_EXTRA_TCP_PORTS=6443 $(PUBLIC_NAME) sh < deploy/server/host-firewall.sh
 	@status=0; \
