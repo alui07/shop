@@ -153,7 +153,7 @@ class StockRaceIT extends ShopIT {
     }
 
     private static CheckoutProperties smallBatches() {
-        return new CheckoutProperties(Duration.ofMinutes(15), 3, 10, 5, Duration.ofMinutes(30));
+        return new CheckoutProperties(Duration.ofMinutes(15), 3, 10, 5, Duration.ofMinutes(30), 3);
     }
 
     private List<String> seedCarts(int customers, long productId, int quantity) {
@@ -206,6 +206,7 @@ class StockRaceIT extends ShopIT {
                         .single();
                 checkoutService.checkout(
                         CurrentUser.of(SecurityContextHolder.getContext().getAuthentication()),
+                        false,
                         UUID.randomUUID(),
                         new CheckoutInput(1L, total));
                 return true;

@@ -264,6 +264,29 @@
                 "requests": 20,
                 "unit": "Second"
               }
+            },
+            {
+              "clientSelectors": [
+                {
+                  "methods": [
+                    {
+                      "value": "POST"
+                    }
+                  ],
+                  "path": {
+                    "type": "PathPrefix",
+                    "value": "/api/demo"
+                  },
+                  "sourceCIDR": {
+                    "type": "Distinct",
+                    "value": "0.0.0.0/0"
+                  }
+                }
+              ],
+              "limit": {
+                "requests": 10,
+                "unit": "Minute"
+              }
             }
           ]
         },
@@ -493,6 +516,10 @@
                 {
                   "name": "SHOP_PAYMENT_PROVIDER",
                   "value": "fake"
+                },
+                {
+                  "name": "SHOP_DEMO_ENABLED",
+                  "value": "true"
                 },
                 {
                   "name": "SPRING_MAIL_HOST",
@@ -853,6 +880,10 @@
                 {
                   "name": "SHOP_PUBLIC_ORIGIN",
                   "value": "https://pellandmarsh.example.com"
+                },
+                {
+                  "name": "SHOP_REGISTRATION_ALLOWED",
+                  "value": "false"
                 },
                 {
                   "name": "SHOP_OWNER_PASSWORD",
@@ -1797,6 +1828,12 @@
               "path": {
                 "type": "PathPrefix",
                 "value": "/api/fake-psp"
+              }
+            },
+            {
+              "path": {
+                "type": "PathPrefix",
+                "value": "/api/demo"
               }
             },
             {

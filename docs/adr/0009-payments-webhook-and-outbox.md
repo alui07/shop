@@ -70,6 +70,8 @@ Never evade the query, for example with `requireCsrfProtectionMatcher(r -> false
 
 **Retention (C15, C21).** `PaymentMaintenanceJob` in the `payment` module (not `order.MaintenanceJob`, because `order` may not depend on `payment`) deletes `payment_webhook_event` and `payment_webhook_unmatched` rows older than 7 days, hourly, in batches of 1000. Replays older than the 300 s window are refused by the timestamp check anyway. Orders, payments and `order_email` rows are kept (R37).
 
+**Demos (slice 8, ADR 0017).** Demo orders are deleted while their events may still be retried, so `WebhookSender` completes quietly when its payment is gone and `RefundProcessor` when the order is gone too; a payment missing from an existing order still fails. The confirmation text is built by one class (`ConfirmationEmailComposer`), shared by the mail and the demo's preview. Self-registration can be switched off with the realm variable `SHOP_REGISTRATION_ALLOWED`.
+
 ## Deviations from the brief
 
 What the code does differently from the brief and its amendments C1 to C15. Where code and brief disagree, the code and this section are right.

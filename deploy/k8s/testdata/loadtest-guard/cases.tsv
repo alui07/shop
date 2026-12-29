@@ -1,0 +1,29 @@
+good-cloud-as-rendered		cloud	cloud	.
+good-gitops-as-rendered		gitops	gitops	.
+good-loadtest-as-rendered		loadtest	loadtest	.
+good-loadtest-nocache-as-rendered		loadtest-nocache	loadtest-nocache	.
+good-loadtest-pinned-as-rendered		loadtest-pinned	loadtest-pinned	.
+good-local-as-rendered		local	local	.
+good-obs-as-rendered		obs	obs	.
+good-public-as-rendered		public	public	.
+bad-demo-on-cloud	demo sign-in setting outside overlays/public: SHOP_DEMO_ENABLED	cloud	cloud	api_env("SHOP_DEMO_ENABLED")
+bad-demo-on-gitops	demo sign-in setting outside overlays/public: SHOP_DEMO_ENABLED	gitops	gitops	api_env("SHOP_DEMO_ENABLED")
+bad-demo-on-loadtest	demo sign-in setting outside overlays/public: SHOP_DEMO_ENABLED	loadtest	loadtest	api_env("SHOP_DEMO_ENABLED")
+bad-demo-on-loadtest-nocache	demo sign-in setting outside overlays/public: SHOP_DEMO_ENABLED	loadtest-nocache	loadtest-nocache	api_env("SHOP_DEMO_ENABLED")
+bad-demo-on-loadtest-pinned	demo sign-in setting outside overlays/public: SHOP_DEMO_ENABLED	loadtest-pinned	loadtest-pinned	api_env("SHOP_DEMO_ENABLED")
+bad-demo-on-local	demo sign-in setting outside overlays/public: SHOP_DEMO_ENABLED	local	local	api_env("SHOP_DEMO_ENABLED")
+bad-demo-on-obs	demo sign-in setting outside overlays/public: SHOP_DEMO_ENABLED	obs	obs	api_env("SHOP_DEMO_ENABLED")
+bad-demo-property-name	demo sign-in setting outside overlays/public: shop.demo.enabled	local	local	api_env("shop.demo.enabled")
+bad-demo-mixed-spelling	demo sign-in setting outside overlays/public: Shop_Demo-Enabled	local	local	api_env("Shop_Demo-Enabled")
+bad-demo-argument	demo sign-in setting outside overlays/public: --shop.demo.enabled=true	gitops	gitops	api(.args = ["--shop.demo.enabled=true"])
+bad-demo-configmap-key	demo sign-in setting outside overlays/public: SHOP_DEMO_ENABLED	obs	obs	.items += [{apiVersion: "v1", kind: "ConfigMap", metadata: {name: "extra"}, data: {SHOP_DEMO_ENABLED: "true"}}]
+bad-public-render-under-another-name	demo sign-in setting outside overlays/public: SHOP_DEMO_ENABLED	public	local	.
+bad-config-location-on-local	spring.config setting in rendered output: SPRING_CONFIG_ADDITIONAL_LOCATION	local	local	api_env("SPRING_CONFIG_ADDITIONAL_LOCATION")
+bad-application-json-on-local	spring.application.json in rendered output: SPRING_APPLICATION_JSON	local	local	api(.env += [{name: "SPRING_APPLICATION_JSON", value: "{\"shop\":{\"demo\":{\"enabled\":true}}}"}])
+bad-config-location-on-loadtest	spring.config setting in rendered output: SPRING_CONFIG_ADDITIONAL_LOCATION	loadtest	loadtest	api_env("SPRING_CONFIG_ADDITIONAL_LOCATION")
+bad-application-json-on-loadtest	spring.application.json in rendered output: SPRING_APPLICATION_JSON	loadtest	loadtest	api(.env += [{name: "SPRING_APPLICATION_JSON", value: "{\"shop\":{\"demo\":{\"enabled\":true}}}"}])
+bad-config-import-property-name	spring.config setting in rendered output: spring.config.import	local	local	api_env("spring.config.import")
+bad-config-run-together	spring.config setting in rendered output: SPRINGCONFIG_NAME	loadtest-nocache	loadtest-nocache	api_env("SPRINGCONFIG_NAME")
+bad-config-argument	spring.config setting in rendered output: --spring.config.location=/x/	obs	obs	api(.args = ["--spring.config.location=/x/"])
+bad-config-java-option	spring.config setting in rendered output: -Dspring.config.import=/x.yaml	loadtest-pinned	loadtest-pinned	api(.env += [{name: "JDK_JAVA_OPTIONS", value: "-Dspring.config.import=/x.yaml"}])
+bad-application-json-run-together	spring.application.json in rendered output: springapplicationjson	loadtest	loadtest	api_env("springapplicationjson")

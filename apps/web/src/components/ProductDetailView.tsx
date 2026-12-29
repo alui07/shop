@@ -12,6 +12,9 @@ import { AddToCart } from './AddToCart';
 import { HomeLink } from './HomeLink';
 import { ProductImage } from './ProductImage';
 import { SignInLink } from './SignInLink';
+import { TryDemoButton } from './TryDemoButton';
+
+const MAIN_ACTION_CLASS = cn(buttonVariants({ size: 'lg' }), 'h-12 w-full text-base');
 
 export function ProductDetailView({
   product,
@@ -53,11 +56,12 @@ export function ProductDetailView({
             </p>
           </div>
           <p className="max-w-[65ch] break-words whitespace-pre-line">{product.description}</p>
-          {me?.authenticated === false && (
-            <SignInLink className={cn(buttonVariants({ size: 'lg' }), 'h-12 w-full text-base')}>
-              Sign in to buy
-            </SignInLink>
-          )}
+          {me?.authenticated === false &&
+            (me.demoAvailable ? (
+              <TryDemoButton className={MAIN_ACTION_CLASS} wrapperClassName="space-y-2" />
+            ) : (
+              <SignInLink className={MAIN_ACTION_CLASS}>Sign in to buy</SignInLink>
+            ))}
           {me?.roles.includes('customer') && <AddToCart slug={product.slug} />}
         </div>
       </div>

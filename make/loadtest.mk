@@ -71,7 +71,7 @@ if [ -n "$$route" ] || printf '%s\n' "$$nodeports" | grep -qx 30090; then echo "
 [ -z "$$failed" ] || exit 1
 endef
 
-.PHONY: loadtest loadtest-cache loadtest-lint k8s-loadtest-guard k8s-rate-limit-guard
+.PHONY: loadtest loadtest-cache loadtest-lint k8s-loadtest-guard loadtest-guard-test k8s-rate-limit-guard
 
 # Renders an overlay as parsed JSON (make/render-json.sh) and runs one of the jq programs over it in the k8s-tools image. jq prints only "ERR <reason>" lines, so any output is a violation.
 render_json = K8S_TOOLS_IMAGE=$(K8S_TOOLS_IMAGE) RUN_USER=$(HOST_UID):$(HOST_GID) sh make/render-json.sh
@@ -81,15 +81,20 @@ problems=$$(docker run --rm --pull=never --network none --user $(HOST_UID):$(HOS
 [ -z "$$problems" ] || { printf '%s\n' "$$problems" | sed "s|^ERR |$(1): |" >&2; exit 1; }
 endef
 
-# Every overlay not named loadtest* must render no loadtest configuration and must keep the front door's /api/loadtest not-found rule (make/loadtest-guard.jq on the parsed render).
+# Every overlay not named loadtest* must render no loadtest configuration and must keep the front door's /api/loadtest not-found rule; no overlay
+# but public may set SHOP_DEMO_ENABLED (make/loadtest-guard.jq on the parsed render).
 # LOADTEST_DEPLOY_DIR lets a test check a modified copy of deploy/.
 LOADTEST_DEPLOY_DIR ?= deploy
 k8s-loadtest-guard: k8s-tools
-	@for overlay in $(GUARDED_OVERLAYS); do \
+	@for overlay in $(K8S_OVERLAYS); do \
 		json=build/render-json/loadtest-guard/$$overlay.json; \
 		$(render_json) $(LOADTEST_DEPLOY_DIR) k8s/overlays/$$overlay $$json || exit 1; \
-		$(call run_render_jq,overlays/$$overlay,make/loadtest-guard.jq,$$json,); \
+		$(call run_render_jq,overlays/$$overlay,make/loadtest-guard.jq,$$json,--arg overlay $$overlay); \
 	done; echo "loadtest guard ok"
+
+# deploy/k8s/testdata/loadtest-guard/cases.tsv lists the cases; make/loadtest-guard-test.sh says how they run.
+loadtest-guard-test: k8s-tools ## Run the loadtest guard fixtures
+	@K8S_TOOLS_IMAGE=$(K8S_TOOLS_IMAGE) RUN_USER=$(HOST_UID):$(HOST_GID) sh make/loadtest-guard-test.sh $(K8S_OVERLAYS)
 
 # The guarded overlays keep both BackendTrafficPolicies and the ClientTrafficPolicy of base as equal objects and carry no API rate-limit switch;
 # every loadtest* overlay raises each Envoy rule to at least RAISED_RATE_LIMIT_MIN (make/rate-limit-guard.jq on the parsed renders). RATE_LIMIT_DEPLOY_DIR lets a test render a modified copy of deploy/.

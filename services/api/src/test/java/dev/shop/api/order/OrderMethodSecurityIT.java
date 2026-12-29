@@ -23,8 +23,8 @@ class OrderMethodSecurityIT {
 
     @Test
     void checkoutAndOrderServicesNeedTheCustomerRole() {
-        assertThatThrownBy(() ->
-                        checkout.checkout(new CurrentUser("s", "n"), UUID.randomUUID(), new CheckoutInput(0L, 0L)))
+        assertThatThrownBy(() -> checkout.checkout(
+                        new CurrentUser("s", "n"), false, UUID.randomUUID(), new CheckoutInput(0L, 0L)))
                 .isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> orders.list("s", 0, 20)).isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> orders.get("s", UUID.randomUUID())).isInstanceOf(AccessDeniedException.class);

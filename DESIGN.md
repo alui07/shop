@@ -102,7 +102,7 @@ The tokens live in `apps/web/src/index.css`, the components in `apps/web/src/com
 
 **Creative North Star: "The Usual, Played Straight"**
 
-A store that works the way shoppers expect: white ground, near-black ink, one photo banner and a neat product grid. Product pictures supply the color; the interface around them stays quiet.
+A store that works the way shoppers expect: white ground, near-black ink, one photo banner and a neat product grid. Product pictures supply the color; the interface around them stays quiet. The store does not explain that it is a demo, with one deliberate exception: the footer says so.
 
 Admin and status pages share the colors and type in a narrower layout. The fake payment page is the one deliberate exception (see Components). There is a light theme only.
 
@@ -210,6 +210,10 @@ When Checkout or Place order is unavailable, a sentence in the panel says why, a
 ### Other components
 
 - **Fields:** White fields with a Field Edge border and 8px corners. Labels sit above, or beside the select in the catalog toolbar from 640px. Focus darkens the border and adds the 3px ring. Invalid admin fields get a red border and a message below. The header search is a 44px Quiet Surface pill with a visually hidden label.
+- **Demo bar:** While a demo runs, a full-width Quiet Surface strip with a hairline below sits under the header: "Demo: 24 minutes left" in tabular figures. The time is not a live region. When the demo has ended, the same strip says "Your demo has ended" (a status message) with a primary "Start a new demo" button. It takes focus when a change removes the focused control.
+- **Try the demo:** Replaces the sign-in link or button and keeps its style. While starting it uses `aria-disabled`, so it keeps focus. A refusal appears as small alert text by the button.
+- **Email preview:** Below a paid order in a demo, after a hairline: the heading "Preview of the email we send", From, To and Subject as a term list, then the body as plain text with its line breaks. It never says the mail was sent.
+- **Footer:** A hairline, then in Slate "Pell & Marsh is a portfolio demo. It takes no real orders or payments." and a Status link. It shows in every stack, on every page except the fake payment page.
 - **Navigation:** Text links. The current category has a 2px ink underline, heavier weight and `aria-current`; current account links are heavier. A "Skip to content" link appears on focus.
 - **Product card:** Picture, name, category, price; no border, fill or add-to-cart button. The whole card is one link, the name underlines on hover, and focus outlines the card.
 - **Pictures:** WebP files in `apps/web/src/assets`, served from the site's own origin. The Content Security Policy blocks other hosts and `data:` URIs, so `assetsInlineLimit: 0` in `vite.config.ts` stops Vite from inlining small files. Product pictures come at 400 and 800px. Alt text is empty where the product name is beside the picture, and the name on the product page. A product without a picture shows a line icon on the Quiet Surface.

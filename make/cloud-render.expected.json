@@ -265,6 +265,29 @@
                   "requests": 20,
                   "unit": "Second"
                 }
+              },
+              {
+                "clientSelectors": [
+                  {
+                    "methods": [
+                      {
+                        "value": "POST"
+                      }
+                    ],
+                    "path": {
+                      "type": "PathPrefix",
+                      "value": "/api/demo"
+                    },
+                    "sourceCIDR": {
+                      "type": "Distinct",
+                      "value": "0.0.0.0/0"
+                    }
+                  }
+                ],
+                "limit": {
+                  "requests": 10,
+                  "unit": "Minute"
+                }
               }
             ]
           },

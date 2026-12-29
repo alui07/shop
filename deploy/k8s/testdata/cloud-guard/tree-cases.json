@@ -133,5 +133,7 @@
 {"name": "bad-versions-target-specific", "expect": "versions.mk lines must be blank", "versions_sed": "$a K := KEYCLOAK\n$a keycloak-build: $(K)_IMAGE := docker.io/evil/keycloak:1@sha256:0000000000000000000000000000000000000000000000000000000000000000"},
 {"name": "bad-versions-makeflags", "expect": "versions.mk lines must be blank", "versions_sed": "$a MAKEFLAGS := -i"},
 {"name": "bad-base-climbs-to-work", "expect": "work/build/cloud-guard-cases/bad-base-climbs-to-work/deploy/k8s/climb", "files": {"climb/kustomization.yaml": "resources:\n  - configmap.yaml\n", "climb/configmap.yaml": "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: climbed\n  namespace: shop\n"}, "base_edit": {"base/kustomization.yaml": "s|  - namespace.yaml|  - ../../../../work/build/cloud-guard-cases/bad-base-climbs-to-work/deploy/k8s/climb\\n  - namespace.yaml|"}},
-{"name": "bad-realm-two-json-values", "expect": "Unexpected extra JSON values", "realm_sed": "$a {}"}
+{"name": "bad-realm-two-json-values", "expect": "Unexpected extra JSON values", "realm_sed": "$a {}"},
+{"name": "bad-realm-registration-literal", "expect": "the realm's registrationAllowed must be exactly", "realm_sed": "s/\"registrationAllowed\": \"[^\"]*\"/\"registrationAllowed\": true/"},
+{"name": "bad-realm-registration-default-closed", "expect": "the realm's registrationAllowed must be exactly", "realm_sed": "s/\"registrationAllowed\": \"[^\"]*\"/\"registrationAllowed\": \"${SHOP_REGISTRATION_ALLOWED:false}\"/"}
 ]

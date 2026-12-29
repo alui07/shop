@@ -38,6 +38,8 @@ patches:
                 env:
                   - name: SHOP_PAYMENT_PROVIDER
                     value: fake
+                  - name: SHOP_DEMO_ENABLED
+                    value: 'true'
                   - name: SPRING_MAIL_HOST
                     value: mailpit
                   - name: SPRING_MAIL_PORT
@@ -72,6 +74,8 @@ patches:
                 env:
                   - name: SHOP_PUBLIC_ORIGIN
                     value: https://pellandmarsh.example.com
+                  - name: SHOP_REGISTRATION_ALLOWED
+                    value: 'false'
                   - name: SHOP_OWNER_PASSWORD
                     valueFrom:
                       secretKeyRef:

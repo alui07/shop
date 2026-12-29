@@ -1,6 +1,7 @@
 package dev.shop.api.order;
 
 import dev.shop.api.customer.CurrentUser;
+import dev.shop.api.customer.DemoCustomer;
 import dev.shop.api.idempotency.IdempotencyKeys;
 import io.swagger.v3.oas.annotations.headers.Header;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -46,9 +47,8 @@ class CheckoutController {
             content = @Content(schema = @Schema(implementation = Order.class)))
     @ApiResponse(
             responseCode = "409",
-            description =
-                    "Conflict: cart-changed, price-changed, out-of-stock, too-many-pending-orders, reservation-limit"
-                            + " or idempotency-in-progress (with Retry-After)",
+            description = "Conflict: cart-changed, price-changed, out-of-stock, too-many-pending-orders, order-limit,"
+                    + " reservation-limit or idempotency-in-progress (with Retry-After)",
             content =
                     @Content(
                             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
@@ -78,7 +78,8 @@ class CheckoutController {
             @RequestHeader(IdempotencyKeys.HEADER) UUID idempotencyKey,
             @Valid @RequestBody CheckoutInput input,
             Authentication authentication) {
-        CheckoutResult result = service.checkout(CurrentUser.of(authentication), idempotencyKey, input);
+        CheckoutResult result = service.checkout(
+                CurrentUser.of(authentication), DemoCustomer.isDemo(authentication), idempotencyKey, input);
         ResponseEntity.BodyBuilder response = ResponseEntity.created(
                         URI.create("/api/orders/" + result.order().id()))
                 .cacheControl(CacheControl.noStore());

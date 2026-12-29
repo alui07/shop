@@ -1,13 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { BrowserContext, Page } from '@playwright/test';
 import { e2eDescription, findAdminProductBySlug } from '../specs/support/admin';
-import {
-  apiFetch,
-  csrfCookieName,
-  fetchMe,
-  signInLink,
-  signOutButton,
-} from '../specs/support/auth';
+import { apiFetch, csrfCookieName, fetchMe, signOutButton } from '../specs/support/auth';
 import { parseBody, z } from '../specs/support/json';
 import { expectExactlyOneOrderMail } from '../specs/support/mailpit';
 import { stockedUnitPriceMinor, uniqueWombat } from '../specs/support/stockedProduct';
@@ -32,10 +26,15 @@ async function csrfToken(page: Page): Promise<string> {
   return token;
 }
 
-async function signInAsOwner(page: Page): Promise<void> {
-  await page.goto('/');
-  await signInLink(page).click();
+// Signed out, the header offers the demo, so the owner signs in through the admin area's prompt.
+async function openSignIn(page: Page): Promise<void> {
+  await page.goto('/admin');
+  await page.getByRole('main').getByRole('link', { name: 'Sign in' }).click();
   await expect(page).toHaveURL(new RegExp(`^${idpOrigin}/realms/shop/`));
+}
+
+async function signInAsOwner(page: Page): Promise<void> {
+  await openSignIn(page);
   await page.getByLabel(/email/i).fill(ownerEmail);
   // fill() would record the password in step titles, error logs and the HTML report; an evaluate argument
   // is not recorded. Submitting in the same call leaves no filled form for a failure snapshot.
@@ -167,6 +166,19 @@ test('the owner places and pays for an order and the confirmation reaches Mailpi
   await expect(owner.getByText('Paid', { exact: true })).toBeVisible({ timeout: 30_000 });
 
   await expectExactlyOneOrderMail(orderId, ownerEmail);
+});
+
+test('registration is closed on the private side', async ({ page }) => {
+  await openSignIn(page);
+  await expect(page.getByLabel('Password', { exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Register' })).toHaveCount(0);
+
+  // The registration form's address, with the sign-in request's own parameters.
+  const response = await page.goto(
+    page.url().replace('/openid-connect/auth', '/openid-connect/registrations'),
+  );
+  expect(response?.status()).toBe(400);
+  await expect(page.getByText('Registration not allowed')).toBeVisible();
 });
 
 test('Argo CD answers through the tunnel', async () => {

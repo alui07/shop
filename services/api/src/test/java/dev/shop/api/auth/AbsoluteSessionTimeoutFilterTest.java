@@ -5,6 +5,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
+import dev.shop.api.support.Demos;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -58,6 +59,27 @@ class AbsoluteSessionTimeoutFilterTest {
 
         assertThat(chain.getRequest()).isNotNull();
         verifyNoInteractions(csrfTokens);
+    }
+
+    @Test
+    void aDemoEndsAtTheEarlierOfItsOwnEndAndTheAbsoluteTimeout() throws Exception {
+        assertThat(isKept(NOW.plusSeconds(1), NOW)).isTrue();
+        assertThat(isKept(NOW, NOW)).isFalse();
+        assertThat(isKept(null, NOW)).isFalse();
+        assertThat(isKept(NOW.plus(Duration.ofHours(9)), NOW.minus(Duration.ofHours(7))))
+                .isTrue();
+        assertThat(isKept(NOW.plus(Duration.ofHours(9)), NOW.minus(Duration.ofHours(8))))
+                .isFalse();
+    }
+
+    private boolean isKept(Instant demoEnd, Instant authenticatedAt) throws Exception {
+        SecurityContextHolder.getContext().setAuthentication(Demos.authentication(demoEnd));
+        MockHttpSession session = new MockHttpSession();
+        session.setAttribute(SessionAttributes.AUTHENTICATED_AT, authenticatedAt);
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setSession(session);
+        filter.doFilter(request, new MockHttpServletResponse(), new MockFilterChain());
+        return !session.isInvalid();
     }
 
     @Test

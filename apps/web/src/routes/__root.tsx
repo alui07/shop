@@ -1,8 +1,10 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { createRootRouteWithContext, Outlet } from '@tanstack/react-router';
+import { DemoBar } from '@/components/DemoBar';
 import { LoginFailedAlert } from '@/components/LoginFailedAlert';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SiteHeader } from '@/components/SiteHeader';
+import { useDemoSession } from '@/hooks/useDemoSession';
 import { StoreNameInTitle } from '@/hooks/useDocumentTitle';
 import { useReturnToRestore } from '@/hooks/useReturnToRestore';
 import { useShowsRoute } from '@/hooks/useShowsRoute';
@@ -14,6 +16,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootLayout() {
   useReturnToRestore();
+  const demo = useDemoSession();
   const isPaymentProvider = useShowsRoute('/fake-psp');
   // Admin and status pages keep their narrower layout.
   const showsAdmin = useShowsRoute('/admin');
@@ -40,6 +43,7 @@ function RootLayout() {
         Skip to content
       </a>
       <SiteHeader />
+      <DemoBar demo={demo} />
       <main
         id="main"
         tabIndex={-1}

@@ -3,6 +3,8 @@ package dev.shop.api.payment;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.OffsetDateTime;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -75,7 +77,7 @@ class PaymentRepository {
     record RefundTarget(String providerPaymentId, long amountMinor, String currency) {}
 
     /** What was actually taken: the received amount when the provider reported one, else the amount asked for. */
-    RefundTarget refundTarget(UUID id) {
+    Optional<RefundTarget> refundTarget(UUID id) {
         return jdbc.sql("""
                         SELECT provider_payment_id, coalesce(received_amount_minor, amount_minor) AS amount,
                                coalesce(received_currency, currency) AS currency
@@ -84,7 +86,7 @@ class PaymentRepository {
                 .param("id", id)
                 .query((rs, rowNum) -> new RefundTarget(
                         rs.getString("provider_payment_id"), rs.getLong("amount"), rs.getString("currency")))
-                .single();
+                .optional();
     }
 
     Optional<PaymentRow> findOpen(UUID orderId) {
@@ -184,6 +186,13 @@ class PaymentRepository {
                 .param("provider", providerPaymentId)
                 .param("now", now)
                 .update();
+    }
+
+    List<UUID> deleteByOrders(Collection<UUID> orderIds) {
+        return jdbc.sql("DELETE FROM payment WHERE order_id IN (:orders) RETURNING id")
+                .param("orders", orderIds)
+                .query(UUID.class)
+                .list();
     }
 
     int deleteWebhookEventsBefore(OffsetDateTime cutoff, int limit) {

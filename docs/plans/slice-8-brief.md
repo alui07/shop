@@ -370,3 +370,19 @@ Both challengers call the design sound, with no blocker. All findings are accept
 **With slice 7:** its public route allow-list, plus `/api/demo`, replaces `/api` in the table above. Whichever slice merges second takes the next free threat numbers. In Kubernetes the realm is imported at every pod start, not once.
 
 **Decided by the owner 2026-12-26:** all three recommendations accepted: 3 orders per demo, 3 units of a product at a time and 5,000 units of each product on the public server; the visitor's address is stored and cleared after about an hour (B7); the footer reads "Pell & Marsh is a portfolio demo. It takes no real orders or payments."
+
+**With slice 7 as merged (orchestrator, 2026-12-28, PR #49)**
+
+- **B21.** Slice 8 merges second, so it makes the public overlay's edits; they join the deploy task: `deploy/k8s/components/public/public-route.yaml` (`PathPrefix /api/demo` in the allow-list), `components/public/kustomization.yaml` (`SHOP_DEMO_ENABLED: 'true'` on `api`, `SHOP_REGISTRATION_ALLOWED: 'false'` on Keycloak's `import` container), a regenerated `make/public-render.expected.json`, and fixtures in `deploy/k8s/testdata/public-guard/cases/`. Mailpit, the fake provider, `SHOP_CHECKOUT_MAX_RESERVED_PER_PRODUCT=3`, the pod range, `Local` traffic policy and the 5,000 units are already there.
+- **B22.** Two fixed rules in `make/public-render.jq` that hold after the expected file is regenerated: `SHOP_DEMO_ENABLED` is exactly `true` on `api`, and `SHOP_REGISTRATION_ALLOWED` is exactly `false` on `import` (both through `env_is`).
+- **B23.** After B12 the order cap concerns demos only, so its name says so: `shop.checkout.max-orders-per-demo`, `SHOP_CHECKOUT_MAX_ORDERS_PER_DEMO`, default `3`, at least 1. This replaces `max-orders-per-customer` everywhere above. The public overlay keeps the default.
+- **B24.** The e2e task also owns `tests/e2e/public/**`: a visitor on the public listener starts a demo, buys, pays, sees the email preview, and is refused by `/api/admin`; the registration page is closed on the private side; `private.spec.ts` signs the owner in through the `/admin` prompt, because the header now offers the demo. A run starts at most two demos, since the 10 an hour per address also applies to repeated local runs. The proof keeps the committed limits.
+- **B25.** New threat rows start at R121. ADR 0017 is still free. The docs task also updates ADR 0018, `docs/server-runbook.md` and the README where they say that sign-in or demos wait for slice 8.
+- **B26.** Order: api-1 and deploy first, in parallel; then api-2 and web; then e2e and docs, which describe and test finished behaviour.
+
+**From review round 1 (2026-12-28)**
+
+- **B27.** The public guard closes the environment variable names of the api and both Keycloak containers to exact lists; no Keycloak value may hold a quote or backslash, because Keycloak substitutes values into the realm file before parsing it. The adjustable demo and checkout limits are on the api's list although unused today: `gitops-verify` runs `main`'s guard, so stopping demos in an incident must not need a guard change first.
+- **B28.** `k8s-loadtest-guard` refuses `spring.config.*` and `spring.application.json` in every overlay but `public`, beside the demo switch. A file mounted where Spring looks by default is not checked.
+- **B29.** `cleanup-delay` is validated whether or not demos are on, because the clean-up always runs.
+- **B30** (round 2). The public guard allows only plain `httpGet` probes on the api and Keycloak containers, because an `exec` probe runs any command there, and the api's settings only as plain values without `$(` or `${` or from their listed Secret keys (Keycloak's too).

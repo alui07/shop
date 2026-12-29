@@ -65,6 +65,12 @@ class IdempotencyStore {
                 .update();
     }
 
+    void deleteOf(String subject) {
+        jdbc.sql("DELETE FROM idempotency_key WHERE customer_subject = :subject")
+                .param("subject", subject)
+                .update();
+    }
+
     @Transactional
     int deleteExpired(OffsetDateTime now, int limit) {
         return jdbc.sql("""

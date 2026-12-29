@@ -2,7 +2,7 @@
 
 `docs/plans/` is the source of truth for plans: `master-plan.md` (build order, slices 0 to 6; supersedes `~/.claude/plans/splendid-noodling-dewdrop.md`), `slice-N-brief.md` and fix/chore briefs (with challenge amendments), and this file, updated at every step change.
 
-**Archive.** Slices 0 to 5c, the fixes before slice 6 and the Oxlint chore (all merged) are in `STATUS-archive.md`. This file holds slice 6 onward. The resume point is the last section whose table is not all done.
+**Archive.** Slices 0 to 5c, the fixes before slice 6, the Oxlint chore, and the CI full history and nginx CVE fixes (all merged) are in `STATUS-archive.md`. This file holds slice 6 onward. The resume point is the last section whose table is not all done.
 
 ## Process per slice
 
@@ -101,17 +101,10 @@ The owner's handover checklist is in `tests/manual/README.md`: the tag ruleset (
   - `main`: PR with 1 approval, code owners, stale dismissal, last-push approval, checks `ci`/`cluster-e2e`/`gitops-verify`, no force push or deletion, admin bypass PR-only. Not set: "require branches to be up to date" (R91 wants it).
   - `other-branches`: all but `main` and `gitops/bump-images`, restrict create/update/delete.
   - `tags`: restrict create/update/delete.
-- **PR #16 `ci` was red at `publish-dry-run`.** The shallow checkout cannot find the recorded source-commit. Fixed by "Fix: CI full history", below.
+- **PR #16 `ci` was red at `publish-dry-run`.** The shallow checkout cannot find the recorded source-commit. Fixed by "Fix: CI full history", in the archive.
 - **Checklist steps 3 to 5 (2026-11-29).** PR #16 green, with the diff as expected. A local `make verify-images` on the PR head overlay was green, with identity flags repository `alui07/shop`, ref `refs/heads/main`, trigger `push` (step 4b confirmed). The host Docker `credsStore: desktop.exe` does not run in the cosign container, so it ran with an empty `DOCKER_CONFIG` under `build/first-run/`; documented by 6b DOCS.
 - **Step 6.** The owner merged PR #16 (`6cb08ac`; source-commit `d000ec4…`, no `# bootstrap`). The `main` run 46252505773 was green, with `publish` stopping at "Decide whether the images changed" and no new digest PR. The checklist is complete.
 - **Deferred follow-up.** `peter-evans/create-pull-request` makes the owner (`github.actor`) the commit author, with an unsigned `github-actions[bot]` committer. Set author and committer to the App's bot identity, or use `sign-commits: true`.
-
-## Fix: CI full history (branch `fix-ci-full-history`, done)
-
-2026-11-28. The `ci` checkout gets `fetch-depth: 0`, so the overlay bump in `publish-dry-run` can check descent. This was a small fix: no brief and no challenge, one reviewer.
-- `make workflow-lint` was clean and `make gitops-bump` passed on a copy of PR #16's overlay (`build/fix-ci-history/`). ci green.
-- Review round 1 APPROVED: the root cause is confirmed (`--depth=1` on `pull/16/merge`); nothing else needs history; A29 `migration-lint` needs it anyway. Nits: the comment wording was applied; stacked PRs with an old base would fail the dry run, which the ruleset makes unlikely.
-- PR #17 merged (`d000ec4`). The `main` run 46244181867 was green, and PR #16 was re-bumped (`a7c26ed`).
 
 ## Slice 6b: Argo CD, admission, rollback, migration-lint (brief `slice-6b-brief.md` over `slice-6-brief.md`, branch `slice-6b-gitops`, merged as PR #18)
 
@@ -191,14 +184,6 @@ Started 2026-11-29 at `6cb08ac`. Design from `slice-6-brief.md` (D62 to D64, D72
 1. Post-merge items in `tests/manual/README.md`: the route curl list (encoded paths, streams with `curl -m 25`); a `gitops-down` then `deploy` round trip keeping the CNPG Clusters; the first PR exercising the `gitops-verify` pins/trust/settings step. `GITOPS_ALLOW_DIRTY` is no longer needed. Then slice 6c (`slice-6c-cloud`).
 2. Intermittent tests, each failed once and in code 6b did not touch. `RateLimitIT.anotherAccountIsUnaffectedAndTheBucketRefillsWhenTheClockMoves`: the 11th checkout got 409, not 429; suspect the limiter's 5 s skip after a failed connect. `WebhookIT.aValidSuccessPaysTheOrderAndTakesTheHeldStock`: 30 s Awaitility timeout under Docker load. Also `PaymentRaceIT.theSameEventDeliveredManyTimesAtOnceHasOneEffect` timed out once (nginx fix).
 3. The `create-pull-request` commit author (6a follow-up).
-
-## Fix: nginx CVEs (branch `fix-nginx-cves`, PR #19, merged 2026-12-07)
-
-The six `apps/web/.trivyignore.yaml` entries for nginx 1.30.6 expired on 2026-12-02, and no `1.30.7-alpine-slim` exists. Owner decision: mainline `1.31.7-alpine-slim` (published 2026-10-19; no nginx CVEs, and its Alpine CVEs are fixed by `apk upgrade`). This supersedes the slice 3b note about waiting for 1.30.7.
-- `NGINX_IMAGE` bumped by digest; ignores emptied; README Known limits updated.
-- ci run 1: `PaymentRaceIT` flaked (30 s settle wait, passed on rerun).
-- ci run 2: `scan-keycloak` failed on the sqlite CVEs; `main` fails too. Owner decision: hand bump to Keycloak 26.8.2-4 (published 2026-12-07, sqlite fixed; the remaining HIGH CVE-2026-91403 is `will_not_fix` and skipped by `--ignore-unfixed`).
-- ci run 3 green (`build/fix-nginx/ci.log`). The cluster run was first blocked by 6b's Argo CD on the old cluster; after the owner ran `make cluster-down`, the fresh cluster was green.
 
 ## Fix: Dependabot alerts from the Oxlint migration (brief `fix-lint-deps-cves-brief.md`, branch `fix-lint-deps-cves` from `6b27db5`, PR #24)
 
@@ -429,8 +414,8 @@ Agreed with the owner 2026-12-23; target 2027-01-20. Read `launch-plan.md` first
 | Oracle account, domain | Oracle account created by the owner 2026-12-26. Server: "out of capacity" for A1 in all 3 availability domains on 2026-12-26; the owner retries. 50 GB boot volume. Domain not bought. Oracle's limits confirmed 2026-12-24 |
 | Scan gate fix and Spring Boot 4.1.4 | **merged 2026-12-26 as PR #45 (`ae165ba`)**; started 2026-12-26 (brief `fix-scan-gate-boot-brief.md`, branch `fix/scan-gate-boot`): brief and design challenge done 2026-12-26 (`build/reports/fix-scan-gate-boot/challenge.md`: sound, 1 major and 4 minor, all accepted as C1 to C5); implementation done 2026-12-26 (`t1.md`: API 385 unit and 704 integration tests, web 550, all at 100%; scans fail before the version change and pass after); review round 1 APPROVE (`review-r1.md`), 3 minor documentation findings, all fixed (branch base, the HIGH-only period recorded in ADR 0014 and R15, plan text); integration 2026-12-26 (`build/reports/fix-scan-gate-boot/integ/`): every other `make ci` target green, run as parallel parts (API 385 + 704 tests, web 550, all four scans, compose e2e), and `cluster-e2e` 149 passed, 1 skipped; GitHub answered about 40% of schema downloads with 503, so `make k8s-lint` never finished in one go: its guards passed, and its eight kubeconform parts (seven overlays and the single files) were run separately with the same images and arguments and all pass (`integ/k8s-overlays/`) |
 | Keycloak upgrade | not before 2026-12-30 12:04 UTC; steps under "Open after this fix" of the NSS fix |
-| Slice 7: server and public overlay | brief written 2026-12-26 (`slice-7-brief.md`): 7a-1 and 7a-2 need neither the account nor the domain, 7b needs both; both design challenges done 2026-12-26 (`build/reports/slice-7/`: sound; 1 blocker, 12 major, all accepted as A1 to A22); the owner accepted all six recommendations 2026-12-26. 7a-1 merged; 7a-2 in progress, see the sections below |
-| Slice 8: demo sign-in | brief written 2026-12-26 (`slice-8-brief.md`); both design challenges done 2026-12-26 (`build/reports/slice-8/`: sound, no blocker, all findings accepted as B1 to B20); the owner accepted all three recommendations 2026-12-26. Can start now (`fix/scan-gate-boot` is merged); it does not need slice 7 |
+| Slice 7: server and public overlay | brief written 2026-12-26 (`slice-7-brief.md`): 7a-1 and 7a-2 need neither the account nor the domain, 7b needs both; both design challenges done 2026-12-26 (`build/reports/slice-7/`: sound; 1 blocker, 12 major, all accepted as A1 to A22); the owner accepted all six recommendations 2026-12-26. 7a-1 and 7a-2 merged (PRs #47, #49); 7b waits for the server and the domain |
+| Slice 8: demo sign-in | brief written 2026-12-26 (`slice-8-brief.md`); both design challenges done 2026-12-26 (`build/reports/slice-8/`: sound, no blocker, all findings accepted as B1 to B20); the owner accepted all three recommendations 2026-12-26. In progress since 2026-12-28, see the last section |
 | Go live | after the scan gate fix, the Spring Boot and Keycloak upgrades and slices 7 and 8 |
 | Walkthrough | chapter 0 (slice 0) is next |
 
@@ -470,6 +455,7 @@ Changes to the brief: A23 (interface), A24 (known keys, digest from the create c
 | Implementation: CI, docs | done 2026-12-27 (`deploy-ci.md`, `docs.md`). The CI task closed an existing hole in `gitops-verify`: a pull request's `.gitattributes` could hide files from the guards (`export-ignore`); reproduced and the fix confirmed in a scratch repository |
 | Protected `deploy/k8s/base/gateway.yaml`: connection limit and request timeouts (owner decision 6) | exact change put to the owner 2026-12-27, not applied |
 | Integration | round 1, 2026-12-27 (`build/reports/slice-7/7a-2/integ/`): k3s proof, API 385 + 704 tests, web tests, build, all scans, compose e2e and `cluster-e2e` green. `scan-fs` first reported the public component's Deployment patch files as Deployments without a security context; the patches are now inline, as in `components/kind`. `k8s-lint`: every guard passes; kubeconform run per overlay with retries, all eight overlays and the 15 single files valid (backlog item 5). Final tree: `make -k ci` green except `k8s-lint` (schema downloads answered 503; the same manifests validated with retries), `public-up` and `public-e2e` green. `cluster-e2e` green (149 passed) before A41, which touches nothing in kind |
+| Owner commits, PR | merged 2026-12-28 as PR #49 (`5b65dab`), all checks green; the `main` run 52404381251 is green, publish included. It opened Deploy PR #50, merged 2026-12-28 (`25f146e`) |
 | Review (general and security) | round 1 2026-12-27: both CHANGES REQUESTED (`review-r1.md`, `security-review-r1.md`); all findings accepted and fixed. Round 2: general **APPROVE** with 4 minor, security CHANGES REQUESTED with 1 major and 4 minor; all fixed. Round 3: both **APPROVE** (3 minor from the general reviewer, fixed). The tunnel change A41 came after that; round 4 on it: both **APPROVE** |
 
 Review rounds:
@@ -480,6 +466,28 @@ Review rounds:
 - **Round 3.** General (`review-r3.md`): APPROVE; 3 minor (threat model range, ADR 0018 wording, no check that the IPv6 reject is loaded), all fixed. Security (`security-review-r3.md`): APPROVE, no new finding.
 - **After round 3: the tunnel (A41).** The final `public-e2e` failed once on a dropped connection. Repeating that test failed 7 of 15 times: Envoy resets a connection when a browser closes it, and each reset ends `kubectl port-forward`. `admin-tunnel.sh` now prints an `ssh -L` command to the cluster addresses instead; the same test passes 30 of 30. cert-manager restarted once in the local proof because the WSL clock jumped (its liveness check compares clocks).
 - **Round 4, A41 only.** General (`review-r4.md`): APPROVE; 2 minor (an outdated threat model row; `--pass-with-no-tests` hid a renamed spec file). Security (`security-review-r4.md`): APPROVE; 1 minor (name the loopback address in the `-L` options). All fixed.
-- **First CI run of PR #49 (run 52261918561), A42.** `ci`, `gitops-verify` and `public-e2e` green; `cluster-e2e` failed on a dropped download of the Calico manifest, and CodeQL reported the raw client's disabled certificate validation (high). Both changed 2026-12-28. Local runs: `ci` green (compose e2e 149 passed, 1 skipped), with `k8s-lint` passing on a sixth retry because of dropped schema downloads; `cluster-e2e` green (149 passed, 1 skipped); `public-e2e` 38 passed and every shell check ok except `restarts`, because Docker had restarted under the existing proof stack. The Calico retry itself was not exercised. CI rerun pending.
+- **First CI run of PR #49 (run 52261918561), A42.** `ci`, `gitops-verify` and `public-e2e` green; `cluster-e2e` failed on a dropped download of the Calico manifest, and CodeQL reported the raw client's disabled certificate validation (high). Both changed 2026-12-28. Local runs: `ci` green (compose e2e 149 passed, 1 skipped), with `k8s-lint` passing on a sixth retry because of dropped schema downloads; `cluster-e2e` green (149 passed, 1 skipped); `public-e2e` 38 passed and every shell check ok except `restarts`, because Docker had restarted under the existing proof stack. The Calico retry itself was not exercised. The CI rerun was green.
 - **Round 5, A42 only.** General (`review-r5.md`) and security (`security-review-r5.md`): both APPROVE, with the same 2 minor: the comment claimed Node trusts only this certificate (fixed); `client-addresses.sh` keeps an unvalidated client (kept, reason in A42).
-- **Open for the owner:** approve the connection limit in `deploy/k8s/base/gateway.yaml` (A32); after the merge, make `gitops-verify` and `public-e2e` required and require up-to-date branches (A40).
+- **Open for the owner:** approve the connection limit in `deploy/k8s/base/gateway.yaml` (A32); make `public-e2e` a required check on `main` (`gitops-verify` and up-to-date branches are already required, checked 2026-12-28).
+
+## Slice 8: demo sign-in (brief `slice-8-brief.md`, suggested branch `slice-8-demo` from `main` at `25f146e`)
+
+| Step | State |
+|---|---|
+| Brief, challenges, owner decisions | done 2026-12-26 (B1 to B20) |
+| Seams with the merged public overlay | done 2026-12-28 (B21 to B26) |
+| Implementation: api-1 | done 2026-12-28 (`api-1.md`): 402 unit and 738 integration tests, 100% coverage |
+| Implementation: deploy | done 2026-12-28 (`build/reports/slice-8/deploy.md`): the five guards and their fixture tests pass; Keycloak reads the registration placeholder as a boolean. Addition to the brief: the cloud guard requires that placeholder in the realm file. Open: `k8s-lint` failed 3 of 3 times on schema downloads (backlog item 5), so most overlays are not validated yet; the new `limits-test.js` case has not run |
+| Implementation: web | done 2026-12-28 (`web.md`): 578 tests, 100% coverage; not yet seen in a browser |
+| Implementation: api-2 | done 2026-12-28 (`api-2.md`): 404 unit and 794 integration tests, 100% coverage; each clean-up race repeated 25 times |
+| Implementation: docs | done 2026-12-28 (`docs.md`): ADR 0017, S1 to S11 and R121 to R128. Its finding that `SHOP_DEMO_ENABLED=yes` announced demos without an endpoint is fixed (`ConditionalOnBooleanProperty`) |
+| Implementation: e2e | done 2026-12-28 (`e2e.md`): compose e2e 160 passed, 1 skipped; k3s proof passes except `restarts`, because the reused proof container had been stopped and started. Fixed from its findings: the header moves when a demo is refused, a double rule above the email preview, and `public-deploy` kept old pods after a rebuild (`make/public.mk`) |
+| Integration | round 1, 2026-12-28 (`integ/`): `make -k ci` green (404 + 794 API tests, 591 web tests, build, scans, compose e2e 160 passed, 1 skipped) except `k8s-lint`, which stopped on schema downloads in nine runs with no invalid resource (backlog item 5); after the round 1 fixes its eight overlays and 15 single files were validated separately, all valid (`integ/k8s-parts/`). `cluster-e2e` green (149 passed, 1 skipped), the new demo start limit included. Round 2 on the final code (`integ-r2/`): every `make ci` part green. The k3s run (41 browser tests, every shell check but `restarts`) and a cluster run with 3 failures turned out to have used an old API image: extracted class files have fixed timestamps, so Docker's folder context skipped a changed class of the same size. `api-build` now sends a tar (existing local problem, CI builds fresh); rerun on the final image (`integ-r3/`): `cluster-e2e` 149 passed, 1 skipped; compose e2e 160 passed, 1 skipped; `scan-api` clean; k3s 41 browser tests and every shell check but `restarts`, whose counts come from stopping and starting the reused container. A fresh k3s proof is left to CI |
+| Review (general and security) | round 1 2026-12-28 (`review-r1.md`, `security-review-r1.md`): general CHANGES REQUESTED, security **APPROVE**; all findings accepted and fixed. Rounds 2 and 3 the same day: both **APPROVE**, minor findings fixed |
+| Owner commits, PR | commands given 2026-12-28 |
+
+Review rounds:
+
+- **Round 1.** General: no defect in the clean-up, but G1 (major) its race tests could not see a missing order lock (54 tests still passed without it); minor: G2 an old refusal returns in the header, G3 the order of the two caps and the clock after the lock are untested, G4 `loadtest*` can turn demos on through JSON. Security, 3 minor, none reachable by a visitor: S-1 `BASH_ENV` bypasses the closed-registration rule, S-2 a mounted Spring config bypasses the demos-only-in-`public` rule, S-3 the clean-up delay is not checked while demos are off. All fixed: a test that holds an expiry open beside another customer's hold (it fails 5 of 5 times without the lock), tests for both orderings, the failure cleared when another start begins, closed environment lists and no quotes in Keycloak values (B27), Spring config refused outside `public` (B28), the delay always checked (B29). API 405 unit and 801 integration tests, web 593. The orchestrator put the adjustable demo limits on the public guard's list, so that stopping demos needs one pull request, not two.
+- **Round 2** (`review-r2.md`, `security-review-r2.md`). Both APPROVE. General, G6: two sentences in the README and ADR 0011 behind B28 and B29. Security: S-4 an `exec` probe could still run any command in the api and Keycloak containers, S-5 ADR 0017 behind B29, S-6 the api's listed names accepted any value source. All fixed: only plain `httpGet` probes, only the listed Secret keys (B30).
+- **Round 3**, the guard change only (`security-review-r3.md`): **APPROVE**, 1 minor: S-7 a plain value could still name a Secret through `$(NAME)` or `${name}`; refused now, as the reviewer proposed (`public-guard-test` 4 good, 117 bad). General (`review-r3.md`), on `api-build`'s tar and the guard change: **APPROVE**, 1 minor: G7 the tar carried the builder's file owner into the image; it now writes root, as before.

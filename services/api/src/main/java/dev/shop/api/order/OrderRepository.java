@@ -111,6 +111,14 @@ class OrderRepository {
                 .optional();
     }
 
+    Optional<String> paidEmail(UUID orderId, String subject) {
+        return jdbc.sql("SELECT email FROM orders WHERE id = :id AND customer_subject = :subject AND status = 'PAID'")
+                .param("id", orderId)
+                .param("subject", subject)
+                .query(String.class)
+                .optional();
+    }
+
     void refreshEmail(UUID orderId, String email) {
         jdbc.sql("UPDATE orders SET email = :email WHERE id = :id")
                 .param("id", orderId)
@@ -230,6 +238,33 @@ class OrderRepository {
                 .param("status", status.name())
                 .param("ids", ids)
                 .update();
+    }
+
+    List<UUID> lockAllOf(String subject) {
+        return jdbc.sql("SELECT id FROM orders WHERE customer_subject = :subject ORDER BY id FOR UPDATE")
+                .param("subject", subject)
+                .query(UUID.class)
+                .list();
+    }
+
+    void clearSettlingPayments(Collection<UUID> ids) {
+        jdbc.sql("UPDATE orders SET paid_payment_id = NULL WHERE id IN (:ids)")
+                .param("ids", ids)
+                .update();
+    }
+
+    void delete(Collection<UUID> ids) {
+        jdbc.sql("DELETE FROM order_line WHERE order_id IN (:ids)")
+                .param("ids", ids)
+                .update();
+        jdbc.sql("DELETE FROM orders WHERE id IN (:ids)").param("ids", ids).update();
+    }
+
+    boolean exists(UUID id) {
+        return jdbc.sql("SELECT EXISTS (SELECT 1 FROM orders WHERE id = :id)")
+                .param("id", id)
+                .query(Boolean.class)
+                .single();
     }
 
     private static OrderRow mapOrder(ResultSet rs, int rowNum) throws SQLException {

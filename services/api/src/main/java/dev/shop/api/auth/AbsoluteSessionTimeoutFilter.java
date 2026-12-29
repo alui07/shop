@@ -1,5 +1,6 @@
 package dev.shop.api.auth;
 
+import dev.shop.api.customer.DemoCustomer;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -17,7 +18,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
  * Ends a signed-in session a fixed time after login however active it is. The expiring request itself runs
- * anonymously, and a session that was never stamped counts as expired.
+ * anonymously, and a session that was never stamped counts as expired. A demo also ends at its own end time.
  */
 final class AbsoluteSessionTimeoutFilter extends OncePerRequestFilter {
 
@@ -34,8 +35,8 @@ final class AbsoluteSessionTimeoutFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        if (isSignedIn(SecurityContextHolder.getContext().getAuthentication())
-                && isExpired(request.getSession(false))) {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (isSignedIn(authentication) && isExpired(request.getSession(false), authentication)) {
             endSession(request, response);
         }
         chain.doFilter(request, response);
@@ -45,12 +46,19 @@ final class AbsoluteSessionTimeoutFilter extends OncePerRequestFilter {
         return authentication != null && !(authentication instanceof AnonymousAuthenticationToken);
     }
 
-    private boolean isExpired(HttpSession session) {
+    private boolean isExpired(HttpSession session, Authentication authentication) {
         if (session == null) {
             return true;
         }
         Object authenticatedAt = session.getAttribute(SessionAttributes.AUTHENTICATED_AT);
-        return !(authenticatedAt instanceof Instant instant) || !clock.instant().isBefore(instant.plus(timeout));
+        if (!(authenticatedAt instanceof Instant instant)) {
+            return true;
+        }
+        Instant latest = instant.plus(timeout);
+        Instant end = DemoCustomer.endsAt(authentication)
+                .filter(demoEnd -> demoEnd.isBefore(latest))
+                .orElse(latest);
+        return !clock.instant().isBefore(end);
     }
 
     private void endSession(HttpServletRequest request, HttpServletResponse response) {

@@ -7,7 +7,10 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.validation.annotation.Validated;
 
-/** Hold time and anti-hoarding limits (D22), and the batch size of the expiry job. */
+/**
+ * Hold time and anti-hoarding limits (D22), and the batch size of the expiry job. The order count of a demo account is
+ * limited in every state; a login has no such limit.
+ */
 @Validated
 @ConfigurationProperties("shop.checkout")
 record CheckoutProperties(
@@ -15,4 +18,5 @@ record CheckoutProperties(
         @Min(1) @DefaultValue("3") int maxPendingOrders,
         @Min(1) @DefaultValue("10") int maxReservedPerProduct,
         @Min(1) @DefaultValue("50") int expiryBatchSize,
-        @NotNull @DefaultValue("30m") Duration latePaymentWindow) {}
+        @NotNull @DefaultValue("30m") Duration latePaymentWindow,
+        @Min(1) @DefaultValue("3") int maxOrdersPerDemo) {}

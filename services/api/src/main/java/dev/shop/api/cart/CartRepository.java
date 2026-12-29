@@ -99,6 +99,13 @@ class CartRepository {
                 .update();
     }
 
+    /** The lines go with the cart. */
+    void delete(String subject) {
+        jdbc.sql("DELETE FROM cart WHERE customer_subject = :subject")
+                .param("subject", subject)
+                .update();
+    }
+
     private static CartRow mapCart(ResultSet rs, int rowNum) throws SQLException {
         return new CartRow(rs.getLong("id"), rs.getLong("version"));
     }

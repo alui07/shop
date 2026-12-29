@@ -88,7 +88,7 @@ read_realm() {
 		| .duplicates | unique' "$scratch/resolved.json" > "$scratch/duplicates.json" 2> "$scratch/err" \
 		|| { report_jq_failure "realm file" "$scratch/err"; return 1; }
 	jq -c -n --rawfile raw "$realm" --rawfile resolved "$scratch/resolved.json" --slurpfile duplicates "$scratch/duplicates.json" '
-		{exact: ($raw | fromjson | {sslRequired, smtpServer}),
+		{exact: ($raw | fromjson | {sslRequired, registrationAllowed, smtpServer}),
 		 placeholders: ([$raw | scan("\\$\\{([^}]*)\\}") | .[0]] | unique),
 		 escape: ($raw | test("\\\\u")),
 		 duplicates: $duplicates[0],

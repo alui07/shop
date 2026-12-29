@@ -14,7 +14,7 @@ web
 
 ## Product Purpose
 
-A demo ecommerce store with a production-style stack. Visitors browse a seeded catalog. Customers register, fill a cart, check out, pay on a fake payment page and get a confirmation email. Admins manage the catalog and stock. Success means a shopper can complete every flow without friction, and the store meets production-grade quality.
+A demo ecommerce store with a production-style stack. Visitors browse a seeded catalog. Customers register, fill a cart, check out, pay on a fake payment page and get a confirmation email. With demo sign-in on, as on the public server, a visitor instead gets a customer account for 30 minutes with one click. Admins manage the catalog and stock. Success means a shopper can complete every flow without friction, and the store meets production-grade quality.
 
 ## Positioning
 
@@ -24,7 +24,8 @@ Open decision. No market position or brand claim yet; do not invent one.
 
 - Routes: `/` catalog (search, category, sort and page in the URL), `/products/$slug`, `/cart`, `/checkout`, `/fake-psp/$token` (fake payment provider), `/orders`, `/orders/$id`, `/admin`, `/admin/products/new`, `/admin/products/$id`, `/admin/audit`, `/status`.
 - Sign-in and registration happen on Keycloak's own pages and origin, outside the web app.
-- Confirmation emails go to Mailpit.
+- With demos on, signed-out visitors see "Try the demo" instead of "Sign in" everywhere except `/admin`. A running demo shows its time left; an ended one says so and offers a new one.
+- Confirmation emails go to Mailpit. A demo visitor has no mailbox, so a paid order shows a preview of the email.
 
 ## Capabilities and Constraints
 
@@ -48,7 +49,7 @@ The look is the category standard played straight: white ground, one photo banne
 ## Product Principles
 
 1. Shopper first: every flow should feel like a real store.
-2. Let the craft show through quality, not by explaining the build in the UI.
+2. Let the craft show through quality, not by explaining the build in the UI. The one exception is the footer line, which says on every page that this is a portfolio demo and takes no real orders or payments (owner decision 2026-12-26). The fake payment page has its own notice.
 3. Accessibility and security constraints are not negotiable for visual ideas.
 
 ## Accessibility & Inclusion
