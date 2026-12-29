@@ -25,10 +25,12 @@ const forgedPathMarker = __ENV.FORGED_PATH_MARKER || '/forged-original-path-mark
 const loginStartPerMinute = 125;
 const checkoutPerMinute = 30;
 const loginActionsPerMinute = 125;
+const demoStartPerMinute = 10;
 // Playwright's checkout peak is about 10 a minute against 30, and Docker may hand this container an address Playwright
 // used in the last minute, so checkout keeps slack: its first 10 must pass, the others' first 20.
 const mustPassFirst = 20;
 const checkoutMustPassFirst = 10;
+const demoMustPassFirst = 10;
 // Stays well under the 200/s per-IP flood rule, so a 429 can only come from the rule under test.
 const paceSeconds = 0.025;
 const rateLimitedType = 'tag:shop.dev,2026:rate-limited';
@@ -130,6 +132,19 @@ function checkoutWithQuery() {
   });
 }
 
+function demoStartWithQuery() {
+  // Demos are off on kind and no CSRF token is sent, so no demo starts: Envoy counts before the API refuses.
+  exhaust(
+    'demo start',
+    (i) => shopRequest('POST', '/api/demo/session?x=1', spoofedAddress(i + 50)),
+    {
+      limit: demoStartPerMinute,
+      problemBody: true,
+      passFirst: demoMustPassFirst,
+    },
+  );
+}
+
 function keycloakLoginAction() {
   // Keycloak answers these with an expired-session page, so no real account is touched. Its 429 is plain text.
   exhaust(
@@ -173,6 +188,7 @@ function forgedOriginalPath() {
 export default function () {
   loginStart();
   checkoutWithQuery();
+  demoStartWithQuery();
   keycloakLoginAction();
   oversizedBody();
   forgedOriginalPath();

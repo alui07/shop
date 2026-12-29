@@ -152,6 +152,17 @@ describe('checkout view', () => {
     );
   });
 
+  it('says the demo has reached its order limit', async () => {
+    stubCheckout(() => problem(409, 'order-limit'));
+    renderApp('/checkout');
+
+    await placeOrderClick();
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'You have reached the order limit for this demo.',
+    );
+  });
+
   it.each([
     [413, 'The order could not be placed. Try again.'],
     [503, 'The shop is temporarily unavailable. Try again in a moment.'],

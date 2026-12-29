@@ -24,6 +24,19 @@ export function orderQuery(id: string) {
   });
 }
 
+export function orderEmailQuery(id: string) {
+  return queryOptions({
+    queryKey: ['order-email', id],
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await apiClient.GET('/api/orders/{id}/confirmation-email', {
+          params: { path: { id } },
+          signal,
+        }),
+      ),
+  });
+}
+
 export function cancelOrder(id: string) {
   return sendRequest(apiClient.POST('/api/orders/{id}/cancel', { params: { path: { id } } }));
 }

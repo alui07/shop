@@ -2,7 +2,11 @@ import { QueryClient } from '@tanstack/react-query';
 import { createQuerySerializer, defaultBodySerializer, defaultPathSerializer } from 'openapi-fetch';
 import type { MiddlewareCallbackParams } from 'openapi-fetch';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { anonymousMe, demoVisitorMe } from '@/test/fixtures';
 import { createApiMiddleware } from './middleware';
+import type { components } from './schema';
+
+type Me = components['schemas']['Me'];
 
 function callbackParams(request: Request): MiddlewareCallbackParams {
   return {
@@ -78,5 +82,51 @@ describe('401 handling', () => {
 
   it('does not refetch the session query after its own 401', async () => {
     expect(await respond('/api/me', 401)).not.toHaveBeenCalled();
+  });
+});
+
+async function refuseWrite(path: string, me: Me | undefined, fetchedMe: () => Me) {
+  const queryClient = new QueryClient();
+  if (me !== undefined) {
+    queryClient.setQueryData(['me'], me);
+  }
+  const fetched = vi.spyOn(queryClient, 'fetchQuery').mockImplementation(async () => fetchedMe());
+  const { onResponse } = createApiMiddleware(queryClient);
+  const request = new Request(`http://localhost${path}`, { method: 'POST' });
+  const response = await onResponse?.({
+    ...callbackParams(request),
+    response: new Response(null, { status: 403 }),
+  });
+  return { fetched, response };
+}
+
+describe('a refused write on a demo shop', () => {
+  const signedOut = demoVisitorMe;
+
+  it('is marked when the session was already known to be gone', async () => {
+    const { response } = await refuseWrite('/api/checkout', signedOut, () => signedOut);
+
+    expect(response?.status).toBe(403);
+    expect(await response?.json()).toEqual({ type: 'tag:shop.web:demo-ended' });
+  });
+
+  it('is left alone when the session cannot be read', async () => {
+    const { response } = await refuseWrite('/api/checkout', signedOut, () => {
+      throw new Error('offline');
+    });
+
+    expect(response?.body).toBeNull();
+  });
+
+  it.each([
+    ['an admin write', '/api/admin/products', signedOut],
+    ['the demo start', '/api/demo/session', signedOut],
+    ['a shop without demos', '/api/checkout', anonymousMe],
+    ['an unknown session', '/api/checkout', undefined],
+  ])('is not looked into for %s', async (_case, path, me) => {
+    const { fetched, response } = await refuseWrite(path, me, () => signedOut);
+
+    expect(fetched).not.toHaveBeenCalled();
+    expect(response?.body).toBeNull();
   });
 });

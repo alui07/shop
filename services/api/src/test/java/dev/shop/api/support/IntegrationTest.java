@@ -19,6 +19,7 @@ import org.springframework.boot.test.context.SpringBootTest;
             "springdoc.api-docs.enabled=true",
             "shop.jobs.enabled=false",
             "shop.payment.provider=fake",
+            "shop.demo.enabled=true",
             "spring.cache.type=none",
             "shop.rate-limit.enabled=false"
         })

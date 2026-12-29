@@ -66,16 +66,17 @@ public-deploy: $(if $(filter local,$(PUBLIC_IMAGES)),build) cache-dirs k8s-tools
 ifeq ($(PUBLIC_IMAGES),local)
 	docker save $(API_IMAGE) $(WEB_IMAGE) $(KEYCLOAK_DEV_IMAGE) | docker exec -i $(PUBLIC_NAME) ctr -n k8s.io images import -
 	@mkdir -p $(PUBLIC_WRAPPER_DIR)
+	@# The image IDs in the pod templates roll a rebuilt :dev image exactly once, as make deploy does.
 	@{ printf 'resources:\n  - ../../deploy/k8s/overlays/public\nimages:\n'; \
 		for image in api:$(API_IMAGE) web:$(WEB_IMAGE) keycloak:$(KEYCLOAK_DEV_IMAGE); do \
 			dev=$${image#*:}; printf '  - name: $(PROD_GHCR_REPO)/%s\n    newName: %s\n    newTag: %s\n' "$${image%%:*}" "$${dev%:*}" "$${dev##*:}"; \
+		done; \
+		printf 'patches:\n'; \
+		for image in api:$(API_IMAGE) web:$(WEB_IMAGE) keycloak:$(KEYCLOAK_DEV_IMAGE); do \
+			id=$$(docker image inspect -f '{{.Id}}' "$${image#*:}") || exit 1; \
+			printf '  - patch: |-\n      {"apiVersion": "apps/v1", "kind": "Deployment", "metadata": {"name": "%s"}, "spec": {"template": {"metadata": {"annotations": {"shop.dev/image-id": "%s"}}}}}\n' "$${image%%:*}" "$$id"; \
 		done; } > $(PUBLIC_WRAPPER_DIR)/kustomization.yaml
-	@# The image IDs in the pod templates roll a rebuilt :dev image exactly once, as make deploy does.
-	$(PUBLIC_DOCKER) -e API_IMAGE_ID=$$(docker image inspect -f '{{.Id}}' $(API_IMAGE)) -e WEB_IMAGE_ID=$$(docker image inspect -f '{{.Id}}' $(WEB_IMAGE)) \
-		-e KEYCLOAK_IMAGE_ID=$$(docker image inspect -f '{{.Id}}' $(KEYCLOAK_DEV_IMAGE)) $(K8S_TOOLS_IMAGE) sh -c ' \
-		set -eo pipefail; kubectl kustomize $(PUBLIC_WRAPPER_DIR) \
-			| sed -e "s/api-image-id-placeholder/$$API_IMAGE_ID/" -e "s/web-image-id-placeholder/$$WEB_IMAGE_ID/" -e "s/keycloak-image-id-placeholder/$$KEYCLOAK_IMAGE_ID/" \
-			| kubectl apply --server-side --field-manager=shop-deploy -f -'
+	$(PUBLIC_RUN) sh -c 'set -eo pipefail; kubectl kustomize $(PUBLIC_WRAPPER_DIR) | kubectl apply --server-side --field-manager=shop-deploy -f -'
 else
 	$(PUBLIC_RUN) sh -c 'set -eo pipefail; kubectl kustomize deploy/k8s/overlays/public | kubectl apply --server-side --field-manager=shop-deploy -f -'
 endif

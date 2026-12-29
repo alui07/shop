@@ -1,7 +1,8 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { cancelOrder, orderQuery } from '@/api/orders';
 import { toProblemError } from '@/api/problemError';
+import { meQuery } from '@/api/session';
 import type { components } from '@/api/schema';
 import { Button } from '@/components/ui/button';
 import { useHasPassed } from '@/hooks/useHasPassed';
@@ -11,6 +12,7 @@ import { effectiveStatus, PAYMENT_STATUS_LABELS } from '@/lib/orderStatus';
 import { formatPrice } from '@/lib/price';
 import { ErrorAlert } from './ErrorAlert';
 import { LineItem } from './LineItem';
+import { OrderEmailPreview } from './OrderEmailPreview';
 import { PayNowButton } from './PayNowButton';
 import { StatusBadge } from './StatusBadge';
 import { SummaryLayout, SummaryPanel } from './SummaryPanel';
@@ -29,6 +31,7 @@ export function OrderDetails({
   alert: ReactNode;
 }) {
   const queryClient = useQueryClient();
+  const { data: me } = useQuery(meQuery);
   const holdEnded = useHasPassed(order.expiresAt);
   const status = effectiveStatus(order.status, holdEnded);
   const awaitingPayment = status === 'PENDING_PAYMENT' && !confirming;
@@ -116,6 +119,7 @@ export function OrderDetails({
           ))}
         </ul>
       </SummaryLayout>
+      {order.status === 'PAID' && me?.demoEndsAt && <OrderEmailPreview orderId={order.id} />}
     </div>
   );
 }

@@ -9,11 +9,8 @@ import dev.shop.api.web.RetryLaterException;
 import jakarta.mail.internet.AddressException;
 import jakarta.mail.internet.InternetAddress;
 import java.util.Optional;
-import java.util.UUID;
-import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.modulith.events.ApplicationModuleListener;
@@ -33,20 +30,17 @@ class OrderConfirmationMailer {
     private final OrderSummaries summaries;
     private final OrderEmails emails;
     private final JavaMailSender mailSender;
-    private final String from;
-    private final String publicOrigin;
+    private final ConfirmationEmailComposer composer;
 
     OrderConfirmationMailer(
             OrderSummaries summaries,
             OrderEmails emails,
             JavaMailSender mailSender,
-            @Value("${shop.mail.from}") String from,
-            @Value("${shop.auth.public-origin}") String publicOrigin) {
+            ConfirmationEmailComposer composer) {
         this.summaries = summaries;
         this.emails = emails;
         this.mailSender = mailSender;
-        this.from = from;
-        this.publicOrigin = publicOrigin;
+        this.composer = composer;
     }
 
     @ApplicationModuleListener(id = "notification.order-confirmation", propagation = Propagation.NOT_SUPPORTED)
@@ -79,17 +73,12 @@ class OrderConfirmationMailer {
     }
 
     private SimpleMailMessage message(ConfirmationDetails details) {
+        ConfirmationEmail email = composer.compose(details);
         SimpleMailMessage message = new SimpleMailMessage();
-        message.setFrom(from);
-        message.setTo(details.email());
-        message.setSubject("Your order " + shortId(details.orderId()) + " is confirmed");
-        message.setText("Thank you for your order.\n\n"
-                + details.lines().stream()
-                        .map(line -> line.quantity() + " x " + line.name() + " at "
-                                + money(line.unitPriceMinor(), details.currency()))
-                        .collect(Collectors.joining("\n"))
-                + "\n\nTotal: " + money(details.totalMinor(), details.currency())
-                + "\n\nYour order: " + publicOrigin + "/orders/" + details.orderId() + "\n");
+        message.setFrom(email.from());
+        message.setTo(email.to());
+        message.setSubject(email.subject());
+        message.setText(email.text());
         return message;
     }
 
@@ -104,13 +93,5 @@ class OrderConfirmationMailer {
         } catch (AddressException e) {
             return false;
         }
-    }
-
-    private static String shortId(UUID orderId) {
-        return orderId.toString().substring(0, 8);
-    }
-
-    private static String money(long minor, String currency) {
-        return "%d.%02d %s".formatted(minor / 100, minor % 100, currency);
     }
 }

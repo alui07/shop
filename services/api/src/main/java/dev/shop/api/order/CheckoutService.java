@@ -64,7 +64,7 @@ class CheckoutService {
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    CheckoutResult checkout(CurrentUser user, UUID key, CheckoutInput input) {
+    CheckoutResult checkout(CurrentUser user, boolean demo, UUID key, CheckoutInput input) {
         String subject = user.subject();
         Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
         String requestHash =
@@ -76,7 +76,7 @@ class CheckoutService {
         CartSnapshot cart = carts.lockForCheckout(subject)
                 .filter(snapshot -> !snapshot.lines().isEmpty() && snapshot.version() == input.cartVersion())
                 .orElseThrow(OrderProblem::cartChanged);
-        refuseWhenCustomerHoldsTooMuch(subject, cart, now);
+        refuseWhenCustomerHoldsTooMuch(subject, demo, cart, now);
         Map<Long, PricedProduct> products = lockProducts(cart);
         long total = totalOf(cart, products);
         refuseInactiveOrChangedPrice(products, total, input.expectedTotalMinor());
@@ -102,10 +102,13 @@ class CheckoutService {
                 row.latePayment());
     }
 
-    private void refuseWhenCustomerHoldsTooMuch(String subject, CartSnapshot cart, Instant now) {
+    private void refuseWhenCustomerHoldsTooMuch(String subject, boolean demo, CartSnapshot cart, Instant now) {
         OffsetDateTime at = utc(now);
         if (orders.countPending(subject, at) >= properties.maxPendingOrders()) {
             throw OrderProblem.tooManyPendingOrders();
+        }
+        if (demo && orders.count(subject) >= properties.maxOrdersPerDemo()) {
+            throw OrderProblem.orderLimit();
         }
         Map<Long, Integer> held = orders.heldByProduct(subject, at, productIds(cart));
         List<Long> overLimit = cart.lines().stream()

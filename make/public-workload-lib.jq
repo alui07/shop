@@ -8,7 +8,8 @@ def list: if type == "array" then . else [] end;
 def containers($deployment): ($deployment.spec.template.spec | (.containers | list) + (.initContainers | list));
 def secret($name; $key): {valueFrom: {secretKeyRef: {name: $name, key: $key}}};
 
-# Spring reads any spelling of a property from the environment and the JVM reads its option variables itself, so every variable of these families is listed.
+# Spring reads any spelling of a property from the environment and the JVM reads its option variables itself, so every variable of these families is
+# listed with its value. Every other variable of the api is listed by name in api_names: the loader and logging read variables of their own.
 def api_settings: {
   SPRING_PROFILES_ACTIVE: {value: "seed"},
   SPRING_MAIL_HOST: {value: "mailpit"},
@@ -22,8 +23,45 @@ def api_settings: {
   JAVA_TOOL_OPTIONS: {value: "-XX:MaxRAMPercentage=70 -XX:+ExitOnOutOfMemoryError"}
 };
 def api_family: test("\\A(spring|server|management|java|jdk)");
-def keycloak_names: ["KC_HOSTNAME", "KC_PROXY_HEADERS", "KC_PROXY_TRUSTED_ADDRESSES", "KC_DB_URL", "KC_DB_USERNAME", "KC_DB_PASSWORD",
-  "KC_HTTP_ENABLED", "KC_CACHE", "JAVA_OPTS_KC_HEAP"];
+# Unused today, but listed: a pull request is checked by main's guard, so stopping demos in an incident must not need a guard change first.
+def adjustable_limits: ["SHOP_DEMO_DURATION", "SHOP_DEMO_MAX_ACTIVE", "SHOP_DEMO_MAX_PER_ADDRESS_PER_HOUR", "SHOP_DEMO_CLEANUP_DELAY",
+  "SHOP_CHECKOUT_MAX_PENDING_ORDERS", "SHOP_CHECKOUT_MAX_ORDERS_PER_DEMO"];
+def api_names: ["SHOP_PAYMENT_PROVIDER", "SHOP_DEMO_ENABLED", "SHOP_CHECKOUT_MAX_RESERVED_PER_PRODUCT", "SHOP_PUBLIC_ORIGIN", "SHOP_AUTH_ISSUER",
+  "SHOP_AUTH_INTERNAL_REALM_URL", "SHOP_AUTH_CLIENT_ID", "SHOP_AUTH_CLIENT_SECRET", "SHOP_PAYMENT_WEBHOOK_SECRET"] + adjustable_limits;
+
+# The containers start through bash -c, which runs BASH_ENV first, so the names are closed, not only the Keycloak and JVM families.
+def keycloak_db_names: ["KC_DB_URL", "KC_DB_USERNAME", "KC_DB_PASSWORD", "KC_CACHE", "JAVA_OPTS_KC_HEAP"];
+def keycloak_names: {
+  keycloak: (keycloak_db_names + ["KC_HOSTNAME", "KC_PROXY_HEADERS", "KC_PROXY_TRUSTED_ADDRESSES", "KC_HTTP_ENABLED"]),
+  import: (keycloak_db_names + ["SHOP_PUBLIC_ORIGIN", "SHOP_REGISTRATION_ALLOWED", "SHOP_OWNER_PASSWORD", "SHOP_AUTH_CLIENT_SECRET",
+    "SHOP_SSL_REQUIRED", "SHOP_SMTP_HOST", "SHOP_SMTP_PORT", "SHOP_SMTP_AUTH", "SHOP_SMTP_STARTTLS"])
+};
+def keycloak_secrets: {
+  KC_DB_USERNAME: secret("keycloak-db-app"; "username"),
+  KC_DB_PASSWORD: secret("keycloak-db-app"; "password"),
+  SHOP_AUTH_CLIENT_SECRET: secret("shop-auth"; "SHOP_AUTH_CLIENT_SECRET"),
+  SHOP_OWNER_PASSWORD: secret("keycloak-owner"; "SHOP_OWNER_PASSWORD")
+};
+# Kubernetes expands $(NAME) and Spring ${name}, so either can carry a Secret into a plain value.
+def names_a_variable: .value // "" | tostring | test("\\$[({]");
+# Keycloak puts a variable's text into the realm file before it parses it, so a quote or backslash could add keys such as registrationAllowed.
+def realm_safe_entry:
+  if has("valueFrom") then keycloak_secrets[.name] == del(.name) else (names_a_variable or (.value // "" | tostring | test("[\"\\\\]")) | not) end;
+
+def api_secrets: {
+  SHOP_AUTH_CLIENT_SECRET: secret("shop-auth"; "SHOP_AUTH_CLIENT_SECRET"),
+  SHOP_PAYMENT_WEBHOOK_SECRET: secret("shop-payment"; "SHOP_PAYMENT_WEBHOOK_SECRET")
+};
+# A setting that fails to bind is printed in the startup log, so only the listed Secret keys may come from anywhere but a plain value.
+def api_entry_source_ok: if has("valueFrom") or (api_secrets[.name] != null) then api_secrets[.name] == del(.name) else (names_a_variable | not) end;
+
+# An exec probe runs any command in the container, with its secrets in the environment.
+def probe_problems:
+  ("startupProbe", "livenessProbe", "readinessProbe") as $probe
+  | select(has($probe))
+  | select((.[$probe].httpGet | type == "object" and keys == ["path", "port"])
+      and ((.[$probe] | keys) - ["httpGet", "initialDelaySeconds", "periodSeconds", "timeoutSeconds", "successThreshold", "failureThreshold"] == []) | not)
+  | "\($probe) must be a plain httpGet with only a path and a port";
 
 def repeated_names: [.env | list[] | .name] | group_by(.) | map(select(length > 1) | .[0]);
 # $extra: fields the container must not have, since each can start something else or change what the process reads.
@@ -42,10 +80,18 @@ def api_pod_problems($found):
          else "Deployment api container \($container) may mount only the empty /tmp volume" end),
         (if (.lifecycle // {} | keys - ["preStop"]) == [] and (.lifecycle.preStop // {} | keys - ["sleep"]) == [] then empty
          else "Deployment api container \($container): the only lifecycle hook allowed is a preStop sleep" end),
+        (probe_problems | "Deployment api container \($container): " + .),
         (repeated_names[] | "Deployment api container \($container): env \(show) is set twice"),
-        (.env | list[] | select(.name | tostring | normalized_name | api_family)
-          | select(api_settings[.name] != del(.name))
-          | "Deployment api container \($container): env \(.name | show) can change the profile or provider: only the listed Spring and JVM settings, with their listed values, are allowed"));
+        (.env | list[]
+          | if .name | tostring | normalized_name | api_family then
+              select(api_settings[.name] != del(.name))
+              | "Deployment api container \($container): env \(.name | show) can change the profile or provider: only the listed Spring and JVM settings, with their listed values, are allowed"
+            else
+              (select(.name | IN(api_names[]) | not)
+                | "Deployment api container \($container): env \(.name | show) is not one of the listed settings"),
+              (select(api_entry_source_ok | not)
+                | "Deployment api container \($container): env \(.name | show) must be a plain value, or its listed Secret key")
+            end));
 
 # E1, E5 of the cloud guard pin the same start command; the import differs by --dir and --override true.
 def keycloak_commands: {
@@ -76,10 +122,13 @@ def keycloak_pod_problems($items):
             (select(has("lifecycle")) | "Deployment keycloak container \($container): lifecycle is not allowed"),
             (if .volumeMounts == keycloak_mounts[$name] then empty
              else "Deployment keycloak container \($container) may mount only the owner's user file and its empty scratch volumes" end),
+            (probe_problems | "Deployment keycloak container \($container): " + .),
             (repeated_names[] | "Deployment keycloak container \($container): env \(show) is set twice"),
-            (.env | list[] | select(.name | tostring | normalized_name | test("\\A(kc|java|jdk)"))
-              | select((.name | IN(keycloak_names[]) | not) or (.name == "JAVA_OPTS_KC_HEAP" and del(.name) != {value: "-XX:MaxRAMPercentage=65"}))
-              | "Deployment keycloak container \($container): env \(.name | show) is not one of the listed Keycloak and JVM settings")));
+            (.env | list[]
+              | select((.name | IN((keycloak_names[$name] // [])[]) | not) or (.name == "JAVA_OPTS_KC_HEAP" and del(.name) != {value: "-XX:MaxRAMPercentage=65"}))
+              | "Deployment keycloak container \($container): env \(.name | show) is not one of the listed Keycloak and JVM settings"),
+            (.env | list[] | select(realm_safe_entry | not)
+              | "Deployment keycloak container \($container): env \(.name | show) must be a plain value without quotes or backslashes, or its listed Secret key")));
 
 # The realm holds only the owner: one ConfigMap, one file, one user. ${...} is replaced in the raw bytes before Keycloak parses the file, so only
 # the password may use it. $duplicates: the file repeats a key at some depth; Keycloak reads it as a stream and may keep the first where jq keeps the last.

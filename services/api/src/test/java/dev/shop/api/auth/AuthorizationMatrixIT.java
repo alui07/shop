@@ -3,16 +3,20 @@ package dev.shop.api.auth;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.shop.api.support.AuthIT;
+import dev.shop.api.support.Demos;
 import dev.shop.api.support.Identity;
 import dev.shop.api.support.TestBrowser;
 import java.net.http.HttpResponse;
 import java.util.List;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -21,6 +25,14 @@ class AuthorizationMatrixIT extends AuthIT {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final String UNKNOWN_ORDER = "7f0f2a4e-5c1b-4f55-9d0a-2b0a4f3c9e11";
+
+    @Autowired
+    private JdbcClient jdbc;
+
+    @BeforeEach
+    void freeTheDemoSlots() {
+        Demos.clear(jdbc);
+    }
 
     static Stream<Arguments> safeRequests() {
         return Stream.of(
@@ -47,6 +59,7 @@ class AuthorizationMatrixIT extends AuthIT {
                 Arguments.of("/api/fake-psp/payments/unknown-token", 401, 404, 404),
                 Arguments.of("/api/payments/webhook", 401, 403, 403),
                 Arguments.of("/api/unknown", 401, 403, 403),
+                Arguments.of("/api/demo/session", 401, 403, 403),
                 Arguments.of("/actuator/health", 401, 403, 403),
                 Arguments.of("/v3/api-docs", 200, 200, 200),
                 Arguments.of("/login", 401, 403, 403),
@@ -73,6 +86,8 @@ class AuthorizationMatrixIT extends AuthIT {
                 Arguments.of("POST", "/api/fake-psp/payments/unknown-token/complete", 401, 400, 400),
                 Arguments.of("PUT", "/api/products/x", 401, 403, 403),
                 Arguments.of("DELETE", "/api/me", 401, 403, 403),
+                Arguments.of("POST", "/api/demo/session", 201, 403, 403),
+                Arguments.of("PUT", "/api/demo/session", 401, 403, 403),
                 Arguments.of("POST", "/api/unknown", 401, 403, 403));
     }
 

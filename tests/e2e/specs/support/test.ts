@@ -5,6 +5,7 @@ export { expect } from '@playwright/test';
 
 export const frontDoorOrigin = 'http://localhost:8088';
 export const idpOrigin = 'http://localhost:8089';
+export const demoOrigin = 'http://localhost:8090';
 export const issuer = `${idpOrigin}/realms/shop`;
 const upstream = process.env.E2E_UPSTREAM ?? '';
 const idpUpstream = process.env.E2E_IDP_UPSTREAM ?? '';

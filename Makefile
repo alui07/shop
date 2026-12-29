@@ -161,7 +161,7 @@ api-stop: secrets ## Stop the API in the dev stack (to see the unavailable state
 api-start: secrets ## Start the API in the dev stack again
 	$(COMPOSE) start api
 
-lint: api-lint web-lint e2e-lint e2e-version-lock docker-lint workflow-lint compose-lint k8s-lint loadtest-lint prom-lint supply-chain-test gitops-guard-test public-guard-test cloud-guard-test versions-lint-test gitops-project-test gitops-application-test gitops-route-test argocd-config-check argocd-config-check-test migration-lint migration-lint-test scan-gate-test ## Spotless, Oxlint, tsc, Prettier, hadolint, actionlint, zizmor, compose config, kubeconform, k6 inspect
+lint: api-lint web-lint e2e-lint e2e-version-lock docker-lint workflow-lint compose-lint k8s-lint loadtest-lint prom-lint supply-chain-test gitops-guard-test public-guard-test cloud-guard-test loadtest-guard-test versions-lint-test gitops-project-test gitops-application-test gitops-route-test argocd-config-check argocd-config-check-test migration-lint migration-lint-test scan-gate-test ## Spotless, Oxlint, tsc, Prettier, hadolint, actionlint, zizmor, compose config, kubeconform, k6 inspect
 
 test: api-test web-test ## Unit and integration tests for both apps; fails below 100% coverage
 
@@ -210,7 +210,8 @@ api-build: cache-dirs
 	$(MVN_DOCKER) $(MAVEN_IMAGE) $(MVN_ARGS) -DskipTests package
 	docker run --rm $(AS_HOST) -v $(CURDIR)/services/api:/workspace -w /workspace --entrypoint sh $(MAVEN_IMAGE) \
 		-c 'rm -rf target/extracted && java -Djarmode=tools -jar target/api-*.jar extract --layers --launcher --destination target/extracted'
-	docker build --build-arg JRE_IMAGE=$(JRE_IMAGE) --provenance=false --sbom=false -t $(API_IMAGE) services/api
+	@# A tar context: the extracted files have fixed timestamps, and Docker re-sends a folder's files only when timestamp or size differ, so it kept old classes.
+	tar --owner=0 --group=0 --numeric-owner -C services/api -cf - Dockerfile target/extracted | docker build --build-arg JRE_IMAGE=$(JRE_IMAGE) --provenance=false --sbom=false -t $(API_IMAGE) -
 
 web-tools:
 	docker build --target dev --build-arg NODE_IMAGE=$(NODE_IMAGE) --build-arg NGINX_IMAGE=$(NGINX_IMAGE) \

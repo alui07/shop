@@ -36,7 +36,7 @@ export default defineConfig({
   projects: [
     {
       name: 'public',
-      testMatch: /(raw-client|edge|public)\.spec\.ts/,
+      testMatch: /(demo|raw-client|edge|public)\.spec\.ts/,
       use: {
         launchOptions: mapped({
           443: `${publicNode}:443`,

@@ -72,7 +72,7 @@ sudo sh deploy/server/seed-stock.sh
 sudo sh deploy/server/platform.sh --check
 ```
 
-`seed-stock.sh` sets 5,000 units on products whose stock row was never changed, so it keeps sales and admin edits.
+`seed-stock.sh` sets 5,000 units on products whose stock row was never changed, so it keeps sales and admin edits. Demos are on from the first deployment, and a product that sold before this step keeps its seed stock (10 to 50 units), less what was sold, so run it before anyone else uses the site. The 5,000 units are what stops demos from selling a product out.
 
 If the certificate does not become ready, run `sudo kubectl -n shop describe challenge`. cert-manager first checks the challenge URL itself. If the server cannot reach its own public address, add the name to CoreDNS (a `coredns-custom` ConfigMap in `kube-system`). If that fails too, the fallback is DNS-01, which needs new issuer files and a DNS token on the server. Neither has been tried.
 
@@ -93,7 +93,9 @@ for port in 6443 8089 10250; do nc -zv -w 3 "$H" "$port"; done   # all fail
 
 Only 80, 443 and perhaps 22 may answer.
 
-Check that Envoy sees real client addresses: open the site from two networks, then look for two different addresses.
+Check the demo: open the site, press "Try the demo", buy something, pay on the fake payment page and see the email preview. The registration page is Keycloak's and is closed; you can see it only through the tunnel.
+
+Check that Envoy sees real client addresses: open the site from two networks, then look for two different addresses. The limit of 10 demos an hour per address depends on this: if every visitor showed one address, the whole site would share those 10.
 
 ```
 sudo kubectl -n envoy-gateway-system logs -l gateway.envoyproxy.io/owning-gateway-name=shop -c envoy --tail=50
@@ -133,11 +135,11 @@ The script waits for the account at the production issuer, then deletes the stag
 - Add an uptime check on `https://pellandmarsh.<domain>/api/status` every 5 minutes with email alerts, and certificate expiry if the plan has it. Test it by stopping the API.
 - After a day, read memory use. Oracle may reclaim a server when, over 7 days, CPU, network and memory use all stay under 20% (memory: 1.6 GB of 8 GB).
 - Remove the single-manifest branch from `verify-images`, once both overlays hold two-platform indexes (`docs/adr/0014-supply-chain-and-gitops.md`).
-- **Do not link the site publicly** until slice 8 (demo sign-in), the scan gate fix and the Keycloak upgrade are live.
+- **Do not link the site publicly** until the demo sign-in works on the server with stock seeded, and the scan gate fix and the Keycloak upgrade are live. After a Keycloak upgrade, check that registration is still closed.
 
 ## Your private side
 
-The shop's admin pages, sign-in, Argo CD and Mailpit are not on the internet. You reach them through SSH. No Keycloak admin console is served: users and settings change through the realm files in the repository.
+The shop's admin pages, sign-in, Argo CD and Mailpit are not on the internet. You reach them through SSH. You sign in from the `/admin` page; the other pages offer the demo instead of "Sign in". No Keycloak admin console is served: users and settings change through the realm files in the repository.
 
 **1. Open the tunnel.** On your own machine, ask the server for the tunnel command:
 
@@ -170,6 +172,28 @@ ssh -t <user>@<server> "sudo kubectl -n shop get secret keycloak-owner -o go-tem
 ```
 
 `platform.sh` generated it on the server. It is in no file or repository.
+
+## Demos: stop them or change the limits
+
+Visitors get a demo account without signing in (`docs/adr/0017-demo-sign-in.md`). The settings are environment variables of the `api` container. Argo CD reverts edits made on the server, so change them in Git:
+
+1. In `deploy/k8s/components/public/kustomization.yaml`, add or edit the variable in the `env` list of `api`.
+2. Run `make public-guard-expected-update`, review the diff of `make/public-render.expected.json`, then run `make k8s-public-guard public-guard-test`.
+3. Merge the pull request. Argo CD restarts the API with the new value.
+
+| To | Set on `api` |
+|---|---|
+| Stop new demos | `SHOP_DEMO_MAX_ACTIVE: '0'` |
+| Allow fewer or more demos at once (100) | `SHOP_DEMO_MAX_ACTIVE` |
+| Change starts per address per hour (10) | `SHOP_DEMO_MAX_PER_ADDRESS_PER_HOUR` |
+| Change how long a demo lasts (`30m`) or when it is removed (`60m` after the end) | `SHOP_DEMO_DURATION`, `SHOP_DEMO_CLEANUP_DELAY` |
+| Change orders per demo (3) or units of a product in unpaid orders (3 here) | `SHOP_CHECKOUT_MAX_ORDERS_PER_DEMO`, `SHOP_CHECKOUT_MAX_RESERVED_PER_PRODUCT` |
+
+With new demos stopped, the button stays and answers "All demos are in use", and running demos go on until they end. `SHOP_DEMO_ENABLED=false` is not an option here: the public guard requires `true`. Raising the number of demos, their length, the clean-up delay or a checkout cap raises how much stock demos can hold or take at once; ADR 0017 has the sum for the 5,000 units.
+
+Envoy also limits `POST /api/demo` to 10 a minute per address. That rule is in `deploy/k8s/base/limits.yaml`, which every stack shares.
+
+If demos are not removed, the API log has a warning "Demo account ... could not be removed"; there is no alert.
 
 ## When to run `platform.sh --check`
 
@@ -213,7 +237,7 @@ sudo sh shop/deploy/server/platform.sh --check
 curl -s https://pellandmarsh.<domain>/api/status    # from your own machine
 ```
 
-A restart signs everyone out, because Valkey keeps no data.
+A restart signs everyone out, because Valkey keeps no data. Demos cut off this way still count: against the 100 until their end time, and against the address for an hour.
 
 ## Rebuild
 
@@ -237,6 +261,8 @@ Do this also when Oracle reclaims the server.
 4. Remove the uptime check.
 
 ## Access logs
+
+The database holds a demo visitor's address for about an hour. The access log keeps it longer, as below.
 
 Envoy writes one line per request to the container log: time, method, path without the query string, status, sizes, client address (`X-Forwarded-For`), user agent and host. The addresses are personal data.
 

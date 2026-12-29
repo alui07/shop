@@ -18,6 +18,9 @@ public final class Problems {
     public static final String LINE_QUANTITY_LIMIT = "tag:shop.dev,2026:line-quantity-limit";
     public static final String TOO_MANY_PENDING_ORDERS = "tag:shop.dev,2026:too-many-pending-orders";
     public static final String RESERVATION_LIMIT = "tag:shop.dev,2026:reservation-limit";
+    public static final String ORDER_LIMIT = "tag:shop.dev,2026:order-limit";
+    public static final String DEMO_BUSY = "tag:shop.dev,2026:demo-busy";
+    public static final String DEMO_LIMIT = "tag:shop.dev,2026:demo-limit";
     public static final String ORDER_STATE = "tag:shop.dev,2026:order-state";
     public static final String IDEMPOTENCY_IN_PROGRESS = "tag:shop.dev,2026:idempotency-in-progress";
     public static final String IDEMPOTENCY_KEY_REUSED = "tag:shop.dev,2026:idempotency-key-reused";

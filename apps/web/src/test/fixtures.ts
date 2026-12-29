@@ -38,6 +38,8 @@ export const anonymousMe: Me = {
   name: null,
   roles: [],
   subject: null,
+  demoAvailable: false,
+  demoEndsAt: null,
 };
 export const customerMe: Me = {
   authenticated: true,
@@ -45,6 +47,8 @@ export const customerMe: Me = {
   name: 'Casey Customer',
   roles: ['customer'],
   subject: 'subject-customer',
+  demoAvailable: false,
+  demoEndsAt: null,
 };
 export const adminMe: Me = {
   authenticated: true,
@@ -52,6 +56,8 @@ export const adminMe: Me = {
   name: 'Ada Admin',
   roles: ['customer', 'admin'],
   subject: 'subject-admin',
+  demoAvailable: false,
+  demoEndsAt: null,
 };
 
 export function adminProduct(id: number, name: string, active = true): AdminProduct {
@@ -73,6 +79,19 @@ export function adminProductPage(
   { page = 0, totalPages = 1, totalItems = items.length } = {},
 ): AdminProductPage {
   return { items, page, size: 20, totalItems, totalPages };
+}
+
+export const demoVisitorMe: Me = { ...anonymousMe, demoAvailable: true };
+
+export function demoCustomerMe(demoEndsAt: string): Me {
+  return {
+    ...customerMe,
+    name: 'Demo customer',
+    email: 'demo-1@demo.invalid',
+    subject: 'demo-1',
+    demoAvailable: true,
+    demoEndsAt,
+  };
 }
 
 type AuditEvent = components['schemas']['AuditEvent'];

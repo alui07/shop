@@ -1,5 +1,6 @@
 package dev.shop.api.auth;
 
+import dev.shop.api.customer.DemoCustomer;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -26,7 +27,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * Keycloak's SSO session ends on its own schedule, so every {@code revalidateAfter} the API asks Keycloak again. A
  * session Keycloak refuses to refresh ends here (fail closed); if Keycloak cannot be asked the session continues until
  * {@code revalidateGrace} has passed since the last success. One request per session does the work: the others carry on
- * with the authentication they already have.
+ * with the authentication they already have. A demo has nothing at Keycloak to ask about.
  */
 final class RevalidationFilter extends OncePerRequestFilter {
 
@@ -66,6 +67,7 @@ final class RevalidationFilter extends OncePerRequestFilter {
         SecurityContext context = SecurityContextHolder.getContext();
         HttpSession session = request.getSession(false);
         if (context.getAuthentication() instanceof OAuth2AuthenticationToken current
+                && !DemoCustomer.isDemo(current)
                 && session != null
                 && isDue(session)
                 && Boolean.TRUE.equals(redis.opsForValue().setIfAbsent(lockKey(session), "1", LOCK_TIME_TO_LIVE))) {

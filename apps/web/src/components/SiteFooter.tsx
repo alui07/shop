@@ -8,7 +8,7 @@ export function SiteFooter() {
       <div
         className={`${PAGE_CONTAINER} flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-6 text-sm text-muted-foreground`}
       >
-        <p>{STORE_NAME}, a demo storefront.</p>
+        <p>{STORE_NAME} is a portfolio demo. It takes no real orders or payments.</p>
         <Link to="/status" className="inline-flex min-h-6 items-center rounded-sm underline">
           Status
         </Link>

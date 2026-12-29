@@ -12,6 +12,7 @@ const CART_CHANGED_TYPES = new Set([`${TYPE_PREFIX}cart-changed`, `${TYPE_PREFIX
 const OUT_OF_STOCK_TYPE = `${TYPE_PREFIX}out-of-stock`;
 const RESERVATION_LIMIT_TYPE = `${TYPE_PREFIX}reservation-limit`;
 const TOO_MANY_PENDING_TYPE = `${TYPE_PREFIX}too-many-pending-orders`;
+const ORDER_LIMIT_TYPE = `${TYPE_PREFIX}order-limit`;
 const KEY_REUSED_TYPE = `${TYPE_PREFIX}idempotency-key-reused`;
 const IN_PROGRESS_RETRY_DELAY_MS = 1000;
 
@@ -21,6 +22,7 @@ export type PlaceOrderResult =
   | { kind: 'out-of-stock'; slugs: Array<string> }
   | { kind: 'reservation-limit'; slugs: Array<string> }
   | { kind: 'too-many-pending-orders' }
+  | { kind: 'order-limit' }
   | { kind: 'failed'; error: ProblemError };
 
 const sleep = (milliseconds: number) =>
@@ -76,6 +78,9 @@ export async function placeOrder(
     }
     if (type === TOO_MANY_PENDING_TYPE) {
       return { kind: 'too-many-pending-orders' };
+    }
+    if (type === ORDER_LIMIT_TYPE) {
+      return { kind: 'order-limit' };
     }
   }
   if (outcome.status === 422 && type === KEY_REUSED_TYPE) {

@@ -17,6 +17,7 @@ def jvm: {re: jvm_flags};
 def cache_local: {v: "local"};
 def realm_rules: {
   SHOP_SSL_REQUIRED: {v: "all"},
+  SHOP_REGISTRATION_ALLOWED: {v: "true"},
   SHOP_SMTP_HOST: host_value,
   SHOP_SMTP_PORT: port_value,
   SHOP_SMTP_FROM: address_value,
@@ -141,6 +142,8 @@ def realm_problems:
     ($realm.duplicates[] | "the realm file holds a duplicate key once placeholders are substituted (E32): \(. | show)"),
     (if $realm.exact.sslRequired == "${SHOP_SSL_REQUIRED:all}" then empty
      else "the realm's sslRequired must be exactly \"${SHOP_SSL_REQUIRED:all}\" (E23)" end),
+    (if $realm.exact.registrationAllowed == "${SHOP_REGISTRATION_ALLOWED:true}" then empty
+     else "the realm's registrationAllowed must be exactly \"${SHOP_REGISTRATION_ALLOWED:true}\", or an overlay cannot close registration (B17)" end),
     (if $realm.exact.smtpServer == smtp_expected then empty else "the realm's smtpServer must be exactly the placeholder fields of the contract (E23)" end),
     ($realm.placeholders[] | select(test("\\A[A-Za-z0-9_]+(:[^${}\\\\]*)?\\z") | not)
       | "the realm file has a placeholder of a form the guard does not model (E32): \(. | brief | show)"),

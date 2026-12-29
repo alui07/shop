@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { meQuery } from '@/api/session';
 import { useIsPhone } from '@/hooks/useIsPhone';
 import { useShowsRoute } from '@/hooks/useShowsRoute';
+import { useStartDemo } from '@/hooks/useStartDemo';
 import { PAGE_CONTAINER } from '@/lib/layout';
 import { STORE_NAME } from '@/lib/store';
 import { CartLink } from './CartLink';
@@ -9,6 +10,7 @@ import { CategoryNav } from './CategoryNav';
 import { HeaderSearch } from './HeaderSearch';
 import { HomeLink } from './HomeLink';
 import { SignInLink } from './SignInLink';
+import { DemoButton } from './TryDemoButton';
 import { UserMenu } from './UserMenu';
 
 const NAV_LINK_CLASS =
@@ -22,11 +24,18 @@ export function SiteHeader() {
   const account = !isPending && me?.authenticated && (
     <UserMenu me={me} linkClassName={NAV_LINK_CLASS} />
   );
+  const demo = useStartDemo();
+  const offersDemo = !isPending && !me?.authenticated && me?.demoAvailable === true && !inAdmin;
+  const signedOutAction = offersDemo ? (
+    <DemoButton className={NAV_LINK_CLASS} busy={demo.busy} onClick={demo.start} />
+  ) : (
+    <SignInLink className={NAV_LINK_CLASS} />
+  );
   // On phones this sits beside the wordmark, so it has to come before the search in the DOM too.
   const shortcut = me?.roles.includes('customer') ? (
     <CartLink className={NAV_LINK_CLASS} />
   ) : (
-    !isPending && !me?.authenticated && <SignInLink className={NAV_LINK_CLASS} />
+    !isPending && !me?.authenticated && signedOutAction
   );
 
   return (
@@ -47,6 +56,12 @@ export function SiteHeader() {
             {account}
             {!isPhone && shortcut}
           </nav>
+        )}
+        {/* A row of its own, so a refused start moves nothing above it. */}
+        {offersDemo && demo.failure && (
+          <p role="alert" className="w-full text-right text-sm">
+            {demo.failure}
+          </p>
         )}
       </div>
       {!inAdmin && <CategoryNav />}

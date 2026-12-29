@@ -318,5 +318,8 @@
 {"name": "bad-envoy-traffic-policy-cluster", "expect": "envoyService must be type LoadBalancer with externalTrafficPolicy Local", "jq": "at(\"EnvoyProxy\"; \"shop-proxy\"; .spec.provider.kubernetes.envoyService.externalTrafficPolicy = \"Cluster\")"},
 {"name": "bad-namespace-weak-psa", "expect": "Namespace shop must keep the six pod-security labels", "jq": "at(\"Namespace\"; \"shop\"; .metadata.labels[\"pod-security.kubernetes.io/enforce\"] = \"baseline\")"},
 {"name": "bad-namespace-sigstore-label-off", "expect": "Namespace shop lacks the label policy.sigstore.dev/include", "jq": "at(\"Namespace\"; \"shop\"; .metadata.labels[\"policy.sigstore.dev/include\"] = \"false\")"},
-{"name": "bad-store-extra-spec-with-snapshot", "expect": "SecretStore: spec must be exactly one provider", "jq": "at(\"SecretStore\"; \"cloud\"; .spec.refreshInterval = 5)"}
+{"name": "bad-store-extra-spec-with-snapshot", "expect": "SecretStore: spec must be exactly one provider", "jq": "at(\"SecretStore\"; \"cloud\"; .spec.refreshInterval = 5)"},
+{"name": "bad-realm-registration-closed", "expect": "env keycloak/import SHOP_REGISTRATION_ALLOWED: value must be exactly true", "jq": "init(\"keycloak\"; \"import\"; env_set(\"SHOP_REGISTRATION_ALLOWED\"; \"false\"))"},
+{"name": "bad-realm-registration-missing-on-import", "expect": "missing env SHOP_REGISTRATION_ALLOWED", "jq": "init(\"keycloak\"; \"import\"; env_del(\"SHOP_REGISTRATION_ALLOWED\"))"},
+{"name": "bad-realm-registration-on-main", "expect": "realm variable SHOP_REGISTRATION_ALLOWED belongs on the import container only", "jq": "container(\"keycloak\"; \"keycloak\"; env_add({name: \"SHOP_REGISTRATION_ALLOWED\", value: \"true\"}))"}
 ]

@@ -100,6 +100,12 @@ class FakePspRepository {
                 .update();
     }
 
+    void delete(UUID merchantReference) {
+        jdbc.sql("DELETE FROM fake_psp_payment WHERE merchant_reference = :reference")
+                .param("reference", merchantReference)
+                .update();
+    }
+
     private static FakeRow map(ResultSet rs, int rowNum) throws SQLException {
         return new FakeRow(
                 rs.getString("provider_payment_id"),

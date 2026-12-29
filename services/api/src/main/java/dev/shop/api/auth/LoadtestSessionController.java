@@ -2,7 +2,6 @@ package dev.shop.api.auth;
 
 import io.swagger.v3.oas.annotations.Hidden;
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpSession;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -19,12 +18,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.context.SecurityContext;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
 import org.springframework.security.oauth2.core.oidc.OidcIdToken;
-import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
-import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
@@ -68,17 +62,14 @@ class LoadtestSessionController {
                             HttpStatus.TOO_MANY_REQUESTS, "Too many sessions requested"));
         }
         String subject = "loadtest-" + UUID.randomUUID();
-        startSession(request, subject);
+        SessionStarter.startSession(
+                request, idToken(subject), KeycloakClientRegistration.REGISTRATION_ID, properties.sessionTimeout());
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("subject", subject));
     }
 
-    private void startSession(HttpServletRequest request, String subject) {
-        HttpSession previous = request.getSession(false);
-        if (previous != null) {
-            previous.invalidate();
-        }
+    private OidcIdToken idToken(String subject) {
         Instant now = clock.instant();
-        OidcIdToken idToken = new OidcIdToken(
+        return new OidcIdToken(
                 "loadtest",
                 now,
                 now.plus(properties.sessionTimeout()),
@@ -93,19 +84,6 @@ class LoadtestSessionController {
                         subject + "@loadtest.invalid",
                         "email_verified",
                         true));
-        var authorities = ShopAuthorities.from(idToken);
-        var authentication = new OAuth2AuthenticationToken(
-                new DefaultOidcUser(authorities, idToken, "sub"),
-                authorities,
-                KeycloakClientRegistration.REGISTRATION_ID);
-        SecurityContext context = SecurityContextHolder.createEmptyContext();
-        context.setAuthentication(authentication);
-        HttpSession session = request.getSession(true);
-        session.setAttribute(SessionAttributes.AUTHENTICATED_AT, now);
-        session.setAttribute(SessionAttributes.LAST_REVALIDATION_ATTEMPT, now);
-        session.setAttribute(SessionAttributes.LAST_REVALIDATION_SUCCESS, now);
-        session.setAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY, context);
-        session.setMaxInactiveInterval((int) properties.sessionTimeout().toSeconds());
     }
 
     private static byte[] sha256(String value) {

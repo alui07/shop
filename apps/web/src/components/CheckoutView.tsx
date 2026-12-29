@@ -23,6 +23,7 @@ const CART_CHANGED_MESSAGE = 'Your cart changed. Check it and try again.';
 const RESERVATION_LIMIT_MESSAGE =
   "You can't reserve more of this product until your unpaid orders are paid or cancelled.";
 const TOO_MANY_PENDING_MESSAGE = 'You have too many orders awaiting payment.';
+const ORDER_LIMIT_MESSAGE = 'You have reached the order limit for this demo.';
 const OUT_OF_STOCK_MESSAGE = 'Not enough stock for the products below.';
 const PLACE_FAILED_MESSAGE = 'The order could not be placed. Try again.';
 
@@ -39,6 +40,8 @@ function problemsOf(result: Exclude<PlaceOrderResult, { kind: 'placed' }>, cart:
       return { alert: CART_CHANGED_MESSAGE, productNames: [] };
     case 'too-many-pending-orders':
       return { alert: TOO_MANY_PENDING_MESSAGE, productNames: [] };
+    case 'order-limit':
+      return { alert: ORDER_LIMIT_MESSAGE, productNames: [] };
     case 'out-of-stock':
       return { alert: OUT_OF_STOCK_MESSAGE, productNames: namesOf(result.slugs) };
     case 'reservation-limit':

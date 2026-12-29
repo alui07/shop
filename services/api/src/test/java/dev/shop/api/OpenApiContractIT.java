@@ -64,7 +64,10 @@ class OpenApiContractIT {
             "FakePspCompletion",
             "WebhookEvent",
             "WebhookEventData",
-            "WebhookAck"
+            "WebhookAck",
+            "Me",
+            "DemoSession",
+            "ConfirmationEmail"
         }) {
             JsonNode schema = schemas.get(name);
             assertThat(schema.get("required").valueStream().map(JsonNode::asString))

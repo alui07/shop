@@ -3,7 +3,7 @@
   "displayName": "Pell & Marsh",
   "enabled": true,
   "sslRequired": "${SHOP_SSL_REQUIRED:all}",
-  "registrationAllowed": true,
+  "registrationAllowed": "${SHOP_REGISTRATION_ALLOWED:true}",
   "registrationEmailAsUsername": false,
   "resetPasswordAllowed": false,
   "rememberMe": false,

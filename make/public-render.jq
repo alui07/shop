@@ -96,6 +96,8 @@ def api_problems($items):
     (of_kind($items; "HorizontalPodAutoscaler")[] | "no HorizontalPodAutoscaler is allowed on the one-node server: \(.metadata.name | show)"),
     env_is($items; "api"; "api"; "SPRING_PROFILES_ACTIVE"; "seed"),
     env_is($items; "api"; "api"; "SHOP_PAYMENT_PROVIDER"; "fake"),
+    env_is($items; "api"; "api"; "SHOP_DEMO_ENABLED"; "true"),
+    env_is($items; "keycloak"; "import"; "SHOP_REGISTRATION_ALLOWED"; "false"),
     api_pod_problems($found);
 
 # No development leftovers: localhost addresses, the kind stack's test users and their Secret.

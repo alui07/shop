@@ -1,5 +1,7 @@
 # Checks the parsed render (a v1 List) of an overlay that must not enable load-test session minting, and that it keeps the front door's /api/loadtest not-found rule (brief D4, T8, T9, T16).
 # Prints "ERR <reason>" per violation. The rules are those of the awk files this replaces; every "anywhere" rule scans every key and every string value at any depth, and line-anchored rules scan the lines of each string.
+# Argument $overlay names the overlay: only public may mention demo sign-in or name other Spring config (make/public-workload-lib.jq closes its env).
+# loadtest* overlays get those rules and spring_json alone.
 # Attacker strings enter messages through show only; regexes are anchored with \A and \z (jq's $ matches before a final newline).
 def show: if type == "string" and test("\\A[A-Za-z0-9._/:@=,+ -]*\\z") then . else tojson end;
 def brief: if type == "string" and length > 120 then .[:120] + "..." else . end;
@@ -28,7 +30,7 @@ def second_path_value:
 def expansions: listed("dependent-variable expansion"; every_text | match("\\$\\([^)]*\\)"; "g").string | select(. != "$(POD_NAME)"));
 
 # spring.application.json in any spelling (. _ -) can carry the profile outside the scanned word.
-def spring_json: listed("spring.application.json in rendered output"; every_text | select(test("spring[._-]application[._-]json"; "i")));
+def spring_json: listed("spring.application.json in rendered output"; every_text | select(test("spring[._-]*application[._-]*json"; "i")));
 
 # A backslash-u escape can hide a word from the scan or be decoded later by Spring.
 def unicode_escape: listed("\\u escape in rendered output"; every_text | select(contains("\\u")));
@@ -64,4 +66,17 @@ def notfound_problems:
     then "no rule in HTTPRoute shop (namespace shop) sends the PathPrefix /api/loadtest (no method) to the not-found ExtensionRef filter"
     else empty end;
 
-[loadtest_text, second_path_value, expansions, spring_json, unicode_escape, placeholder, binary_data, env_from, regex_match, notfound_problems] | .[] | "ERR \(.)"
+# The demo switch written flat (shop.demo.enabled with any . _ - between the words, or none), in any key or string. The two ways to set it
+# nested are refused as such: spring_json and spring_config. Not seen here: a file mounted where Spring looks by default (./config/ of the working
+# directory).
+def demo_setting: listed("demo sign-in setting outside overlays/public";
+  every_text | select(test("shop[._-]*demo[._-]*enabled"; "i")));
+
+def spring_config: listed("spring.config setting in rendered output"; every_text | select(test("spring[._-]*config"; "i")));
+
+def loadtest_problems:
+  loadtest_text, second_path_value, expansions, unicode_escape, placeholder, binary_data, env_from, regex_match, notfound_problems;
+
+[spring_json,
+ (if $overlay == "public" then empty else demo_setting, spring_config end),
+ (if $overlay | startswith("loadtest") then empty else loadtest_problems end)] | .[] | "ERR \(.)"

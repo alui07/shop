@@ -7,6 +7,9 @@ import java.net.http.HttpClient;
 import java.security.GeneralSecurityException;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.Optional;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.core.env.Environment;
 import org.springframework.http.MediaType;
@@ -27,6 +30,7 @@ import tools.jackson.databind.json.JsonMapper;
 @ConditionalOnProperty(name = "shop.payment.provider", havingValue = "fake")
 class WebhookSender {
 
+    private static final Logger LOGGER = LoggerFactory.getLogger(WebhookSender.class);
     private static final String SIGNATURE_HEADER = "Shop-Signature";
 
     private final FakePspRepository repository;
@@ -58,9 +62,12 @@ class WebhookSender {
 
     @ApplicationModuleListener(id = "fakepsp.webhook-sender", propagation = Propagation.NOT_SUPPORTED)
     void on(FakePaymentCompleted event) throws GeneralSecurityException {
-        FakeRow payment =
-                repository.findByProviderPaymentId(event.providerPaymentId()).orElseThrow();
-        byte[] body = jsonMapper.writeValueAsBytes(PspEvent.of(payment));
+        Optional<FakeRow> payment = repository.findByProviderPaymentId(event.providerPaymentId());
+        if (payment.isEmpty()) {
+            LOGGER.info("No webhook for a payment that has been removed");
+            return;
+        }
+        byte[] body = jsonMapper.writeValueAsBytes(PspEvent.of(payment.get()));
         String signature = signer.header(clock.instant(), body);
         try {
             client.post()

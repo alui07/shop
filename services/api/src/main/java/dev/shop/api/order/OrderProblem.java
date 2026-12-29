@@ -38,6 +38,10 @@ final class OrderProblem extends ErrorResponseException {
         return conflict(Problems.TOO_MANY_PENDING_ORDERS, "Too many orders are awaiting payment", List.of());
     }
 
+    static OrderProblem orderLimit() {
+        return conflict(Problems.ORDER_LIMIT, "This demo has placed as many orders as a demo may", List.of());
+    }
+
     static OrderProblem reservationLimit(List<String> productSlugs) {
         return conflict(
                 Problems.RESERVATION_LIMIT,

@@ -145,6 +145,12 @@ describe('placeOrder', () => {
     expect(await placeOrder(cart, noWait)).toEqual({ kind: 'too-many-pending-orders' });
   });
 
+  it('reports the demo order limit', async () => {
+    stubFetch({ '/api/checkout': () => problem(409, 'order-limit') });
+
+    expect(await placeOrder(cart, noWait)).toEqual({ kind: 'order-limit' });
+  });
+
   it('treats other 409 types as failures', async () => {
     stubFetch({ '/api/checkout': () => problem(409, 'something-else') });
 

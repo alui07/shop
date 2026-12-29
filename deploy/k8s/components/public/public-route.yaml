@@ -40,6 +40,7 @@ spec:
         - path: {type: PathPrefix, value: /api/checkout}
         - path: {type: PathPrefix, value: /api/orders}
         - path: {type: PathPrefix, value: /api/fake-psp}
+        - path: {type: PathPrefix, value: /api/demo}
         - path: {type: Exact, value: /logout}
       filters:
         - type: RequestHeaderModifier

@@ -59,7 +59,8 @@ class SecurityConfiguration {
             OAuth2AccessTokenResponseClient<OAuth2RefreshTokenGrantRequest> refreshTokenClient,
             JwtDecoderFactory<ClientRegistration> idTokenDecoders,
             JsonMapper jsonMapper,
-            @Value("${springdoc.api-docs.enabled:false}") boolean apiDocsEnabled)
+            @Value("${springdoc.api-docs.enabled:false}") boolean apiDocsEnabled,
+            @Value("${shop.demo.enabled:false}") boolean demoEnabled)
             throws Exception {
         CsrfTokenRepository csrfTokens = csrfTokenRepository();
         OAuth2AuthorizedClientRepository authorizedClients = new HttpSessionOAuth2AuthorizedClientRepository();
@@ -79,6 +80,10 @@ class SecurityConfiguration {
                     if (apiDocsEnabled) {
                         requests.requestMatchers(HttpMethod.GET, "/v3/api-docs", "/v3/api-docs/**")
                                 .permitAll();
+                    }
+                    if (demoEnabled) {
+                        requests.requestMatchers(HttpMethod.POST, DemoSessionController.PATH)
+                                .anonymous();
                     }
                     requests.requestMatchers(EndpointRequest.to(HealthEndpoint.class), EndpointRequest.toLinks())
                             .permitAll()
@@ -142,7 +147,7 @@ class SecurityConfiguration {
         return registration;
     }
 
-    private static CsrfTokenRepository csrfTokenRepository() {
+    static CsrfTokenRepository csrfTokenRepository() {
         CookieCsrfTokenRepository repository = CookieCsrfTokenRepository.withHttpOnlyFalse();
         repository.setCookieName(CSRF_COOKIE);
         repository.setCookiePath("/");

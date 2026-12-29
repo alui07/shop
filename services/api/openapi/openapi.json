@@ -241,6 +241,34 @@
         "required" : [ "cartVersion", "expectedTotalMinor" ],
         "type" : "object"
       },
+      "ConfirmationEmail" : {
+        "properties" : {
+          "from" : {
+            "type" : "string"
+          },
+          "subject" : {
+            "type" : "string"
+          },
+          "text" : {
+            "type" : "string"
+          },
+          "to" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "from", "subject", "text", "to" ],
+        "type" : "object"
+      },
+      "DemoSession" : {
+        "properties" : {
+          "endsAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "required" : [ "endsAt" ],
+        "type" : "object"
+      },
       "FakePspCompletion" : {
         "properties" : {
           "outcome" : {
@@ -302,6 +330,13 @@
           "authenticated" : {
             "type" : "boolean"
           },
+          "demoAvailable" : {
+            "type" : "boolean"
+          },
+          "demoEndsAt" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
           "email" : {
             "type" : [ "string", "null" ]
           },
@@ -319,7 +354,7 @@
             "type" : [ "string", "null" ]
           }
         },
-        "required" : [ "authenticated", "email", "name", "roles", "subject" ],
+        "required" : [ "authenticated", "demoAvailable", "demoEndsAt", "email", "name", "roles", "subject" ],
         "type" : "object"
       },
       "Money" : {
@@ -2066,7 +2101,7 @@
                 }
               }
             },
-            "description" : "Conflict: cart-changed, price-changed, out-of-stock, too-many-pending-orders, reservation-limit or idempotency-in-progress (with Retry-After)"
+            "description" : "Conflict: cart-changed, price-changed, out-of-stock, too-many-pending-orders, order-limit, reservation-limit or idempotency-in-progress (with Retry-After)"
           },
           "413" : {
             "content" : {
@@ -2143,6 +2178,96 @@
           "sessionCookie" : [ ]
         } ],
         "tags" : [ "checkout-controller" ]
+      }
+    },
+    "/api/demo/session" : {
+      "post" : {
+        "operationId" : "startDemo",
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DemoSession"
+                }
+              }
+            },
+            "description" : "Created: the caller is signed in as a new demo customer"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Demos are off"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "CSRF token missing or invalid, or already signed in"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: demo-busy or demo-limit",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait",
+                "schema" : {
+                  "type" : "integer"
+                },
+                "style" : "simple"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Service Unavailable"
+          }
+        },
+        "security" : [ {
+          "csrfHeader" : [ ]
+        } ],
+        "tags" : [ "demo-session-controller" ]
       }
     },
     "/api/fake-psp/payments/{token}" : {
@@ -2714,6 +2839,96 @@
           "sessionCookie" : [ ]
         } ],
         "tags" : [ "order-controller" ]
+      }
+    },
+    "/api/orders/{id}/confirmation-email" : {
+      "get" : {
+        "operationId" : "confirmationEmail",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ConfirmationEmail"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found, also for another customer's order and for an order that is not paid"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Service Unavailable"
+          }
+        },
+        "security" : [ {
+          "sessionCookie" : [ ]
+        } ],
+        "tags" : [ "confirmation-email-controller" ]
       }
     },
     "/api/orders/{id}/payment" : {

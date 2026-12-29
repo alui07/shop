@@ -99,10 +99,10 @@ services:
       timeout: 3s
       retries: 30
 
-  api:
+  api: &api
     image: ${API_IMAGE:?set by make}
     pull_policy: never
-    environment:
+    environment: &api-env
       SPRING_PROFILES_ACTIVE: seed
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/shop
       SPRING_DATASOURCE_USERNAME: shop
@@ -133,6 +133,20 @@ services:
       retries: 40
       start_period: 5s
 
+  # A second API with demos on, behind the front door on 8090: turning them on for `api` would replace "Sign in" for the other specs.
+  # It shares that one's database, so it starts after the schema and the seed are in place.
+  api-demo:
+    <<: *api
+    environment:
+      <<: *api-env
+      SHOP_PUBLIC_ORIGIN: http://localhost:8090
+      SHOP_DEMO_ENABLED: 'true'
+      # Every demo of a run comes from the gateway's one address.
+      SHOP_DEMO_MAX_PER_ADDRESS_PER_HOUR: '1000'
+    depends_on:
+      api:
+        condition: service_healthy
+
   web:
     image: ${WEB_IMAGE:?set by make}
     pull_policy: never
@@ -148,6 +162,8 @@ services:
       - ./gateway.conf:/etc/nginx/conf.d/default.conf:ro
     depends_on:
       api:
+        condition: service_healthy
+      api-demo:
         condition: service_healthy
       web:
         condition: service_healthy
@@ -174,6 +190,7 @@ services:
       GITHUB_ACTIONS: ${GITHUB_ACTIONS:-}
       E2E_UPSTREAM: gateway:8080
       E2E_IDP_UPSTREAM: gateway:8089
+      E2E_DEMO_UPSTREAM: gateway:8090
       E2E_ACCESS_TOKEN_LIFESPAN: ${SHOP_ACCESS_TOKEN_LIFESPAN:-10}
       SHOP_TEST_CUSTOMER_PASSWORD: ${SHOP_TEST_CUSTOMER_PASSWORD:?run make secrets}
       SHOP_TEST_ADMIN_PASSWORD: ${SHOP_TEST_ADMIN_PASSWORD:?run make secrets}

@@ -10,6 +10,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import dev.shop.api.support.Demos;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -213,6 +214,16 @@ class RevalidationFilterTest {
         MockFilterChain chain = adminWrite("PUT", "/api/admin/products/1");
 
         assertThat(chain.getRequest()).isNotNull();
+    }
+
+    @Test
+    void aDemoIsNeverRefreshedButItsAdminWritesNeedAFreshConfirmationToo() throws Exception {
+        SecurityContextHolder.getContext().setAuthentication(Demos.authentication(NOW.plusSeconds(60)));
+
+        MockFilterChain chain = adminWrite("POST", "/api/admin/products");
+
+        assertThat(chain.getRequest()).isNull();
+        verifyNoInteractions(refresher, redis);
     }
 
     @Test

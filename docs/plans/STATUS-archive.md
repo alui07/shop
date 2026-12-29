@@ -447,3 +447,18 @@ Owner request 2026-12-07 via the `migrate-oxlint-config` skill: `apps/web` and `
   - `no-console` (e2e): off for `admin-writes`, `checkout`, `payment` specs (their cleanup logs never hide the test's own failure, and CI keeps no HTML report) and `cluster/limits-test.js` (`make cluster-e2e` reads its markers) (`59d708d`).
   - `react/rules-of-hooks` (e2e): off for `specs/support/test.ts`, where Playwright fixtures call `use`. No temporary disables remain.
 - **Final.** ci green with web 501 (`41-final-ci.log`), cluster green (`42-final-cluster.log`). The nginx CVEs were fixed by PR #19, merged into the branch as `7471ad2`.
+
+## Fix: CI full history (branch `fix-ci-full-history`, done)
+
+2026-11-28. The `ci` checkout gets `fetch-depth: 0`, so the overlay bump in `publish-dry-run` can check descent. This was a small fix: no brief and no challenge, one reviewer.
+- `make workflow-lint` was clean and `make gitops-bump` passed on a copy of PR #16's overlay (`build/fix-ci-history/`). ci green.
+- Review round 1 APPROVED: the root cause is confirmed (`--depth=1` on `pull/16/merge`); nothing else needs history; A29 `migration-lint` needs it anyway. Nits: the comment wording was applied; stacked PRs with an old base would fail the dry run, which the ruleset makes unlikely.
+- PR #17 merged (`d000ec4`). The `main` run 46244181867 was green, and PR #16 was re-bumped (`a7c26ed`).
+
+## Fix: nginx CVEs (branch `fix-nginx-cves`, PR #19, merged 2026-12-07)
+
+The six `apps/web/.trivyignore.yaml` entries for nginx 1.30.6 expired on 2026-12-02, and no `1.30.7-alpine-slim` exists. Owner decision: mainline `1.31.7-alpine-slim` (published 2026-10-19; no nginx CVEs, and its Alpine CVEs are fixed by `apk upgrade`). This supersedes the slice 3b note about waiting for 1.30.7.
+- `NGINX_IMAGE` bumped by digest; ignores emptied; README Known limits updated.
+- ci run 1: `PaymentRaceIT` flaked (30 s settle wait, passed on rerun).
+- ci run 2: `scan-keycloak` failed on the sqlite CVEs; `main` fails too. Owner decision: hand bump to Keycloak 26.8.2-4 (published 2026-12-07, sqlite fixed; the remaining HIGH CVE-2026-91403 is `will_not_fix` and skipped by `--ignore-unfixed`).
+- ci run 3 green (`build/fix-nginx/ci.log`). The cluster run was first blocked by 6b's Argo CD on the old cluster; after the owner ran `make cluster-down`, the fresh cluster was green.

@@ -3,6 +3,7 @@ package dev.shop.api;
 import static com.tngtech.archunit.core.domain.JavaCall.Predicates.target;
 import static com.tngtech.archunit.core.domain.properties.HasName.Predicates.name;
 import static com.tngtech.archunit.core.domain.properties.HasOwner.Predicates.With.owner;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -29,6 +30,49 @@ class ModuleRulesTest {
             .doNotHaveFullyQualifiedName("dev.shop.api.order.OrderPayments")
             .should()
             .callMethodWhere(target(name("lockById")).and(target(owner(name(ORDER_REPOSITORY)))));
+
+    private static final String ORDER_REMOVAL = "dev.shop.api.order.OrderRemoval";
+    private static final String RESERVATION_REMOVAL = "dev.shop.api.inventory.reservations.ReservationRemoval";
+
+    private static final ArchRule REMOVALS_ONLY_FOR_THE_DEMO_MODULE = classes()
+            .that()
+            .haveSimpleNameEndingWith("Removal")
+            .and()
+            .doNotHaveFullyQualifiedName(RESERVATION_REMOVAL)
+            .should()
+            .onlyHaveDependentClassesThat()
+            .resideInAPackage("dev.shop.api.demo..");
+
+    private static final ArchRule STOCK_REMOVAL_ONLY_FROM_ORDER_REMOVAL = classes()
+            .that()
+            .haveFullyQualifiedName(RESERVATION_REMOVAL)
+            .should()
+            .onlyHaveDependentClassesThat()
+            .haveFullyQualifiedName(ORDER_REMOVAL);
+
+    @Test
+    void onlyTheDemoModuleRemovesWhatOtherModulesHold() {
+        JavaClasses production = new ClassFileImporter()
+                .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
+                .importPackages("dev.shop.api");
+
+        REMOVALS_ONLY_FOR_THE_DEMO_MODULE.check(production);
+        STOCK_REMOVAL_ONLY_FROM_ORDER_REMOVAL.check(production);
+    }
+
+    @Test
+    void anyOtherUserOfARemovalIsReported() {
+        JavaClasses withThePeeker = new ClassFileImporter()
+                .withImportOption(mainClassesAnd("RemovalPeeker"))
+                .importPackages("dev.shop.api");
+
+        assertThatThrownBy(() -> REMOVALS_ONLY_FOR_THE_DEMO_MODULE.check(withThePeeker))
+                .isInstanceOf(AssertionError.class)
+                .hasMessageContaining("RemovalPeeker");
+        assertThatThrownBy(() -> STOCK_REMOVAL_ONLY_FROM_ORDER_REMOVAL.check(withThePeeker))
+                .isInstanceOf(AssertionError.class)
+                .hasMessageContaining("RemovalPeeker");
+    }
 
     @Test
     void theAdminModuleCannotReachStockReservations() {

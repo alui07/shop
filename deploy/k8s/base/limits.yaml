@@ -50,6 +50,13 @@ spec:
                 - value: POST
               path: {type: PathPrefix, value: /api/payments/webhook}
           limit: {requests: 20, unit: Second}
+        # Every demo start takes one database lock; the API enforces the per-address hourly limit.
+        - clientSelectors:
+            - sourceCIDR: {type: Distinct, value: 0.0.0.0/0}
+              methods:
+                - value: POST
+              path: {type: PathPrefix, value: /api/demo}
+          limit: {requests: 10, unit: Minute}
   requestBuffer:
     limit: 64Ki
     mode: BufferAndLimit

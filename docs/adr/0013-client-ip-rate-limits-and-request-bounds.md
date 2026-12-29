@@ -33,6 +33,8 @@ Alternatives not taken: everything in the API (no Keycloak coverage, and per-IP 
 
 The flood rule covers only the API prefixes: static web assets are not counted (400 parallel `GET /` were all 200 in the live check; 400 parallel `GET /api/status` gave 249 x 429). The specific rules and the flood rules coexist. Both policies also set a 64 KiB request buffer (below) and `responseOverride` bodies for 429 and 413. `HTTPRoute` `loadtest` has no policy (the mint limiter, ADR 0011), nor does Grafana's route. IPv6 would need a `::/0` selector per rule; kind is IPv4 and none is added.
 
+**Demo starts (slice 8).** One more Envoy rule in `limits.yaml`: `POST`, prefix `/api/demo`, 10 per minute per IP, because every start takes one database lock. The API's own demo limits (100 at once, 10 an hour per address) are counted in Postgres, not by the limiter below, and do not fail open (ADR 0017).
+
 **API rules, per account (`RateLimitRule`).** Keys are `shop:rate:<rule>:<sub>` (no IP, no email), `sub` from the `OidcUser`, minted load-test sessions included. Refill is greedy, and a rule with two bandwidths enforces both. "Unsafe" means not GET, HEAD, OPTIONS or TRACE.
 
 | Rule | Requests | Per account |

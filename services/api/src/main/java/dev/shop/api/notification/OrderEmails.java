@@ -3,6 +3,7 @@ package dev.shop.api.notification;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.OffsetDateTime;
+import java.util.Collection;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -64,6 +65,12 @@ class OrderEmails {
                 .param("order", orderId)
                 .param("kind", CONFIRMATION)
                 .param("now", OffsetDateTime.now(clock))
+                .update();
+    }
+
+    void deleteOf(Collection<UUID> orderIds) {
+        jdbc.sql("DELETE FROM order_email WHERE order_id IN (:orders)")
+                .param("orders", orderIds)
                 .update();
     }
 

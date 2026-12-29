@@ -99,6 +99,9 @@ patches:
       - op: replace
         path: /spec/rateLimit/local/rules/6/limit/requests
         value: 100000
+      - op: replace
+        path: /spec/rateLimit/local/rules/7/limit/requests
+        value: 100000
   - target:
       kind: BackendTrafficPolicy
       name: keycloak

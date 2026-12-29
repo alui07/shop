@@ -12,7 +12,7 @@ public final class CatalogFixtures {
         jdbc.sql("""
                         TRUNCATE stock, product, category, orders, cart, idempotency_key, payment, payment_webhook_event,
                                  payment_webhook_unmatched, fake_psp_payment, order_email, event_publication,
-                                 event_publication_dead_letter RESTART IDENTITY CASCADE
+                                 event_publication_dead_letter, demo_account RESTART IDENTITY CASCADE
                         """).update();
     }
 

@@ -79,6 +79,12 @@ public class OrderPayments {
         orders.lockById(orderId).orElseThrow();
     }
 
+    /** False once the order was removed with its demo account. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean exists(UUID orderId) {
+        return orders.exists(orderId);
+    }
+
     @Transactional(propagation = Propagation.MANDATORY)
     public void paymentCreated(UUID orderId) {
         orders.setPaymentStatus(orderId, OrderPaymentStatus.CREATED);

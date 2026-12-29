@@ -66,6 +66,42 @@ class ReservationRepository {
                 .update();
     }
 
+    record StockReturn(int held, int sold) {}
+
+    /** What these orders still hold or have taken, per product, in ascending product id. */
+    Map<Long, StockReturn> returnsByProduct(Collection<UUID> orderIds) {
+        Map<Long, StockReturn> returns = new LinkedHashMap<>();
+        jdbc.sql("""
+                        SELECT product_id,
+                               coalesce(sum(quantity) FILTER (WHERE status = 'ACTIVE'), 0)::int AS held,
+                               coalesce(sum(quantity) FILTER (WHERE status = 'CONSUMED'), 0)::int AS sold
+                        FROM reservation WHERE order_id IN (:orders) AND status IN ('ACTIVE', 'CONSUMED')
+                        GROUP BY product_id ORDER BY product_id
+                        """).param("orders", orderIds).query(rs -> {
+            returns.put(rs.getLong("product_id"), new StockReturn(rs.getInt("held"), rs.getInt("sold")));
+        });
+        return returns;
+    }
+
+    /** The version changes with the quantity on hand, so an admin's open stock form cannot overwrite the return. */
+    void returnStock(long productId, StockReturn units) {
+        jdbc.sql("""
+                        UPDATE stock SET reserved = reserved - :held, on_hand = on_hand + :sold,
+                                         version = version + CASE WHEN :sold > 0 THEN 1 ELSE 0 END
+                        WHERE product_id = :id
+                        """)
+                .param("id", productId)
+                .param("held", units.held())
+                .param("sold", units.sold())
+                .update();
+    }
+
+    void delete(Collection<UUID> orderIds) {
+        jdbc.sql("DELETE FROM reservation WHERE order_id IN (:orders)")
+                .param("orders", orderIds)
+                .update();
+    }
+
     void markReleased(Collection<UUID> orderIds) {
         jdbc.sql("UPDATE reservation SET status = 'RELEASED' WHERE order_id IN (:orders) AND status = 'ACTIVE'")
                 .param("orders", orderIds)

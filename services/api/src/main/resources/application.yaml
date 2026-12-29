@@ -67,6 +67,17 @@ shop:
   payment:
     provider: ${SHOP_PAYMENT_PROVIDER:}
     webhook-secret: ${SHOP_PAYMENT_WEBHOOK_SECRET:}
+  demo:
+    enabled: ${SHOP_DEMO_ENABLED:false}
+    duration: ${SHOP_DEMO_DURATION:30m}
+    max-active: ${SHOP_DEMO_MAX_ACTIVE:100}
+    max-per-address-per-hour: ${SHOP_DEMO_MAX_PER_ADDRESS_PER_HOUR:10}
+    cleanup-delay: ${SHOP_DEMO_CLEANUP_DELAY:60m}
+    cleanup-interval: 60s
+  checkout:
+    max-pending-orders: ${SHOP_CHECKOUT_MAX_PENDING_ORDERS:3}
+    max-reserved-per-product: ${SHOP_CHECKOUT_MAX_RESERVED_PER_PRODUCT:10}
+    max-orders-per-demo: ${SHOP_CHECKOUT_MAX_ORDERS_PER_DEMO:3}
   mail:
     from: orders@shop.test
   rate-limit:

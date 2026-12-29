@@ -63,6 +63,7 @@ for (const path of [
   '/api/checkout',
   '/api/orders',
   '/api/fake-psp/unknown',
+  '/api/demo/session',
   '/logout',
 ]) {
   test(`${path} carries HSTS`, async () => {
