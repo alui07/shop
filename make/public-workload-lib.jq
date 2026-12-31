@@ -94,10 +94,12 @@ def api_pod_problems($found):
             end));
 
 # E1, E5 of the cloud guard pin the same start command; the import differs by --dir and --override true.
+def import_command: ": \"${SHOP_AUTH_CLIENT_SECRET:?}\" \"${SHOP_PUBLIC_ORIGIN:?}\" \"${SHOP_OWNER_PASSWORD:?}\" \"${SHOP_SMTP_HOST:?}\"; "
+  + "exec /opt/keycloak/bin/kc.sh import --dir /opt/keycloak/data/import --override true --optimized";
+# Two import commands only until the Keycloak 26.8.4 upgrade merges: gitops-verify checks that pull request with this file from main. The upgrade removes the one without the option.
 def keycloak_commands: {
-  keycloak: ["bash", "-c", ": \"${KC_DB_PASSWORD:?}\" \"${KC_HOSTNAME:?}\"; exec /opt/keycloak/bin/kc.sh start --optimized"],
-  import: ["bash", "-c", ": \"${SHOP_AUTH_CLIENT_SECRET:?}\" \"${SHOP_PUBLIC_ORIGIN:?}\" \"${SHOP_OWNER_PASSWORD:?}\" \"${SHOP_SMTP_HOST:?}\"; "
-    + "exec /opt/keycloak/bin/kc.sh import --dir /opt/keycloak/data/import --override true --optimized"]
+  keycloak: [["bash", "-c", ": \"${KC_DB_PASSWORD:?}\" \"${KC_HOSTNAME:?}\"; exec /opt/keycloak/bin/kc.sh start --optimized"]],
+  import: [["bash", "-c", import_command], ["bash", "-c", import_command + " --spi-connections-jpa--quarkus--migration-strategy=update"]]
 };
 def scratch_mounts: [{name: "tmp", mountPath: "/tmp"}, {name: "data-tmp", mountPath: "/opt/keycloak/data/tmp"}];
 def keycloak_mounts: {
@@ -117,7 +119,7 @@ def keycloak_pod_problems($items):
               and (map(select(.name != "users") | select(keys == ["emptyDir", "name"]) | .name) | sort == ["data-tmp", "tmp"]))
          then empty else "Deployment keycloak may mount only the owner's user file and its empty scratch volumes" end),
         (containers(.)[] | .name as $name | ($name | show) as $container
-          | (if .command == keycloak_commands[$name] then empty else "Deployment keycloak container \($container): the command differs from the pinned one" end),
+          | (if .command | IN(keycloak_commands[$name][]?) then empty else "Deployment keycloak container \($container): the command differs from the pinned one" end),
             (forbidden_fields[] as $field | select(has($field)) | "Deployment keycloak container \($container): \($field) is not allowed"),
             (select(has("lifecycle")) | "Deployment keycloak container \($container): lifecycle is not allowed"),
             (if .volumeMounts == keycloak_mounts[$name] then empty

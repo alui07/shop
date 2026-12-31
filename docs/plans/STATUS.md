@@ -470,6 +470,12 @@ Review rounds:
 - **Round 5, A42 only.** General (`review-r5.md`) and security (`security-review-r5.md`): both APPROVE, with the same 2 minor: the comment claimed Node trusts only this certificate (fixed); `client-addresses.sh` keeps an unvalidated client (kept, reason in A42).
 - **Open for the owner:** approve the connection limit in `deploy/k8s/base/gateway.yaml` (A32); make `public-e2e` a required check on `main` (`gitops-verify` and up-to-date branches are already required, checked 2026-12-28).
 
+## Fix: guard pin for the Keycloak import command (brief `fix-import-command-pin-brief.md`, suggested branch `fix/import-command-pin` from `main` at `b2da735`)
+
+In progress 2026-12-31; it must merge before PR #53, whose `gitops-verify` fails without it. Implementation done. Integration 2026-12-31 (`build/reports/fix-import-command-pin/integ/`): every part of `make ci` green (API 405 + 801 tests, compose e2e 160 passed, 1 skipped, public guard fixtures 5 good, 123 bad); `api-test` first hit Maven's time limit while three other lanes ran, and passed alone. The guard steps of `gitops-verify` pass with this tree as the base and PR #53 as the head. `cluster-e2e` not run locally: no manifest changes. Security review round 1 (`build/reports/fix-import-command-pin/security-review-r1.md`, design included): **APPROVE**, 3 minor: fixtures for a loosened start, shell and container (fixed), the wording on overrides (fixed), and the end of the transition (recorded in the next paragraph). Round 2 (`security-review-r2.md`): **APPROVE**, nothing new. Owner commits: open.
+
+**To do in PR #53 after this merges:** update it from `main`, resolve the conflict in `make/public-workload-lib.jq` to the new `import` command only, and add the fixture `bad-keycloak-import-without-migration-with-expected-regenerated`.
+
 ## Slice 8: demo sign-in (brief `slice-8-brief.md`, suggested branch `slice-8-demo` from `main` at `25f146e`)
 
 | Step | State |
