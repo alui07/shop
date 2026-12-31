@@ -370,6 +370,7 @@ None is started. Each came from an earlier section, named in brackets.
 3. Manual checks after slice 6, in `tests/manual/README.md`: the route curl list, and the `gitops-down` then `deploy` round trip keeping the CNPG Clusters ("Open after slice 6", item 2).
 4. Order times show in UTC with seconds; the owner decides the format ("Shopper UI redesign", P3).
 5. `make k8s-lint` fails at random on this laptop: kubeconform looks for each CRD kind in the Kubernetes schema repository first, those files do not exist, and GitHub answers some of the lookups with 503 instead of 404. Look CRDs up in the CRD catalogue only (found in slice 7a-2, 2026-12-27).
+6. Set Keycloak's migration strategy once (owner decision 2026-12-31: after the 26.8.4 upgrade, in its own pull request; it works as it is). The option from K6 is repeated in four `import` commands (base, kind, public, cloud) and pinned in two guards. Move it to the `import` container's `env` in `deploy/k8s/base/keycloak.yaml` as `KC_SPI_CONNECTIONS_JPA__QUARKUS__MIGRATION_STRATEGY=update`, which the overlays inherit, and restore the commands and their pins. The public and cloud guards must then require exactly `update`, with fixtures for a missing and a wrong value. Update ADR 0006, the cloud guide and the README known limit. So far the variable was tried only on a throwaway 26.8.2 database (import fails without it, migrates with it), so the change needs the guard fixtures, a kind deploy with `cluster-e2e` and the public proof.
 
 ## Launch: public demo (plan `launch-plan.md`)
 
