@@ -32,7 +32,7 @@ The public server offers no sign-in (ADR 0018): registration is closed and the o
 
 **Startup checks.** Always, because the clean-up always runs: `cleanup-delay` is longer than the reservation hold plus the late-payment window (45 minutes). Only with demos on: `duration` plus `cleanup-delay` is at least one hour, so rows outlive the window they are counted in; the payment provider is `fake`.
 
-**Registration is a realm placeholder.** `registrationAllowed` is `${SHOP_REGISTRATION_ALLOWED:true}`. The public overlay sets `false`, which its guard requires; Keycloak 26.8.2 turns the value into a boolean on import.
+**Registration is a realm placeholder.** `registrationAllowed` is `${SHOP_REGISTRATION_ALLOWED:true}`. The public overlay sets `false`, which its guard requires; Keycloak 26.8.4 turns the value into a boolean on import.
 
 **Guards.** `k8s-loadtest-guard`, which renders every overlay, refuses the demo switch, `spring.config.*` and `spring.application.json` anywhere but `overlays/public`; it does not check a file mounted where Spring looks by default. `k8s-public-guard` requires `SHOP_DEMO_ENABLED=true` and `SHOP_REGISTRATION_ALLOWED=false` even after its expected file is regenerated.
 
