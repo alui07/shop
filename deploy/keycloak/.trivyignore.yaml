@@ -1,32 +1,3 @@
 # Accepted findings for scan-keycloak. Every entry needs an expired_at date (at most 90 days out) and a statement.
 # Each entry is scoped to the affected package version, so it stops matching once the base image moves on.
-vulnerabilities:
-  - id: CVE-2026-102554
-    purls: ['pkg:maven/com.google.guava/guava@33.6.0-jre']
-    statement: Not reachable (exposure check 2026-11-27, threat model R15). Keycloak 26.8.2 never natively deserializes the affected Guava classes from untrusted input; caches use ProtoStream, we run KC_CACHE=local (no JGroups) behind default-deny NetworkPolicies, and the remaining ObjectInputStream sinks read only server-written or database data. Upstream marks it not-vulnerable (keycloak#54855). Revisit if KC_CACHE=ispn, an external cache store or a third-party provider is added; remove when KEYCLOAK_IMAGE ships guava >= 33.7.2.
-    expired_at: 2027-02-20
-  - id: CVE-2026-146838
-    purls:
-      - 'pkg:rpm/redhat/glibc@2.34-290.el9_9.2'
-      - 'pkg:rpm/redhat/glibc-common@2.34-290.el9_9.2'
-      - 'pkg:rpm/redhat/glibc-langpack-en@2.34-290.el9_9.2'
-    statement: Not reachable (exposure check 2026-12-22). The bug needs the CP1255 or CP1258 charset; the image runs with LANG=en_US.UTF-8, has only C and en_* locales and ships no CP1255 or CP1258 gconv module. Revisit if gconv modules or locales beyond C and en_* are added, or LANG or LC_* changes. Delete this entry as soon as KEYCLOAK_IMAGE ships glibc >= 2.34-290.el9_9.3, without waiting for expiry.
-    expired_at: 2027-01-21
-  - id: CVE-2026-154739
-    purls: ['pkg:rpm/redhat/sqlite-libs@3.34.1-12.el9_9']
-    statement: Not reachable (exposure check 2026-12-22). Needs attacker SQL against, or an attacker-supplied, SQLite FTS5 database. The JVM initialises NSS, whose softoken module links this library, only in FIPS mode (Red Hat OpenJDK switches to it by itself on a FIPS-mode host or when NSS_FIPS is set) and then opens only the image's own sql:/etc/pki/nssdb. Revisit if Keycloak runs on a FIPS-mode node, NSS_FIPS is set, the Keycloak fips feature is enabled, or a provider that opens SQLite files is added. Delete this entry as soon as KEYCLOAK_IMAGE ships sqlite-libs >= 3.34.1-13.el9_9, without waiting for expiry.
-    expired_at: 2027-01-21
-  - id: CVE-2026-154740
-    purls: ['pkg:rpm/redhat/sqlite-libs@3.34.1-12.el9_9']
-    statement: Not reachable (exposure check 2026-12-22). Needs attacker SQL against, or an attacker-supplied, SQLite FTS5 database. The JVM initialises NSS, whose softoken module links this library, only in FIPS mode (Red Hat OpenJDK switches to it by itself on a FIPS-mode host or when NSS_FIPS is set) and then opens only the image's own sql:/etc/pki/nssdb. Revisit if Keycloak runs on a FIPS-mode node, NSS_FIPS is set, the Keycloak fips feature is enabled, or a provider that opens SQLite files is added. Delete this entry as soon as KEYCLOAK_IMAGE ships sqlite-libs >= 3.34.1-13.el9_9, without waiting for expiry.
-    expired_at: 2027-01-21
-  - id: CVE-2026-149235
-    purls:
-      - 'pkg:rpm/redhat/nspr@4.39.0-5.el9_6'
-      - 'pkg:rpm/redhat/nss@3.124.0-5.el9_6'
-      - 'pkg:rpm/redhat/nss-softokn@3.124.0-5.el9_6'
-      - 'pkg:rpm/redhat/nss-softokn-freebl@3.124.0-5.el9_6'
-      - 'pkg:rpm/redhat/nss-sysinit@3.124.0-5.el9_6'
-      - 'pkg:rpm/redhat/nss-util@3.124.0-5.el9_6'
-    statement: Not reachable (exposure check 2026-12-23). A race condition and use-after-free that can crash programs that use NSS (scored as denial of service only); the advisory does not name the function. Outside FIPS mode Red Hat OpenJDK opens libnss3 only to call SECMOD_GetSystemFIPSEnabled at start-up; it never initialises NSS, the NSS softoken, freebl and SSL libraries are not loaded in the running Keycloak process, and TLS uses the JDK's own provider, so no request data reaches NSS. Revisit if Keycloak runs on a FIPS-mode node, NSS_FIPS is set, the Keycloak fips feature is enabled, or a provider that uses NSS is added. Delete this entry as soon as KEYCLOAK_IMAGE ships nss >= 3.124.0-8.el9_8 and nspr >= 4.39.0-8.el9_8, without waiting for expiry.
-    expired_at: 2027-01-22
+vulnerabilities: []

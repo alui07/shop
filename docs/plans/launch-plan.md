@@ -76,7 +76,7 @@ Found 2026-12-23. Nothing goes public before both parts are merged, and they shi
 
 ## Before launch: Keycloak upgrade
 
-Due 2026-12-30; steps are in `STATUS.md`, "Open after this fix" of the NSS fix. The current version has known flaws, so nothing goes public before it.
+Upgraded to 26.8.4 on 2026-12-31 on branch `fix/keycloak-26-8-4`; state in `STATUS.md`, "Fix: Keycloak 26.8.4". 26.8.2 has known flaws, so nothing goes public before this is merged.
 
 ## Slice 7: server and public overlay
 
@@ -100,7 +100,7 @@ Due 2026-12-30; steps are in `STATUS.md`, "Open after this fix" of the NSS fix. 
 
 ## After launch: registration
 
-Real email provider, privacy notice, self-service account deletion, removal of accounts unused for 30 days, nightly encrypted backups of the shop and Keycloak databases stored off the server, a practised restore, and a rebuild script that restores the latest backup.
+Real email provider, privacy notice, self-service account deletion, removal of accounts unused for 30 days, nightly encrypted backups of the shop and Keycloak databases stored off the server, a practised restore, and a rebuild script that restores the latest backup. Before Keycloak is reachable from the internet: stricter limits on its sign-in endpoints, and reconsider turning off pushed authorization requests (R129, `fix-keycloak-26-8-4-brief.md` K1).
 
 ## Schedule
 

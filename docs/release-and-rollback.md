@@ -26,6 +26,8 @@ A digest published before images were built for two platforms (slice 7a-1) is a 
 
 Never `kubectl set image` (or edit a Deployment) in gitops mode: `selfHeal` undoes it within seconds, and the change is invisible to review. Old signatures stay valid, so a rollback to an old digest is accepted by the checks; the reviewer is the control (R82).
 
+Keycloak migrates its own database forward and never back. Its `import` init container does this at the first start after an upgrade (ADR 0006). Returning from 26.8.4 to 26.8.2 was tested and works; test each later pair before you rely on it. If the old version cannot use the newer schema, restore a backup in the cloud, or recreate `keycloak-db` in kind and on the public server.
+
 Argo CD never deletes the CNPG `Cluster` objects `shop-db` and `keycloak-db`: both carry `argocd.argoproj.io/sync-options: Prune=false,Delete=false`, so neither a pruning sync nor deleting the Application (`make gitops-down`) removes the databases. An overlay that drops that annotation fails the gitops guard.
 
 ## The public server

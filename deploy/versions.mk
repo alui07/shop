@@ -19,9 +19,9 @@ VALKEY_IMAGE := valkey/valkey:9.1.3-alpine3.24@sha256:bf09d58e96d6b4524a15396b65
 # renovate: datasource=docker depName=axllent/mailpit
 MAILPIT_IMAGE := axllent/mailpit:v1.33.1@sha256:aef2aacc11f075ec0fb6874275ee4a421e688e11a96ebb296134d1735c7761ce
 # Official image only; our Dockerfile re-optimises it. quay.io gives no release timestamps, so Renovate treats the age gate as optional for it.
-# 26.8.2 bumped by hand on 2026-12-19: the 26.8.2-5 rebuild (2026-12-14) carries glibc 2.34-290.el9_9.2, which fixes CVE-2026-136270 (HIGH). Earlier hand bump 2026-12-07: 26.8.2-4 carried sqlite-libs 3.34.1-12.el9_9 (CVE-2026-119373, CVE-2026-119379, CVE-2026-119586).
+# 26.8.4 bumped by hand on 2026-12-31: build 26.8.4-2 (2026-12-23) fixes Keycloak's own CVEs and the guava, glibc, sqlite-libs, nss and nspr findings that scan-keycloak had accepted. Earlier hand bumps, 2026-12-07 and 2026-12-19, took rebuilds with OS package fixes.
 # renovate: datasource=docker depName=quay.io/keycloak/keycloak
-KEYCLOAK_IMAGE := quay.io/keycloak/keycloak:26.8.2@sha256:8671e6d0c04be1cbad611282a4f01180c548af08a2b028686b00245e90c24406
+KEYCLOAK_IMAGE := quay.io/keycloak/keycloak:26.8.4@sha256:d6fa62cdbf02f731d58ecc23d26dc90d3696a7bd839d6452189ad19b454bb165
 
 # renovate: datasource=docker depName=aquasec/trivy
 TRIVY_IMAGE := aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb

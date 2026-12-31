@@ -173,7 +173,7 @@ patches:
                 command:
                   - bash
                   - -c
-                  - ': "${SHOP_AUTH_CLIENT_SECRET:?}" "${SHOP_PUBLIC_ORIGIN:?}" "${SHOP_SMTP_HOST:?}"; unset username email firstName lastName; exec /opt/keycloak/bin/kc.sh import --file /opt/keycloak/data/import/shop-realm.json --override false --optimized'
+                  - ': "${SHOP_AUTH_CLIENT_SECRET:?}" "${SHOP_PUBLIC_ORIGIN:?}" "${SHOP_SMTP_HOST:?}"; unset username email firstName lastName; exec /opt/keycloak/bin/kc.sh import --file /opt/keycloak/data/import/shop-realm.json --override false --optimized --spi-connections-jpa--quarkus--migration-strategy=update'
                 env:
                   - name: BASH_ENV
                     value: ''

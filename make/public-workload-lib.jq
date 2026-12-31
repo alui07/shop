@@ -97,7 +97,7 @@ def api_pod_problems($found):
 def keycloak_commands: {
   keycloak: ["bash", "-c", ": \"${KC_DB_PASSWORD:?}\" \"${KC_HOSTNAME:?}\"; exec /opt/keycloak/bin/kc.sh start --optimized"],
   import: ["bash", "-c", ": \"${SHOP_AUTH_CLIENT_SECRET:?}\" \"${SHOP_PUBLIC_ORIGIN:?}\" \"${SHOP_OWNER_PASSWORD:?}\" \"${SHOP_SMTP_HOST:?}\"; "
-    + "exec /opt/keycloak/bin/kc.sh import --dir /opt/keycloak/data/import --override true --optimized"]
+    + "exec /opt/keycloak/bin/kc.sh import --dir /opt/keycloak/data/import --override true --optimized --spi-connections-jpa--quarkus--migration-strategy=update"]
 };
 def scratch_mounts: [{name: "tmp", mountPath: "/tmp"}, {name: "data-tmp", mountPath: "/opt/keycloak/data/tmp"}];
 def keycloak_mounts: {
