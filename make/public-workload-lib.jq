@@ -31,10 +31,11 @@ def api_names: ["SHOP_PAYMENT_PROVIDER", "SHOP_DEMO_ENABLED", "SHOP_CHECKOUT_MAX
 
 # The containers start through bash -c, which runs BASH_ENV first, so the names are closed, not only the Keycloak and JVM families.
 def keycloak_db_names: ["KC_DB_URL", "KC_DB_USERNAME", "KC_DB_PASSWORD", "KC_CACHE", "JAVA_OPTS_KC_HEAP"];
+def migration_name: "KC_SPI_CONNECTIONS_JPA__QUARKUS__MIGRATION_STRATEGY";
 def keycloak_names: {
   keycloak: (keycloak_db_names + ["KC_HOSTNAME", "KC_PROXY_HEADERS", "KC_PROXY_TRUSTED_ADDRESSES", "KC_HTTP_ENABLED"]),
   import: (keycloak_db_names + ["SHOP_PUBLIC_ORIGIN", "SHOP_REGISTRATION_ALLOWED", "SHOP_OWNER_PASSWORD", "SHOP_AUTH_CLIENT_SECRET",
-    "SHOP_SSL_REQUIRED", "SHOP_SMTP_HOST", "SHOP_SMTP_PORT", "SHOP_SMTP_AUTH", "SHOP_SMTP_STARTTLS"])
+    "SHOP_SSL_REQUIRED", "SHOP_SMTP_HOST", "SHOP_SMTP_PORT", "SHOP_SMTP_AUTH", "SHOP_SMTP_STARTTLS", migration_name])
 };
 def keycloak_secrets: {
   KC_DB_USERNAME: secret("keycloak-db-app"; "username"),
@@ -94,11 +95,22 @@ def api_pod_problems($found):
             end));
 
 # E1, E5 of the cloud guard pin the same start command; the import differs by --dir and --override true.
+def import_command: ": \"${SHOP_AUTH_CLIENT_SECRET:?}\" \"${SHOP_PUBLIC_ORIGIN:?}\" \"${SHOP_OWNER_PASSWORD:?}\" \"${SHOP_SMTP_HOST:?}\"; "
+  + "exec /opt/keycloak/bin/kc.sh import --dir /opt/keycloak/data/import --override true --optimized";
 def keycloak_commands: {
   keycloak: ["bash", "-c", ": \"${KC_DB_PASSWORD:?}\" \"${KC_HOSTNAME:?}\"; exec /opt/keycloak/bin/kc.sh start --optimized"],
-  import: ["bash", "-c", ": \"${SHOP_AUTH_CLIENT_SECRET:?}\" \"${SHOP_PUBLIC_ORIGIN:?}\" \"${SHOP_OWNER_PASSWORD:?}\" \"${SHOP_SMTP_HOST:?}\"; "
-    + "exec /opt/keycloak/bin/kc.sh import --dir /opt/keycloak/data/import --override true --optimized --spi-connections-jpa--quarkus--migration-strategy=update"]
+  import: ["bash", "-c", import_command + " --spi-connections-jpa--quarkus--migration-strategy=update"]
 };
+# Two import forms only until the option has moved to the variable: gitops-verify checks that pull request with this file from main.
+def keycloak_command_problems($name):
+  .command as $command
+  | [.env | list[] | select(.name == migration_name)] as $variable
+  | ($name == "import" and $command == ["bash", "-c", import_command]) as $without_option
+  | if ($command == keycloak_commands[$name] and ($name != "import" or $variable == []))
+       or ($without_option and $variable == [{name: migration_name, value: "update"}]) then empty
+    elif $command == keycloak_commands[$name] or ($without_option and $variable != []) then
+      "the variable \(migration_name) does not fit the command: it goes only with the command without the migration option, once, as the plain value update"
+    else "the command differs from the pinned one" end;
 def scratch_mounts: [{name: "tmp", mountPath: "/tmp"}, {name: "data-tmp", mountPath: "/opt/keycloak/data/tmp"}];
 def keycloak_mounts: {
   keycloak: scratch_mounts,
@@ -117,7 +129,7 @@ def keycloak_pod_problems($items):
               and (map(select(.name != "users") | select(keys == ["emptyDir", "name"]) | .name) | sort == ["data-tmp", "tmp"]))
          then empty else "Deployment keycloak may mount only the owner's user file and its empty scratch volumes" end),
         (containers(.)[] | .name as $name | ($name | show) as $container
-          | (if .command == keycloak_commands[$name] then empty else "Deployment keycloak container \($container): the command differs from the pinned one" end),
+          | ("Deployment keycloak container \($container): " + keycloak_command_problems($name)),
             (forbidden_fields[] as $field | select(has($field)) | "Deployment keycloak container \($container): \($field) is not allowed"),
             (select(has("lifecycle")) | "Deployment keycloak container \($container): lifecycle is not allowed"),
             (if .volumeMounts == keycloak_mounts[$name] then empty
