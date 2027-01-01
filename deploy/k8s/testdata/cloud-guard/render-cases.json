@@ -108,6 +108,8 @@
 {"name": "bad-import-override-true", "expect": "pinned --override false command", "jq": "init(\"keycloak\"; \"import\"; .command[2] |= sub(\"--override false\"; \"--override true\"))"},
 {"name": "bad-import-extra-flag", "expect": "pinned --override false command", "jq": "init(\"keycloak\"; \"import\"; .command[2] += \" --spi-x=y\")"},
 {"name": "bad-import-no-smtp-guard", "expect": "pinned --override false command", "jq": "init(\"keycloak\"; \"import\"; .command[2] |= sub(\" \\\"\\\\${SHOP_SMTP_HOST:\\\\?}\\\"\"; \"\"))"},
+{"name": "bad-import-migration-variable-missing", "expect": "env keycloak/import: missing env KC_SPI_CONNECTIONS_JPA__QUARKUS__MIGRATION_STRATEGY", "jq": "init(\"keycloak\"; \"import\"; env_del(\"KC_SPI_CONNECTIONS_JPA__QUARKUS__MIGRATION_STRATEGY\"))"},
+{"name": "bad-import-migration-variable-other-value", "expect": "env keycloak/import KC_SPI_CONNECTIONS_JPA__QUARKUS__MIGRATION_STRATEGY: value must be exactly update", "jq": "init(\"keycloak\"; \"import\"; env_set(\"KC_SPI_CONNECTIONS_JPA__QUARKUS__MIGRATION_STRATEGY\"; \"manual\"))"},
 {"name": "bad-ca-web-mount", "expect": "differ from make/cloud-render.expected.json", "jq": "pod(\"web\"; .volumes += [{name: \"db-ca\", configMap: {name: \"db-ca\"}}]) | container(\"web\"; \"web\"; .volumeMounts += [{name: \"db-ca\", mountPath: \"/etc/shop/db-ca\", readOnly: true}])"},
 {"name": "bad-ca-web-mount-only", "expect": "differ from make/cloud-render.expected.json", "jq": "container(\"web\"; \"web\"; .volumeMounts += [{name: \"db-ca\", mountPath: \"/etc/shop/db-ca\", readOnly: true}])"},
 {"name": "bad-ca-mount-missing", "expect": "differ from make/cloud-render.expected.json", "jq": "container(\"api\"; \"api\"; .volumeMounts |= map(select(.name != \"db-ca\")))"},

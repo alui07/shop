@@ -21,7 +21,7 @@ include "cloud-net-lib";
 def start_command: [": \"${KC_DB_PASSWORD:?}\" \"${KC_HOSTNAME:?}\"; exec /opt/keycloak/bin/kc.sh start --optimized"];
 def import_command: ["bash", "-c",
   ": \"${SHOP_AUTH_CLIENT_SECRET:?}\" \"${SHOP_PUBLIC_ORIGIN:?}\" \"${SHOP_SMTP_HOST:?}\"; unset username email firstName lastName; "
-  + "exec /opt/keycloak/bin/kc.sh import --file /opt/keycloak/data/import/shop-realm.json --override false --optimized --spi-connections-jpa--quarkus--migration-strategy=update"];
+  + "exec /opt/keycloak/bin/kc.sh import --file /opt/keycloak/data/import/shop-realm.json --override false --optimized"];
 
 def malformed($items):
   [$items[] | select((.apiVersion | type) != "string" or (.kind | type) != "string" or (.metadata | type) != "object" or (.metadata.name | type) != "string")];

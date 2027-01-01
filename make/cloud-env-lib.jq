@@ -57,6 +57,7 @@ def keycloak_db_rules: {
   JAVA_OPTS_KC_HEAP: jvm};
 def import_env_rules: keycloak_db_rules + realm_rules + {
   BASH_ENV: {v: ""},
+  KC_SPI_CONNECTIONS_JPA__QUARKUS__MIGRATION_STRATEGY: {v: "update"},
   SHOP_AUTH_CLIENT_SECRET: secret("shop-auth"; "SHOP_AUTH_CLIENT_SECRET"),
   SHOP_PUBLIC_ORIGIN: https_origin,
   SHOP_ACCESS_TOKEN_LIFESPAN: {re: "\\A[0-9]+\\z"}};
