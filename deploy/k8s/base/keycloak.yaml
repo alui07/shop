@@ -32,13 +32,12 @@ spec:
           type: RuntimeDefault
       initContainers:
         # Re-creates the realm from the baked file on every pod start: new signing keys, SSO sessions lost (ADR 0006).
-        # Without migration-strategy=update, import refuses a database that an older Keycloak wrote, and the server that would migrate it never starts.
         - name: import
           image: shop-keycloak
           command:
             - bash
             - -c
-            - ': "${SHOP_AUTH_CLIENT_SECRET:?}" "${SHOP_PUBLIC_ORIGIN:?}" "${SHOP_SMTP_HOST:?}"; exec /opt/keycloak/bin/kc.sh import --dir /opt/keycloak/data/import --override true --optimized --spi-connections-jpa--quarkus--migration-strategy=update'
+            - ': "${SHOP_AUTH_CLIENT_SECRET:?}" "${SHOP_PUBLIC_ORIGIN:?}" "${SHOP_SMTP_HOST:?}"; exec /opt/keycloak/bin/kc.sh import --dir /opt/keycloak/data/import --override true --optimized'
           env:
             - name: KC_DB_URL
               value: jdbc:postgresql://keycloak-db-rw:5432/keycloak
@@ -71,6 +70,9 @@ spec:
               value: 'false'
             - name: JAVA_OPTS_KC_HEAP
               value: -XX:MaxRAMPercentage=65
+            # Without migration-strategy=update, import refuses a database that an older Keycloak wrote, and the server that would migrate it never starts.
+            - name: KC_SPI_CONNECTIONS_JPA__QUARKUS__MIGRATION_STRATEGY
+              value: update
           resources:
             requests:
               cpu: 250m

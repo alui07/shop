@@ -70,7 +70,7 @@ patches:
                 command:
                   - bash
                   - -c
-                  - ': "${SHOP_AUTH_CLIENT_SECRET:?}" "${SHOP_PUBLIC_ORIGIN:?}" "${SHOP_OWNER_PASSWORD:?}" "${SHOP_SMTP_HOST:?}"; exec /opt/keycloak/bin/kc.sh import --dir /opt/keycloak/data/import --override true --optimized --spi-connections-jpa--quarkus--migration-strategy=update'
+                  - ': "${SHOP_AUTH_CLIENT_SECRET:?}" "${SHOP_PUBLIC_ORIGIN:?}" "${SHOP_OWNER_PASSWORD:?}" "${SHOP_SMTP_HOST:?}"; exec /opt/keycloak/bin/kc.sh import --dir /opt/keycloak/data/import --override true --optimized'
                 env:
                   - name: SHOP_PUBLIC_ORIGIN
                     value: https://pellandmarsh.example.com

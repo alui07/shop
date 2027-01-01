@@ -95,22 +95,16 @@ def api_pod_problems($found):
             end));
 
 # E1, E5 of the cloud guard pin the same start command; the import differs by --dir and --override true.
-def import_command: ": \"${SHOP_AUTH_CLIENT_SECRET:?}\" \"${SHOP_PUBLIC_ORIGIN:?}\" \"${SHOP_OWNER_PASSWORD:?}\" \"${SHOP_SMTP_HOST:?}\"; "
-  + "exec /opt/keycloak/bin/kc.sh import --dir /opt/keycloak/data/import --override true --optimized";
 def keycloak_commands: {
   keycloak: ["bash", "-c", ": \"${KC_DB_PASSWORD:?}\" \"${KC_HOSTNAME:?}\"; exec /opt/keycloak/bin/kc.sh start --optimized"],
-  import: ["bash", "-c", import_command + " --spi-connections-jpa--quarkus--migration-strategy=update"]
+  import: ["bash", "-c", ": \"${SHOP_AUTH_CLIENT_SECRET:?}\" \"${SHOP_PUBLIC_ORIGIN:?}\" \"${SHOP_OWNER_PASSWORD:?}\" \"${SHOP_SMTP_HOST:?}\"; "
+    + "exec /opt/keycloak/bin/kc.sh import --dir /opt/keycloak/data/import --override true --optimized"]
 };
-# Two import forms only until the option has moved to the variable: gitops-verify checks that pull request with this file from main.
+# The name list does not require a variable to be present, and without this one the import does not migrate.
 def keycloak_command_problems($name):
-  .command as $command
-  | [.env | list[] | select(.name == migration_name)] as $variable
-  | ($name == "import" and $command == ["bash", "-c", import_command]) as $without_option
-  | if ($command == keycloak_commands[$name] and ($name != "import" or $variable == []))
-       or ($without_option and $variable == [{name: migration_name, value: "update"}]) then empty
-    elif $command == keycloak_commands[$name] or ($without_option and $variable != []) then
-      "the variable \(migration_name) does not fit the command: it goes only with the command without the migration option, once, as the plain value update"
-    else "the command differs from the pinned one" end;
+  (if .command == keycloak_commands[$name] then empty else "the command differs from the pinned one" end),
+  (select($name == "import" and [.env | list[] | select(.name == migration_name)] != [{name: migration_name, value: "update"}])
+    | "the variable \(migration_name) must be set once, as the plain value update");
 def scratch_mounts: [{name: "tmp", mountPath: "/tmp"}, {name: "data-tmp", mountPath: "/opt/keycloak/data/tmp"}];
 def keycloak_mounts: {
   keycloak: scratch_mounts,
