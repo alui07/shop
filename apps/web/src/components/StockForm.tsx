@@ -1,7 +1,8 @@
 import { useForm, useStore } from '@tanstack/react-form';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
-import { adminProductQuery, refreshAfterSave, setStock, toAdminProblemError } from '@/api/admin';
+import { adminProductQuery, refreshAfterSave, setStock } from '@/api/admin';
+import { toProblemError } from '@/api/problemError';
 import type { components } from '@/api/schema';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -36,7 +37,7 @@ export function StockForm({ product, onReload }: { product: AdminProduct; onRelo
           saved.current = await setStock(product.id, toStockInput(value));
           return undefined;
         } catch (error) {
-          const failure = toAdminProblemError(error);
+          const failure = toProblemError(error);
           if (failure.status >= 500) {
             void queryClient.invalidateQueries({
               queryKey: adminProductQuery(product.id).queryKey,
