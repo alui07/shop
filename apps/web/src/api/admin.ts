@@ -1,38 +1,15 @@
 import { queryOptions } from '@tanstack/react-query';
 import type { QueryClient } from '@tanstack/react-query';
 import type { AdminSearch } from '@/lib/adminSearch';
-import { problemSchema } from '@/lib/problem';
-import type { Problem } from '@/lib/problem';
 import type { components } from './schema';
 import { unwrap } from './catalog';
 import { apiClient } from './client';
-import { parseRetryAfter } from './problemError';
+import { sendRequest } from './problemError';
 
 type AdminProduct = components['schemas']['AdminProduct'];
 type ProductInput = components['schemas']['ProductInput'];
 type ProductUpdateInput = components['schemas']['ProductUpdateInput'];
 type StockInput = components['schemas']['StockInput'];
-
-/** A rejected write; `status` is 0 when the request never got an answer. */
-export class AdminProblemError extends Error {
-  readonly status: number;
-  readonly problem: Problem;
-  /** Seconds from a delta-seconds `Retry-After` header; absent for an HTTP-date or invalid value. */
-  readonly retryAfterSeconds?: number;
-
-  constructor(status: number, problem: Problem, retryAfterSeconds?: number) {
-    super(`Admin request failed with status ${status}`);
-    this.name = 'AdminProblemError';
-    this.status = status;
-    this.problem = problem;
-    this.retryAfterSeconds = retryAfterSeconds;
-  }
-}
-
-/** Narrows a caught value; anything other than an AdminProblemError counts as a request that never got an answer. */
-export function toAdminProblemError(error: unknown): AdminProblemError {
-  return error instanceof AdminProblemError ? error : new AdminProblemError(0, { errors: [] });
-}
 
 export function adminProductsQuery(search: AdminSearch) {
   return queryOptions({
@@ -73,36 +50,18 @@ export function auditQuery(page: number | undefined) {
   });
 }
 
-async function send(
-  call: Promise<{ data?: AdminProduct; error?: unknown; response: Response }>,
-): Promise<AdminProduct> {
-  let result;
-  try {
-    result = await call;
-  } catch {
-    throw new AdminProblemError(0, { errors: [] });
-  }
-  if (result.data === undefined) {
-    const parsed = problemSchema.safeParse(result.error);
-    throw new AdminProblemError(
-      result.response.status,
-      parsed.success ? parsed.data : { errors: [] },
-      parseRetryAfter(result.response.headers.get('Retry-After')),
-    );
-  }
-  return result.data;
-}
-
 export function createProduct(body: ProductInput): Promise<AdminProduct> {
-  return send(apiClient.POST('/api/admin/products', { body }));
+  return sendRequest(apiClient.POST('/api/admin/products', { body }));
 }
 
 export function updateProduct(id: number, body: ProductUpdateInput): Promise<AdminProduct> {
-  return send(apiClient.PUT('/api/admin/products/{id}', { params: { path: { id } }, body }));
+  return sendRequest(apiClient.PUT('/api/admin/products/{id}', { params: { path: { id } }, body }));
 }
 
 export function setStock(id: number, body: StockInput): Promise<AdminProduct> {
-  return send(apiClient.PUT('/api/admin/products/{id}/stock', { params: { path: { id } }, body }));
+  return sendRequest(
+    apiClient.PUT('/api/admin/products/{id}/stock', { params: { path: { id } }, body }),
+  );
 }
 
 /** Shows the saved product at once, then refreshes every list or page that could show it. */

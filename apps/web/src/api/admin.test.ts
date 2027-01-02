@@ -6,14 +6,13 @@ import { jsonResponse, stubFetch } from '@/test/fetchStub';
 import { apiClient } from './client';
 import { createApiMiddleware } from './middleware';
 import {
-  AdminProblemError,
   adminProductQuery,
   createProduct,
   refreshAfterSave,
   setStock,
-  toAdminProblemError,
   updateProduct,
 } from './admin';
+import { ProblemError } from './problemError';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -64,7 +63,7 @@ describe('writes', () => {
 
     const failure = await updateProduct(7, body).catch((error: unknown) => error);
 
-    expect(failure).toBeInstanceOf(AdminProblemError);
+    expect(failure).toBeInstanceOf(ProblemError);
     expect(failure).toMatchObject({
       status: 400,
       problem: { errors: [{ field: 'name', message: 'blank' }] },
@@ -81,28 +80,10 @@ describe('writes', () => {
     });
 
     const failure = await updateProduct(7, body).catch((error: unknown) => error);
-    assert(failure instanceof AdminProblemError);
+    assert(failure instanceof ProblemError);
 
     expect(failure.retryAfterSeconds).toBe(7);
     expect(toSubmitErrors(failure, {}).form).toBe('Too many attempts. Try again in 7 seconds.');
-  });
-
-  it('throw an empty problem for an unreadable body', async () => {
-    stubFetch({ '/api/admin/products/7': () => new Response('<html>', { status: 502 }) });
-
-    const failure = await updateProduct(7, body).catch((error: unknown) => error);
-    assert(failure instanceof AdminProblemError);
-
-    expect([failure.status, failure.problem]).toEqual([502, { errors: [] }]);
-  });
-
-  it('throw status 0 when the request gets no answer', async () => {
-    vi.stubGlobal('fetch', () => Promise.reject(new TypeError('offline')));
-
-    const failure = await updateProduct(7, body).catch((error: unknown) => error);
-    assert(failure instanceof AdminProblemError);
-
-    expect([failure.status, failure.problem]).toEqual([0, { errors: [] }]);
   });
 });
 
@@ -120,20 +101,5 @@ describe('refreshAfterSave', () => {
       ['products'],
       ['product', 'oak-chair'],
     ]);
-  });
-});
-
-describe('toAdminProblemError', () => {
-  it('keeps an AdminProblemError', () => {
-    const failure = new AdminProblemError(409, { errors: [] });
-
-    expect(toAdminProblemError(failure)).toBe(failure);
-  });
-
-  it('treats anything else as a request that got no answer', () => {
-    expect(toAdminProblemError(new TypeError('boom'))).toMatchObject({
-      status: 0,
-      problem: { errors: [] },
-    });
   });
 });

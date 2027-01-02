@@ -2,7 +2,7 @@
 
 `docs/plans/` is the source of truth for plans: `master-plan.md` (build order, slices 0 to 6; supersedes `~/.claude/plans/splendid-noodling-dewdrop.md`), `slice-N-brief.md` and fix/chore briefs (with challenge amendments), and this file, updated at every step change.
 
-**Archive.** Slices 0 to 5c, the fixes before slice 6, the Oxlint chore, the CI full history and nginx CVE fixes, the Dependabot fix (PR #24) and the deploy guard chore (PR #26) (all merged) are in `STATUS-archive.md`. This file holds slice 6 and everything later that is not listed here. The resume point is the last section whose table is not all done.
+**Archive.** Slices 0 to 5c, the fixes before slice 6, the Oxlint chore, the CI full history and nginx CVE fixes, the Dependabot fix (PR #24) and the deploy guard chore (PR #26) (all merged) are in `STATUS-archive.md`. The intermittent tests fix (PR #29) and the Vite dev server fix (PR #34) are in `STATUS-archive-2.md`. This file holds slice 6 and everything later that is not listed here. The resume point is the last section whose table is not all done.
 
 ## Process per slice
 
@@ -223,27 +223,8 @@ Slice 6 completes the build order in `master-plan.md`. Closed: the first PR exer
 
 1. Done 2026-12-09: local `make gitops-down deploy cluster-e2e` green (fix-flaky-tests integration).
 2. Post-merge manual checks in `tests/manual/README.md`: the route curl list and the `gitops-down` then `deploy` round trip keeping the CNPG Clusters.
-3. Intermittent tests: fixed by PR #29 ("Fix: intermittent tests", below). Watch the e2e sign-out specs: the link to the partial-session 500 is strongly indicated, not observed; the logout race (review m4) is left open.
-4. CLAUDE.md Known-traps line on the Calico hand bump, drafted in `build/reports/slice-6c/docs.md`, awaiting owner approval.
-
-## Fix: intermittent tests (brief `fix-flaky-tests-brief.md`, branch `fix-flaky-tests` from `main`)
-
-Owner request 2026-12-09. One challenger, one reviewer.
-
-| Step | State |
-|---|---|
-| Brief | done 2026-12-09: F1 `RateLimitIT` real-time refill (freeze the test clock, exact assertions); F2 payment settle hook needs the confirmation mail to succeed (wait for in-flight work only); F3 e2e sign-out 500 (reproduce with API logs, then fix) |
-| Design challenge | done 2026-12-09 (`build/reports/fix-flaky-tests/challenge.md`): blocker C1 two-limit rules refill on every new pod (Bucket4j matches unnamed bandwidths only when there is one), so a production fix; C2 logout 500 from a partial session written back after deletion (deterministic IT); C3 the hook must still fail on refund and webhook-sender failures; C4, C5, C7, C8 minor. Accepted as A1 to A7; C6 rejected (pre-existing) |
-| Implementation | T1 done 2026-12-09 (`build/reports/fix-flaky-tests/t1.md`): bandwidth ids (A1 red at 120, green at 118), frozen clock in `RateLimitIT` (red with a 2.5 s sleep, green after), `awaitNoneInFlight` plus the other-listener check (red with Mailpit frozen, green after); `RateLimitIT`, `WebhookIT`, `PaymentRaceIT` 5/5 at `--cpus=2`; `make test` green at 100%. T2 done (`t2.md`): `SafeSessionRepository.findById` also drops a session whose hash fails to map (`IllegalStateException`); new `SessionStoreIT` case red on the old code (`/logout` 500, `creationTime key must not be null`), green after; `make test` 704 at 100%; sign-out specs `--repeat-each=10 --workers=6` 161 passed, 3 runs. Link to the e2e flakes strongly indicated, not observed |
-| Integration | first `make -k ci` stopped: it overlapped the owner's own `make -k ci` (shared `build/gitops-guard-results`). The owner's `make -k ci` 2026-12-09 green (`integ/ci-owner.log`: API 704 at 100%, web 501, compose e2e 105 passed). Owner approved `make gitops-down deploy cluster-e2e`: green (`integ/cluster.log`: 105 passed, 1 skipped; NetworkPolicy 27/27; PDB and metrics checks pass; `cluster-pins-check` green) |
-| Review | round 1 2026-12-09 APPROVE (`review-r1.md`), minors only. m1 a stopped connection factory at shutdown logs "Dropping a session" although nothing is dropped (recorded, no code). m2 the new IT writes `lastAccessedTime` as an `Instant`, Spring Session writes epoch-millis `Long` (fixed: `toEpochMilli()`; `SessionStoreIT` 4/4 and `api-lint` green). m3 and m4 recorded below |
-| Owner commits | final `make ci` green 2026-12-09 after the m2 fix (`integ/ci-final.log`: API 370 + 704 at 100%, web 501, compose e2e 105 passed 1 skipped); commands handed to the owner. PR #29 merged 2026-12-09 (`8fa6a4a`), `main` CI green (run 48412953039); digest bump PR #30 merged (`138d349`), `main` CI green (run 48425155724) |
-
-### Changes to the brief (fix-flaky-tests)
-
-- A1 rollout effects (review m3): Bucket4j matches stored bandwidths only by an equal id, so the first deploy refills every rule's buckets once (not only the two-limit rules). A rollback, or an old pod that starts late, writes id-less configurations again, and after a rollback the two-limit rules refill on every pod start. A future change to a limit's period resets that bandwidth to full capacity instead of carrying tokens over proportionally.
-- Remaining gap (review m4): a request racing a logout can still get a 500 when its save finds the session deleted ("Session was invalidated"). Per A2 it was left alone, because no test shows it reachable over HTTP.
-- The work is on the merged `slice-6c-cloud` checkout; the handoff creates `fix-flaky-tests` from `main`.
+3. Intermittent tests: fixed by PR #29 ("Fix: intermittent tests", `STATUS-archive-2.md`). Watch the e2e sign-out specs: the link to the partial-session 500 is strongly indicated, not observed; the logout race (review m4) is left open.
+4. Done 2027-01-01: CLAUDE.md Known-traps line on the Calico hand bump, approved by the owner.
 
 ## Fix: glibc CVE in the Keycloak base image (brief `fix-keycloak-glibc-brief.md`, branch `fix-keycloak-glibc` from `main`)
 
@@ -262,20 +243,6 @@ Found 2026-12-19 while running `make ci` for the `verify-shop` skill PR: `scan-k
 
 - A4: CI runs only on PRs and pushes to `main`, so a CVE published against a pinned image surfaces only on the next unrelated PR (here 10 days after the last run). Proposal for the owner: a scheduled daily `scan` on `main`.
 - A4: Renovate proposed no PR for the `26.8.2-5` digest in 5 days, although it tracks `quay.io/keycloak/keycloak` digests. Check the Renovate app's logs and schedule.
-
-## Fix: Vite dev server RCE, GHSA-p4f5-76q4-ffq7 (brief `fix-vite-dev-server-rce-brief.md`, branch `fix-vite-dev-server-rce` from `main` at `8eefb1e`)
-
-Found 2026-12-19: Dependabot alerts #11 and #12 are one critical advisory against `vite` 8.3.6 in `apps/web`. The dev server binds `0.0.0.0` inside its container, and compose publishes it on `127.0.0.1` only (A2). The owner approved the 8.3.7 bump. One challenger, one reviewer.
-
-| Step | State |
-|---|---|
-| Brief | done 2026-12-19: exact pin 8.3.7 (published 2026-11-09, past the age gate; only the dependency change is `rolldown` `~1.2.18`, already locked), lockfile regenerated in `WEB_RUN` |
-| Design challenge | done 2026-12-19 (`build/reports/fix-vite-dev-server-rce/challenge.md`): sound, no blocker. All findings accepted as A1 to A5. A1: the Vite 8 fix is in Rolldown 1.2.18, already locked, but the bump is still needed. A2: compose publishes on `127.0.0.1` only. A3: the age gate runs at the T1 install. A4: manual proof-of-concept check. A5: the expected lock diff is 18/18 lines. The lockfile dry run was not done: Docker Desktop is not running |
-| Blocked | 2026-12-19: Docker Desktop is not running (`npipe dockerDesktopLinuxEngine` unreachable). T1 and integration wait for the owner to start it. Unblocked 2026-12-20 |
-| Implementation | T1 in progress 2026-12-20. Pin and lockfile done; the lock diff is 24/24, all Vite (the orchestrator checked every line). A6 corrects A5's count. T1 done 2026-12-20 (`build/reports/fix-vite-dev-server-rce/t1.md`): `web-deps`, `web-lint`, `web-test` (100%), `web-build` and `generate` (no diff) all exit 0 |
-| Integration | 2026-12-20 (`build/reports/fix-vite-dev-server-rce/integ/`): `make -k ci` green (`ci.log`: API 704, web 501 at 100%, all scans pass with no Vite finding in `fs.json`, compose e2e 105 passed 1 skipped). `make cluster-up deploy cluster-e2e` green (`cluster.log`: 105 passed, 1 skipped; NetworkPolicy 27/27). `make dev` (`dev.log`): the web container runs vite 8.3.7 and http://localhost:5173 returns 200. A4 check (`poc.log`): `/@fs/etc/hostname` returned 403 before and after the `/@id/__vite-browser-external:` injection request, which only got the SPA index back. Stack stopped with `make down` |
-| Review | round 1 2026-12-20 APPROVE (`build/reports/fix-vite-dev-server-rce/review-r1.md`). One minor: this section's intro called the dev server `0.0.0.0` without the A2 qualifier (fixed). Note: a Trivy count of 0 doesn't show its database knows this advisory. The real confirmation is Dependabot closing #11 and #12 after the merge |
-| Owner commits | `make ci` green 2026-12-20 (integration run above; only `STATUS.md` changed since); commands handed to the owner |
 
 ## Fix: glibc and sqlite-libs CVEs in the Keycloak base image (brief `fix-keycloak-glibc-sqlite-brief.md`, branch `fix-keycloak-glibc-sqlite` from `main`)
 
@@ -363,14 +330,14 @@ Open: order times show in UTC with seconds (P3, owner question); `ErrorPanel` ke
 
 ## Backlog: small items (collected 2026-12-23)
 
-Item 6 is started. Each came from an earlier section, named in brackets.
+Item 6 is done. Each came from an earlier section, named in brackets.
 
 1. Weekly automatic scan of `main`, starting after launch (owner decision 2026-12-23, replacing the daily scan proposed in "Open after the Keycloak fix", A4): a separate scheduled workflow that alerts the owner when it finds a fixable HIGH or CRITICAL CVE and never blocks a merge or deploy. CI scans only on pull requests and pushes to `main`, so once commits slow down a new CVE would go unseen. GitHub disables scheduled workflows in a public repo after 60 days without activity, so it may need re-enabling.
 2. Ignore-file expiry check in `make lint`, on parsed YAML: fail when a `.trivyignore.yaml` entry has no `expired_at` or one past its cap; an entry without a date suppresses its CVE forever ("Open after this fix" of the glibc and sqlite fix, A5).
 3. Manual checks after slice 6, in `tests/manual/README.md`: the route curl list, and the `gitops-down` then `deploy` round trip keeping the CNPG Clusters ("Open after slice 6", item 2).
 4. Order times show in UTC with seconds; the owner decides the format ("Shopper UI redesign", P3).
 5. `make k8s-lint` fails at random on this laptop: kubeconform looks for each CRD kind in the Kubernetes schema repository first, those files do not exist, and GitHub answers some of the lookups with 503 instead of 404. Look CRDs up in the CRD catalogue only (found in slice 7a-2, 2026-12-27).
-6. In progress since 2026-12-31, see the last section; two pull requests, the first merged as PR #56, the second moves the option and awaits the owner's commit and merge. Set Keycloak's migration strategy once (owner decision 2026-12-31: after the 26.8.4 upgrade, in its own pull request; it works as it is). The option from K6 is repeated in four `import` commands (base, kind, public, cloud) and pinned in two guards. Move it to the `import` container's `env` in `deploy/k8s/base/keycloak.yaml` as `KC_SPI_CONNECTIONS_JPA__QUARKUS__MIGRATION_STRATEGY=update`, which the overlays inherit, and restore the commands and their pins. The public and cloud guards must then require exactly `update`, with fixtures for a missing and a wrong value. Update ADR 0006, the cloud guide and the README known limit. So far the variable was tried only on a throwaway 26.8.2 database (import fails without it, migrates with it), so the change needs the guard fixtures, a kind deploy with `cluster-e2e` and the public proof.
+6. Done 2027-01-01 (PRs #56 and #58), see "Chore: Keycloak's migration strategy set once": Keycloak's migration strategy is set once, on the `import` container in `deploy/k8s/base/keycloak.yaml`, and the public and cloud guards require exactly `update`.
 7. minimatch alerts #13 to #18 (2 medium, 4 low; development tools only, in `apps/web` and `tests/e2e`). Dependabot cannot fix them because the override in both `pnpm-workspace.yaml` files pins 11.0.10. Raise it to 11.0.25 or later, which fixes all of them; 11.0.25 is 7 days old on 2027-01-01 21:29 UTC (found 2026-12-31).
 
 ## Launch: public demo (plan `launch-plan.md`)
@@ -484,7 +451,7 @@ Review rounds:
 | Integration (`make ci`, cluster, public proof) | 2026-12-31 (`integ/`), first run: every part of `make ci` green (API 405 + 801 tests, web 593 with 100% coverage, scans, compose e2e 160 passed, 1 skipped); `web-test` first failed on 5 s limits while three other lanes ran, and passed alone. Fresh public proof green, `restarts` included. **kind deploy failed**: `import` refuses a database that 26.8.2 wrote. Fixed as K6. Rerun of the affected parts green: `k8s-lint`, the public, gitops, cloud and loadtest guard fixtures, the kind deploy over the 26.8.2 database, `cluster-e2e` (149 passed, 1 skipped, NetworkPolicy 27/27; a first run beside the guard fixtures hit the 30 s limit in the cart flood test) and the public proof (41 browser tests, every shell check). R128 and ADR 0017 name 26.8.4 now (K3) |
 | Review | round 1 2026-12-31 (`review-r1.md`): **APPROVE**, 4 minor and 2 nits, all fixed: the cloud guide states when its Keycloak row was checked and lists R129, the old "due" notes are closed, the threat model status line covers R129, and two wordings. Round 2 (`review-r2.md`, fresh reviewer, K6 included): **APPROVE**, 3 minor and 2 nits. Fixed: 26.8.2 with the new option and the cloud command were measured (`integ/22-import-migration.log`), the rollback guide covers Keycloak's schema, K6 mentions index creation. Not added: a lint check for the kind command, because its effect is local; it is a known limit in the README |
 | Merge of `main` (`1b0fe52`, PR #54) | 2026-12-31 (`integ/merge/`): the guard accepts only the new `import` command. Every part of `make ci` green (API 405 + 801 tests, web 593 with 100% coverage, scans, compose e2e 160 passed, 1 skipped, public guard fixtures 4 good, 124 bad); two web tests first ran out of time beside two other lanes, and the suite passed alone. Cluster and public proof not rerun: the merge changes no manifest or app code on this branch. Review: **APPROVE**, 3 minor: fixture counts in the READMEs and this record (fixed), and staging every resolved file (in the commit commands) |
-| Owner commits, PR | merged 2026-12-31 as PR #53 (`6beaa09`), all checks green. In the `main` run 53057983229 `ci`, `cluster-e2e` and `public-e2e` are green; publish was still running at the last check, and its Deploy pull request is pending |
+| Owner commits, PR | merged 2026-12-31 as PR #53 (`6beaa09`), all checks green. The `main` run 53057983229 is green, and its Deploy pull request (#55) is merged |
 
 ## Chore: Keycloak's migration strategy set once (brief `chore-keycloak-migration-env-brief.md`, suggested branches `chore/migration-env-guard`, then `chore/migration-env`)
 
@@ -496,4 +463,17 @@ Backlog item 6. Two pull requests, because `gitops-verify` checks the second wit
 | Design challenge (both pull requests) | done 2026-12-31 (`build/reports/chore-keycloak-migration-env/challenge.md`): sound; 4 minor, all accepted as C1 to C4 |
 | PR 1: the guard accepts both forms | implementation done 2026-12-31 (`pr1.md`): public guard fixtures 5 good, 128 bad. This guard accepts a scratch tree in PR 2's form, with the files `gitops-verify` extracts (`integ/pr2-form.log`). Review (`review-r1.md`, security lens): **APPROVE**, 2 minor: this record (fixed), and an optional fixture for a repeated variable (not added: two separate rules refuse it). `make ci`, run as parallel parts (`integ/`): every part green, compose e2e 160 passed, 1 skipped. No cluster run: no manifest, app or e2e code changes. Owner: merged as PR #56 (`7ca0d87`); the pending Deploy pull request (#55) merged first (C4) |
 | PR 2: implementation and review | done 2026-12-31 on `chore/migration-env` from `7ca0d87` (`pr2.md`): public guard fixtures 4 good, 127 bad; cloud 8 good, 454 bad. Review round 1 (`review-pr2-r1.md`): **APPROVE**, 1 minor (this record) and 1 nit (cloud guide wording), both fixed |
-| PR 2: integration (`integ2/`), then owner commits and PR | done 2026-12-31, all on the final code: the import on a 26.8.2 database (fails without the variable, migrates with it); every `make ci` part green, run one at a time (API 405 + 801 tests, web 593 with 100% coverage, build, scans, compose e2e 160 passed, 1 skipped); kind deploy and `cluster-e2e` (149 passed, 1 skipped, NetworkPolicy 27/27); public proof 41 browser tests and every shell check but `restarts`, whose counts come from stopping and starting the reused container (a fresh proof is left to CI). A first public run failed its demo test because the tests started before the restarted API was ready; `public-deploy`, which waits, now runs first (`integ2/public-rerun.sh`). Lint and scans ran after Deploy pull request #57 (`4954b3b`, C4) was merged into the branch. Ready for the owner's commit |
+| PR 2: integration (`integ2/`), then owner commits and PR | done 2026-12-31, all on the final code: the import on a 26.8.2 database (fails without the variable, migrates with it); every `make ci` part green, run one at a time (API 405 + 801 tests, web 593 with 100% coverage, build, scans, compose e2e 160 passed, 1 skipped); kind deploy and `cluster-e2e` (149 passed, 1 skipped, NetworkPolicy 27/27); public proof 41 browser tests and every shell check but `restarts`, whose counts come from stopping and starting the reused container (a fresh proof is left to CI). A first public run failed its demo test because the tests started before the restarted API was ready; `public-deploy`, which waits, now runs first (`integ2/public-rerun.sh`). Lint and scans ran after Deploy pull request #57 (`4954b3b`, C4) was merged into the branch. Owner: merged 2027-01-01 as PR #58 (`f4332b0`), its checks green; the `main` run 53111019165 is green |
+
+## Chore: web review fixes (brief `chore-web-review-fixes-brief.md`, suggested branch `chore/web-review-fixes` from `main` at `f4332b0`)
+
+From the full-repo quality review of 2027-01-01: the admin search hint is wrong, and the admin client copies the shared error client.
+
+| Step | State |
+|---|---|
+| Brief | done 2027-01-01 |
+| Design challenge | done 2027-01-01: sound after 1 major (the admin search matches slugs too, so the first new hint was also wrong) and 3 minor, all accepted as W1 to W4 |
+| Implementation | done 2027-01-01 (`build/reports/chore-web-review-fixes/web.md`): web 590 tests, 100% coverage; the hint test fails on the old text |
+| Integration | done 2027-01-01 (`integ/`): `make -k ci` green (web 590, compose e2e 160 passed, 1 skipped); `make cluster-up deploy cluster-e2e` green on the running cluster (149 passed, 1 skipped) |
+| Review | round 1 (`review-r1.md`): **APPROVE**, 2 minor, both fixed: stale pointers in the backlog, and the missing PR number of the Vite fix. Added after the review, approved by the owner: the Calico line in `CLAUDE.md` |
+| Owner commits and PR | waiting for the owner |

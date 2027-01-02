@@ -23,7 +23,7 @@ export function toProblemError(error: unknown): ProblemError {
 }
 
 /** Delta-seconds of at least 1; an HTTP-date, a negative, a fraction or 0 counts as absent. */
-export function parseRetryAfter(header: string | null): number | undefined {
+function parseRetryAfter(header: string | null): number | undefined {
   const value = header?.trim();
   if (value === undefined || !/^\d+$/.test(value)) {
     return undefined;

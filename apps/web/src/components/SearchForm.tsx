@@ -31,7 +31,7 @@ export function SearchForm({
         <Button type="submit">Search</Button>
       </div>
       <p id={hintId} className="text-xs text-muted-foreground">
-        Search matches whole words, not parts of words.
+        Matches any part of a product&apos;s name or slug.
       </p>
     </form>
   );

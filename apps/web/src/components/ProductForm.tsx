@@ -1,14 +1,9 @@
 import { useForm, useStore } from '@tanstack/react-form';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
-import {
-  adminProductQuery,
-  createProduct,
-  refreshAfterSave,
-  toAdminProblemError,
-  updateProduct,
-} from '@/api/admin';
+import { adminProductQuery, createProduct, refreshAfterSave, updateProduct } from '@/api/admin';
 import { categoriesQuery } from '@/api/catalog';
+import { toProblemError } from '@/api/problemError';
 import type { components } from '@/api/schema';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -66,7 +61,7 @@ function ProductFields({
               : await createProduct(toProductInput(value));
           return undefined;
         } catch (error) {
-          const failure = toAdminProblemError(error);
+          const failure = toProblemError(error);
           if (failure.status >= 500 && props.mode === 'edit') {
             void queryClient.invalidateQueries({
               queryKey: adminProductQuery(props.product.id).queryKey,

@@ -88,6 +88,18 @@ describe('admin products', () => {
     expect(await screen.findByText('No products match')).toBeTruthy();
   });
 
+  it('describes what the search box matches', async () => {
+    stubAdmin(adminMe, twoProducts);
+    renderApp('/admin');
+
+    expect(
+      await screen.findByRole('searchbox', {
+        name: 'Search products',
+        description: "Matches any part of a product's name or slug.",
+      }),
+    ).toBeTruthy();
+  });
+
   it('searches and drops the page', async () => {
     const fetchMock = stubAdmin(adminMe, twoProducts);
     const router = renderApp('/admin?page=2');
