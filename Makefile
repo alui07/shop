@@ -51,9 +51,12 @@ export HOST_UID HOST_GID MAVEN_IMAGE POSTGRES_IMAGE VALKEY_IMAGE MAILPIT_IMAGE N
 	KEYCLOAK_IMAGE KEYCLOAK_DEV_IMAGE OTEL_LGTM_IMAGE K6_IMAGE \
 	K8S_TOOLS_IMAGE KUBECTL_IMAGE KUBECONFORM_IMAGE GOLANG_IMAGE DOCKER_CLI_IMAGE KIND_NODE_IMAGE
 
+# One schema location that picks the repository by API group: with two, every CRD kind is first looked up in the Kubernetes schemas,
+# and GitHub's occasional 503 for those missing files fails the run. Other groups go to the CRD catalogue.
+K8S_BUILTIN_GROUPS := v1 apps autoscaling batch policy networking.k8s.io rbac.authorization.k8s.io storage.k8s.io \
+	scheduling.k8s.io coordination.k8s.io discovery.k8s.io node.k8s.io admissionregistration.k8s.io certificates.k8s.io
 KUBECONFORM_ARGS = -strict -summary -kubernetes-version $(K8S_VERSION) -cache /cache \
-	-schema-location 'https://raw.githubusercontent.com/yannh/kubernetes-json-schema/$(K8S_SCHEMAS_REF)/{{.NormalizedKubernetesVersion}}-standalone{{.StrictSuffix}}/{{.ResourceKind}}{{.KindSuffix}}.json' \
-	-schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/$(CRD_SCHEMAS_REF)/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
+	-schema-location 'https://raw.githubusercontent.com/{{if eq .Group $(patsubst %,"%",$(K8S_BUILTIN_GROUPS))}}yannh/kubernetes-json-schema/$(K8S_SCHEMAS_REF)/{{.NormalizedKubernetesVersion}}-standalone{{.StrictSuffix}}/{{.ResourceKind}}{{.KindSuffix}}{{else}}datreeio/CRDs-catalog/$(CRD_SCHEMAS_REF)/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}{{end}}.json'
 
 # Only kind gets the Docker socket (cluster create, image load, log export).
 KIND = docker run --rm --pull=never $(AS_HOST) -v /var/run/docker.sock:/var/run/docker.sock \

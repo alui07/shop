@@ -330,15 +330,16 @@ Open: order times show in UTC with seconds (P3, owner question); `ErrorPanel` ke
 
 ## Backlog: small items (collected 2026-12-23)
 
-Item 6 is done. Each came from an earlier section, named in brackets.
+Items 5 to 7 are done. Each came from an earlier section, named in brackets.
 
 1. Weekly automatic scan of `main`, starting after launch (owner decision 2026-12-23, replacing the daily scan proposed in "Open after the Keycloak fix", A4): a separate scheduled workflow that alerts the owner when it finds a fixable HIGH or CRITICAL CVE and never blocks a merge or deploy. CI scans only on pull requests and pushes to `main`, so once commits slow down a new CVE would go unseen. GitHub disables scheduled workflows in a public repo after 60 days without activity, so it may need re-enabling.
 2. Ignore-file expiry check in `make lint`, on parsed YAML: fail when a `.trivyignore.yaml` entry has no `expired_at` or one past its cap; an entry without a date suppresses its CVE forever ("Open after this fix" of the glibc and sqlite fix, A5).
 3. Manual checks after slice 6, in `tests/manual/README.md`: the route curl list, and the `gitops-down` then `deploy` round trip keeping the CNPG Clusters ("Open after slice 6", item 2).
 4. Order times show in UTC with seconds; the owner decides the format ("Shopper UI redesign", P3).
-5. `make k8s-lint` fails at random on this laptop: kubeconform looks for each CRD kind in the Kubernetes schema repository first, those files do not exist, and GitHub answers some of the lookups with 503 instead of 404. Look CRDs up in the CRD catalogue only (found in slice 7a-2, 2026-12-27).
+5. Done 2027-01-02, see "Chore: minimatch alerts and random `k8s-lint` failures": kubeconform looks each kind up in one schema repository, so missing CRD files no longer cause random failures.
 6. Done 2027-01-01 (PRs #56 and #58), see "Chore: Keycloak's migration strategy set once": Keycloak's migration strategy is set once, on the `import` container in `deploy/k8s/base/keycloak.yaml`, and the public and cloud guards require exactly `update`.
-7. minimatch alerts #13 to #18 (2 medium, 4 low; development tools only, in `apps/web` and `tests/e2e`). Dependabot cannot fix them because the override in both `pnpm-workspace.yaml` files pins 11.0.10. Raise it to 11.0.25 or later, which fixes all of them; 11.0.25 is 7 days old on 2027-01-01 21:29 UTC (found 2026-12-31).
+7. Done 2027-01-02, same chore: minimatch raised to 11.0.27 for alerts #13 to #18. After the merge, check that they are closed.
+8. **Bug, fix before launch:** adding to the cart while the page's first `GET /api/cart` is still running can show an empty cart. The slow answer arrives last and overwrites the new cart, because `AddToCart.tsx:43` and `CartView.tsx:104` write the cache without cancelling the running request. The server's cart is right, and a reload shows it. Found 2027-01-02 in the `cluster-e2e` failure of Deploy PR #61 (`checkout.spec.ts:242`; gateway log: GET 04:35:29.710 for 199 ms, POST 29.779 for 18 ms). Check `OrderDetails.tsx:42` and `api/admin.ts:69` for the same pattern.
 
 ## Launch: public demo (plan `launch-plan.md`)
 
@@ -476,4 +477,17 @@ From the full-repo quality review of 2027-01-01: the admin search hint is wrong,
 | Implementation | done 2027-01-01 (`build/reports/chore-web-review-fixes/web.md`): web 590 tests, 100% coverage; the hint test fails on the old text |
 | Integration | done 2027-01-01 (`integ/`): `make -k ci` green (web 590, compose e2e 160 passed, 1 skipped); `make cluster-up deploy cluster-e2e` green on the running cluster (149 passed, 1 skipped) |
 | Review | round 1 (`review-r1.md`): **APPROVE**, 2 minor, both fixed: stale pointers in the backlog, and the missing PR number of the Vite fix. Added after the review, approved by the owner: the Calico line in `CLAUDE.md` |
+| Owner commits and PR | merged 2027-01-02 as PR #60 (`6296943`), all checks green; the `main` run 53244551674 is green. Its Deploy pull request (#61) failed `cluster-e2e` on an older bug (backlog item 8) |
+
+## Chore: minimatch alerts and random `k8s-lint` failures (brief `chore-tooling-fixes-brief.md`, suggested branch `chore/tooling-fixes` from `main` at `6296943`)
+
+Backlog items 5 and 7, done while slice 7b waits for the server and the domain.
+
+| Step | State |
+|---|---|
+| Brief | done 2027-01-02 |
+| Design challenge | done 2027-01-02: sound; 6 minor, all accepted as T1 to T6 |
+| Implementation | done 2027-01-02 (`build/reports/chore-tooling-fixes/impl.md`): test plan steps 1 to 5 pass |
+| Integration | done 2027-01-02 (`integ/`): `make -k ci` green (API 405 + 801 tests, all kubeconform summaries without errors or skips, compose e2e 160 passed, 1 skipped); `make cluster-up deploy cluster-e2e` green on the running cluster (149 passed, 1 skipped, NetworkPolicy 27/27) |
+| Review | round 1 2027-01-02 (`review-r1.md`): **APPROVE**, 1 minor (T4 named a lockfile line that did not appear), fixed |
 | Owner commits and PR | waiting for the owner |
